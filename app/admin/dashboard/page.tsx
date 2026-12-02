@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { isAdminAuthenticated, isDirectorAuthenticated, isDirectorConfigured } from "@/lib/admin/auth";
+import {
+  getAdminActorName,
+  isAdminAuthenticated,
+  isDirectorAuthenticated,
+  isDirectorConfigured,
+} from "@/lib/admin/auth";
 import {
   getAdminDashboardMetrics,
   type DashboardGroupMetric,
@@ -110,7 +115,7 @@ function LoginPanel({ reason }: { reason?: string }) {
     reason === "missing"
       ? "Додайте TIMBERX_DIRECTOR_PASSWORD у env."
       : reason === "invalid"
-        ? "Пароль не підійшов. Спробуйте ще раз."
+        ? "Email або пароль не підійшли. Спробуйте ще раз."
         : reason === "director"
           ? "Для Dashboard потрібен директорський пароль."
           : null;
@@ -126,13 +131,14 @@ function LoginPanel({ reason }: { reason?: string }) {
           <input type="hidden" name="returnTo" value="/admin/dashboard" />
           <label className="block">
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8A8176]">
-              Імʼя менеджера
+              Email директора
             </span>
             <input
-              name="actorName"
+              name="email"
+              type="email"
               required
-              autoComplete="name"
-              placeholder="Наприклад: Ольга"
+              autoComplete="email"
+              placeholder="name@example.com"
               className="mt-2 h-12 w-full rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-base font-semibold text-[#25201A] outline-none transition placeholder:text-[#9A9288] focus:border-[#F2994A]/70"
             />
           </label>
@@ -334,6 +340,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
     return <LoginPanel reason={authReason ?? (hasAnyAdminSession ? "director" : undefined)} />;
   }
 
+  const actorName = await getAdminActorName();
   const metrics = await getAdminDashboardMetrics({ range });
   const won = metrics.statusMetrics.find((item) => item.status === "won")?.count ?? 0;
   const lost = metrics.statusMetrics.find((item) => item.status === "lost")?.count ?? 0;
@@ -362,6 +369,9 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
+            <div className="flex h-12 items-center rounded-[9px] border border-[#4B3828] bg-[#1F1A15] px-4 text-sm font-bold text-[#F8EFE4]">
+              {actorName} · Директор
+            </div>
             <Link
               href="/admin/leads"
               className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#4B3828] bg-[#1F1A15] px-5 text-lg font-semibold text-[#F8EFE4] transition hover:border-[#F2994A]/70 hover:text-[#F2994A]"

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
+import { getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { getAdminLeads, type AdminContact, type AdminLead } from "@/lib/admin/leads";
 import { LeadsKanbanBoard } from "./kanban-board";
 import { loginAdmin, logoutAdmin, updateLeadStatusFromList } from "./actions";
@@ -240,7 +240,7 @@ function LoginPanel({ reason }: { reason?: string }) {
     reason === "missing"
       ? "Додайте TIMBERX_ADMIN_PASSWORD або ADMIN_PASSWORD в env."
       : reason === "invalid"
-        ? "Пароль не підійшов. Спробуйте ще раз."
+        ? "Email або пароль не підійшли. Спробуйте ще раз."
         : null;
 
   return (
@@ -253,13 +253,14 @@ function LoginPanel({ reason }: { reason?: string }) {
         <form action={loginAdmin} className="mt-6 space-y-4">
           <label className="block">
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8A8176]">
-              Імʼя менеджера
+              Email
             </span>
             <input
-              name="actorName"
+              name="email"
+              type="email"
               required
-              autoComplete="name"
-              placeholder="Наприклад: Ольга"
+              autoComplete="email"
+              placeholder="name@example.com"
               className="mt-2 h-12 w-full rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-base font-semibold text-[#25201A] outline-none transition placeholder:text-[#9A9288] focus:border-[#F2994A]/70"
             />
           </label>
@@ -537,6 +538,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   }
 
   const adminRole = await getAdminRole();
+  const actorName = await getAdminActorName();
 
   const status = firstValue(rawSearchParams.status);
   const priority = firstValue(rawSearchParams.priority);
@@ -567,6 +569,9 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
+            <div className="flex h-12 items-center rounded-[9px] border border-[#D8CFC2] bg-white px-4 text-sm font-bold text-[#5F5A54]">
+              {actorName} · {adminRole === "director" ? "Директор" : "Менеджер"}
+            </div>
             {adminRole === "director" ? (
               <Link
                 href="/admin/dashboard"

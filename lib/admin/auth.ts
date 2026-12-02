@@ -9,6 +9,18 @@ const adminRoleCookie = "timberx_admin_role";
 
 export type AdminRole = "manager" | "director";
 
+type AdminAccount = {
+  email: string;
+  name: string;
+  password: string | null;
+  role: AdminRole;
+};
+
+const defaultManagerEmail = "eko-roof@ukr.net";
+const defaultManagerName = "Віктор";
+const defaultDirectorEmail = "khomenko.zt.ua@gmail.com";
+const defaultDirectorName = "Олександр Хоменко";
+
 function getAdminPassword() {
   return process.env.TIMBERX_ADMIN_PASSWORD ?? process.env.ADMIN_PASSWORD ?? null;
 }
@@ -17,15 +29,36 @@ function getDirectorPassword() {
   return process.env.TIMBERX_DIRECTOR_PASSWORD ?? process.env.DIRECTOR_PASSWORD ?? null;
 }
 
+function normalizeEmail(value: unknown) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+function getAdminAccounts(): AdminAccount[] {
+  return [
+    {
+      email: normalizeEmail(process.env.TIMBERX_MANAGER_EMAIL ?? defaultManagerEmail),
+      name: process.env.TIMBERX_MANAGER_NAME?.trim() || defaultManagerName,
+      password: getAdminPassword(),
+      role: "manager",
+    },
+    {
+      email: normalizeEmail(process.env.TIMBERX_DIRECTOR_EMAIL ?? defaultDirectorEmail),
+      name: process.env.TIMBERX_DIRECTOR_NAME?.trim() || defaultDirectorName,
+      password: getDirectorPassword(),
+      role: "director",
+    },
+  ];
+}
+
 function isUsablePassword(password: string | null) {
   return Boolean(password && !password.includes("PASTE_"));
 }
 
-function createSessionValue(password: string) {
+function createSessionValue(account: AdminAccount) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 
   return createHash("sha256")
-    .update(`timberx-admin:${password}:${serviceKey}`)
+    .update(`timberx-admin:${account.email}:${account.role}:${account.password}:${serviceKey}`)
     .digest("hex");
 }
 
@@ -40,108 +73,82 @@ function safeEquals(left: string, right: string) {
   return timingSafeEqual(leftBuffer, rightBuffer);
 }
 
-function cleanActorName(value: unknown) {
-  if (typeof value !== "string") {
-    return "Менеджер";
-  }
-
-  const trimmed = value.trim();
-
-  return trimmed ? trimmed.slice(0, 80) : "Менеджер";
-}
-
 export function isAdminConfigured() {
-  const password = getAdminPassword();
-  const directorPassword = getDirectorPassword();
-
-  return isUsablePassword(password) || isUsablePassword(directorPassword);
+  return getAdminAccounts().some((account) => account.email && isUsablePassword(account.password));
 }
 
 export function isDirectorConfigured() {
-  return isUsablePassword(getDirectorPassword());
+  const director = getAdminAccounts().find((account) => account.role === "director");
+
+  return Boolean(director?.email && isUsablePassword(director.password));
 }
 
-async function getAuthenticatedRole(): Promise<AdminRole | null> {
-  const password = getAdminPassword();
-  const directorPassword = getDirectorPassword();
+async function getAuthenticatedAccount(): Promise<AdminAccount | null> {
   const session = (await cookies()).get(adminSessionCookie)?.value;
 
   if (!session) {
     return null;
   }
 
-  if (isUsablePassword(directorPassword) && safeEquals(session, createSessionValue(directorPassword as string))) {
-    return "director";
-  }
-
-  if (isUsablePassword(password) && safeEquals(session, createSessionValue(password as string))) {
-    return "manager";
-  }
-
-  return null;
+  return (
+    getAdminAccounts().find(
+      (account) => isUsablePassword(account.password) && safeEquals(session, createSessionValue(account)),
+    ) ?? null
+  );
 }
 
 export async function isAdminAuthenticated() {
-  return Boolean(await getAuthenticatedRole());
+  return Boolean(await getAuthenticatedAccount());
 }
 
 export async function isDirectorAuthenticated() {
-  return (await getAuthenticatedRole()) === "director";
+  return (await getAuthenticatedAccount())?.role === "director";
 }
 
 export async function getAdminRole() {
-  return getAuthenticatedRole();
+  return (await getAuthenticatedAccount())?.role ?? null;
 }
 
 export async function getAdminActorName() {
-  const actor = (await cookies()).get(adminActorCookie)?.value;
-
-  if (!actor) {
-    return "Менеджер";
-  }
-
-  return cleanActorName(decodeURIComponent(actor));
+  return (await getAuthenticatedAccount())?.name ?? "Менеджер";
 }
 
-export async function createAdminSession(passwordAttempt: string, actorName?: unknown) {
-  const password = getAdminPassword();
-  const directorPassword = getDirectorPassword();
-  let matchedPassword: string | null = null;
-  let matchedRole: AdminRole | null = null;
+export async function createAdminSession(emailAttempt: unknown, passwordAttempt: string) {
+  const accounts = getAdminAccounts();
 
-  if (!isUsablePassword(password) && !isUsablePassword(directorPassword)) {
+  if (!accounts.some((account) => account.email && isUsablePassword(account.password))) {
     return { ok: false as const, error: "Адмін-пароль не налаштований." };
   }
 
-  if (isUsablePassword(directorPassword) && safeEquals(passwordAttempt, directorPassword as string)) {
-    matchedPassword = directorPassword as string;
-    matchedRole = "director";
-  } else if (isUsablePassword(password) && safeEquals(passwordAttempt, password as string)) {
-    matchedPassword = password as string;
-    matchedRole = "manager";
-  }
+  const normalizedEmail = normalizeEmail(emailAttempt);
+  const matchedAccount = accounts.find(
+    (account) =>
+      account.email === normalizedEmail &&
+      isUsablePassword(account.password) &&
+      safeEquals(passwordAttempt, account.password as string),
+  );
 
-  if (!matchedPassword || !matchedRole) {
-    return { ok: false as const, error: "Невірний пароль." };
+  if (!matchedAccount) {
+    return { ok: false as const, error: "Невірний email або пароль." };
   }
 
   const cookieStore = await cookies();
 
-  cookieStore.set(adminSessionCookie, createSessionValue(matchedPassword), {
+  cookieStore.set(adminSessionCookie, createSessionValue(matchedAccount), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/admin",
     maxAge: 60 * 60 * 12,
   });
-  cookieStore.set(adminActorCookie, encodeURIComponent(cleanActorName(actorName)), {
+  cookieStore.set(adminActorCookie, encodeURIComponent(matchedAccount.name), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/admin",
     maxAge: 60 * 60 * 12,
   });
-  cookieStore.set(adminRoleCookie, matchedRole, {
+  cookieStore.set(adminRoleCookie, matchedAccount.role, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -149,7 +156,7 @@ export async function createAdminSession(passwordAttempt: string, actorName?: un
     maxAge: 60 * 60 * 12,
   });
 
-  return { ok: true as const, role: matchedRole };
+  return { ok: true as const, role: matchedAccount.role };
 }
 
 export async function clearAdminSession() {
