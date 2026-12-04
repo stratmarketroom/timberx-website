@@ -7,6 +7,8 @@ type SupabaseSelectOptions = {
   table: string;
   select?: string;
   filters?: Record<string, string | number | boolean>;
+  rawFilters?: Record<string, string>;
+  order?: string;
   limit?: number;
 };
 
@@ -43,6 +45,8 @@ export async function selectSupabaseRows({
   table,
   select = "*",
   filters = {},
+  rawFilters = {},
+  order,
   limit,
 }: SupabaseSelectOptions) {
   const { url } = getSupabaseConfig();
@@ -50,6 +54,14 @@ export async function selectSupabaseRows({
 
   for (const [key, value] of Object.entries(filters)) {
     params.set(key, `eq.${String(value)}`);
+  }
+
+  for (const [key, value] of Object.entries(rawFilters)) {
+    params.set(key, value);
+  }
+
+  if (order) {
+    params.set("order", order);
   }
 
   if (limit) {

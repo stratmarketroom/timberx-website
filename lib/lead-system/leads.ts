@@ -53,7 +53,7 @@ function createPublicId(prefix: "TX" | "TXC") {
   return `${prefix}-${timestamp}${suffix}`;
 }
 
-async function createLeadPublicId() {
+export async function createLeadPublicId() {
   const rows = await selectSupabaseRows({
     table: "leads",
     select: "public_id",
