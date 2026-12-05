@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminActorName, isAdminAuthenticated } from "@/lib/admin/auth";
+import { syncAdminLeadChatHistory } from "@/lib/integrations/leeloo-chat-sync";
 import {
   addAdminClientContact,
   addAdminLeadNote,
@@ -271,6 +272,21 @@ export async function linkLeelooChatAction(formData: FormData) {
   }
 
   redirectBack(publicId, "leeloo");
+}
+
+export async function syncLeelooChatAction(formData: FormData) {
+  await requireAdmin();
+
+  const publicId = readPublicId(formData);
+
+  try {
+    await syncAdminLeadChatHistory(publicId);
+  } catch (error) {
+    console.error("Admin Leeloo chat history sync failed", error);
+    redirectWithIntegrationError(publicId, "leeloo_unavailable");
+  }
+
+  redirectBack(publicId, "leeloo_synced");
 }
 
 export async function createFileShareAction(formData: FormData) {

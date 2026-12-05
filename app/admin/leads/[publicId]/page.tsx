@@ -9,6 +9,7 @@ import {
   type AdminLeadDetails,
   type AdminLeadEvent,
 } from "@/lib/admin/leads";
+import { syncAdminLeadChatHistory } from "@/lib/integrations/leeloo-chat-sync";
 import { loginAdmin, logoutAdmin } from "../actions";
 import {
   addContactAction,
@@ -21,6 +22,7 @@ import {
   linkLeelooChatAction,
   revokeFileShareAction,
   sendFileShareAction,
+  syncLeelooChatAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -208,6 +210,8 @@ function savedMessage(value: string | undefined) {
       return "Файл додано.";
     case "leeloo":
       return "Чат Leeloo прив'язано до клієнта.";
+    case "leeloo_synced":
+      return "Історію листування з Leeloo оновлено.";
     case "share":
       return "Захищене посилання створено. Його можна скопіювати та надіслати клієнту.";
     case "share_revoked":
@@ -1170,6 +1174,8 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
 
 function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
   if (lead.leelooChat) {
+    const recentMessages = lead.chatMessages.slice(0, 100).reverse();
+
     return (
       <div>
         <p className="text-lg font-bold text-[#25201A]">
@@ -1191,6 +1197,52 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
             Відкрити діалог у Leeloo
           </button>
         </form>
+        <form action={syncLeelooChatAction} className="mt-2">
+          <input type="hidden" name="publicId" value={lead.publicId} />
+          <button
+            type="submit"
+            className="inline-flex h-10 w-full items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-4 text-sm font-bold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
+          >
+            Оновити листування
+          </button>
+        </form>
+        <details className="mt-4 border-t border-[#EEE6DC] pt-4">
+          <summary className="cursor-pointer text-sm font-bold text-[#5F5A54]">
+            Історія листування ({lead.chatMessages.length})
+          </summary>
+          {recentMessages.length ? (
+            <div className="mt-3 max-h-[34rem] space-y-2 overflow-y-auto pr-1">
+              {recentMessages.map((message) => (
+                <article
+                  key={message.id}
+                  className={`rounded-[9px] border px-3 py-2 ${
+                    message.direction === "outgoing"
+                      ? "ml-5 border-[#F2994A]/30 bg-[#FFF6EC]"
+                      : "mr-5 border-[#E3DBD0] bg-[#FBFAF7]"
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#25201A]">
+                    {message.text ?? `Повідомлення типу ${message.messageType}`}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-[#8A8176]">
+                    {message.direction === "outgoing" ? "Менеджер / автоматизація" : "Клієнт"}
+                    {" · "}
+                    {formatDate(message.createdAt)}
+                  </p>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-sm leading-6 text-[#8A8176]">
+              Повідомлення ще не синхронізовано. Натисніть «Оновити листування».
+            </p>
+          )}
+          {lead.leelooChat.lastSyncedAt ? (
+            <p className="mt-3 text-xs text-[#8A8176]">
+              Остання синхронізація: {formatDate(lead.leelooChat.lastSyncedAt)}
+            </p>
+          ) : null}
+        </details>
       </div>
     );
   }
@@ -1326,6 +1378,12 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
 
   if (!(await isAdminAuthenticated())) {
     return <LoginPanel reason={authReason} />;
+  }
+
+  try {
+    await syncAdminLeadChatHistory(publicId);
+  } catch (error) {
+    console.error("Automatic Leeloo chat history sync failed", error);
   }
 
   const lead = await getAdminLeadDetails(publicId);

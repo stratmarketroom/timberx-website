@@ -8,6 +8,7 @@ import {
   updateSupabaseRows,
 } from "@/lib/lead-system/supabase-rest";
 import { getLeelooPersonByAccountId, type LeelooPerson } from "./leeloo";
+import { syncLeelooChatHistory } from "./leeloo-chat-sync";
 
 type LeelooWebhookData = Record<string, unknown> & {
   account_id?: unknown;
@@ -466,6 +467,19 @@ export async function syncLeelooWebhookEvent(event: LeelooWebhookEvent) {
         },
       },
     });
+
+    if (type === "INCOME_MESSAGE" && person.id) {
+      try {
+        await syncLeelooChatHistory({
+          clientId: resolvedClient.clientId,
+          leadId: lead.id,
+          accountId,
+          personId: person.id,
+        });
+      } catch (error) {
+        console.error("Leeloo chat history sync after webhook failed", error);
+      }
+    }
 
     await updateSupabaseRows({
       table: "integration_webhook_events",

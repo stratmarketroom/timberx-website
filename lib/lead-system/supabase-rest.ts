@@ -3,6 +3,12 @@ type SupabaseInsertOptions = {
   payload: Record<string, unknown>;
 };
 
+type SupabaseUpsertOptions = {
+  table: string;
+  payload: Record<string, unknown> | Array<Record<string, unknown>>;
+  onConflict: string;
+};
+
 type SupabaseSelectOptions = {
   table: string;
   select?: string;
@@ -102,6 +108,31 @@ export async function insertSupabaseRow({ table, payload }: SupabaseInsertOption
   }
 
   return JSON.parse(responseText) as Array<Record<string, unknown>>;
+}
+
+export async function upsertSupabaseRows({
+  table,
+  payload,
+  onConflict,
+}: SupabaseUpsertOptions) {
+  const { url } = getSupabaseConfig();
+  const params = new URLSearchParams({ on_conflict: onConflict });
+  const response = await fetch(`${url}/rest/v1/${table}?${params.toString()}`, {
+    method: "POST",
+    headers: {
+      ...getSupabaseHeaders(),
+      "content-type": "application/json",
+      prefer: "resolution=merge-duplicates,return=representation",
+    },
+    body: JSON.stringify(payload),
+  });
+  const responseText = await response.text();
+
+  if (!response.ok) {
+    throw new Error(`Supabase upsert failed: ${response.status} ${responseText}`);
+  }
+
+  return responseText ? (JSON.parse(responseText) as Array<Record<string, unknown>>) : [];
 }
 
 function buildFilteredUrl({

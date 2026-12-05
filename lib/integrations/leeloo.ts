@@ -30,6 +30,15 @@ export type LeelooPerson = {
   custom_fields?: Array<Record<string, unknown>>;
 };
 
+export type LeelooChatMessage = Record<string, unknown> & {
+  id?: unknown;
+  text?: unknown;
+  type?: unknown;
+  read?: unknown;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+};
+
 function requireServerEnv(name: "LEELOO_API_TOKEN") {
   const value = process.env[name]?.trim();
 
@@ -131,6 +140,64 @@ export async function sendLeelooMessage(accountId: string, text: string) {
     const details = payload.error?.message ?? payload.error?.code ?? "invalid response";
     throw new Error(`Leeloo message send failed: ${details}`);
   }
+}
+
+export async function getLeelooChatMessages({
+  personId,
+  limit = 100,
+  offset = 0,
+}: {
+  personId: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const normalizedPersonId = personId.trim();
+
+  if (!normalizedPersonId) {
+    throw new Error("Leeloo chat history requires personId");
+  }
+
+  const config = getLeelooServerConfig();
+  const params = new URLSearchParams({
+    limit: String(Math.min(Math.max(limit, 1), 100)),
+    offset: String(Math.max(offset, 0)),
+  });
+  const response = await fetch(
+    `${config.apiBaseUrl}/communication-channels/${encodeURIComponent(normalizedPersonId)}/chat-messages?${params.toString()}`,
+    {
+      headers: {
+        "X-Leeloo-AuthToken": config.apiToken,
+      },
+      cache: "no-store",
+    },
+  );
+  const responseText = await response.text();
+
+  if (!response.ok) {
+    throw new Error(`Leeloo chat history failed: ${response.status} ${responseText}`);
+  }
+
+  const payload = JSON.parse(responseText) as {
+    status?: number;
+    data?: LeelooChatMessage[];
+    meta?: {
+      totalCount?: number;
+      filteredCount?: number;
+      limit?: number;
+      offset?: number;
+    };
+    error?: { code?: string; message?: string; fields?: Record<string, unknown> };
+  };
+
+  if (payload.status !== 1 || !Array.isArray(payload.data)) {
+    const details = payload.error?.message ?? payload.error?.code ?? "invalid response";
+    throw new Error(`Leeloo chat history failed: ${details}`);
+  }
+
+  return {
+    messages: payload.data,
+    totalCount: payload.meta?.totalCount ?? payload.meta?.filteredCount ?? payload.data.length,
+  };
 }
 
 export function buildLeelooChatUrl({ accountId, personId }: LeelooChatTarget) {

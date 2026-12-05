@@ -70,6 +70,17 @@ export type AdminLeadEvent = {
   metadata: SupabaseRow;
 };
 
+export type AdminChatMessage = {
+  id: string;
+  externalId: string;
+  direction: "incoming" | "outgoing";
+  messageType: string;
+  text: string | null;
+  isRead: boolean | null;
+  createdAt: string;
+  rawPayload: SupabaseRow;
+};
+
 export type AdminLeadFile = {
   id: string;
   fileName: string;
@@ -110,6 +121,7 @@ export type AdminFileDelivery = {
 
 export type AdminLeadDetails = AdminLead & {
   events: AdminLeadEvent[];
+  chatMessages: AdminChatMessage[];
   files: AdminLeadFile[];
   leelooChat: {
     url: string;
@@ -492,6 +504,35 @@ function normalizeFullEvent(row: SupabaseRow): AdminLeadEvent | null {
   };
 }
 
+function normalizeChatMessage(row: SupabaseRow): AdminChatMessage | null {
+  const id = asString(row.id);
+  const externalId = asString(row.external_message_id);
+  const direction = asString(row.direction);
+  const messageType = asString(row.message_type);
+  const createdAt = asString(row.message_created_at);
+
+  if (
+    !id ||
+    !externalId ||
+    (direction !== "incoming" && direction !== "outgoing") ||
+    !messageType ||
+    !createdAt
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    externalId,
+    direction,
+    messageType,
+    text: asString(row.text),
+    isRead: typeof row.is_read === "boolean" ? row.is_read : null,
+    createdAt,
+    rawPayload: asRecord(row.raw_payload) ?? {},
+  };
+}
+
 function normalizeFile(row: SupabaseRow): AdminLeadFile | null {
   const id = asString(row.id);
   const fileName = asString(row.file_name);
@@ -865,7 +906,15 @@ export async function getAdminLeadDetails(publicId: string) {
     return null;
   }
 
-  const [contactRows, eventRows, fileRows, leelooRows, shareRows, deliveryRows] = await Promise.all([
+  const [
+    contactRows,
+    eventRows,
+    messageRows,
+    fileRows,
+    leelooRows,
+    shareRows,
+    deliveryRows,
+  ] = await Promise.all([
     selectRows(
       "client_contacts",
       new URLSearchParams({
@@ -882,6 +931,16 @@ export async function getAdminLeadDetails(publicId: string) {
         lead_id: `eq.${id}`,
         order: "created_at.desc",
         limit: "200",
+      }),
+    ),
+    selectRows(
+      "leeloo_chat_messages",
+      new URLSearchParams({
+        select:
+          "id,external_message_id,direction,message_type,text,is_read,message_created_at,raw_payload",
+        lead_id: `eq.${id}`,
+        order: "message_created_at.desc",
+        limit: "500",
       }),
     ),
     selectRows(
@@ -926,6 +985,9 @@ export async function getAdminLeadDetails(publicId: string) {
   const client = asRecord(leadRow.clients);
   const contacts = contactRows.map(normalizeContact).filter(Boolean) as AdminContact[];
   const events = eventRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[];
+  const chatMessages = messageRows
+    .map(normalizeChatMessage)
+    .filter(Boolean) as AdminChatMessage[];
   const files = fileRows.map(normalizeFile).filter(Boolean) as AdminLeadFile[];
   const latestShareByFile = new Map<string, SupabaseRow>();
 
@@ -1024,6 +1086,7 @@ export async function getAdminLeadDetails(publicId: string) {
         }
       : null,
     events,
+    chatMessages,
     files: filesWithUrls,
     leelooChat,
   } satisfies AdminLeadDetails;
