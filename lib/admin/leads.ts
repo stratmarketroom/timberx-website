@@ -1,5 +1,11 @@
 import "server-only";
 
+import {
+  buildLeelooChatUrl,
+  getLeelooPersonByAccountId,
+  parseLeelooChatUrl,
+} from "@/lib/integrations/leeloo";
+
 type SupabaseRow = Record<string, unknown>;
 
 export type AdminContact = {
@@ -77,6 +83,14 @@ export type AdminLeadFile = {
 export type AdminLeadDetails = AdminLead & {
   events: AdminLeadEvent[];
   files: AdminLeadFile[];
+  leelooChat: {
+    url: string;
+    accountId: string;
+    personId: string;
+    displayName: string | null;
+    channelType: string | null;
+    lastSyncedAt: string | null;
+  } | null;
 };
 
 function getSupabaseConfig() {
@@ -750,7 +764,7 @@ export async function getAdminLeadDetails(publicId: string) {
     return null;
   }
 
-  const [contactRows, eventRows, fileRows] = await Promise.all([
+  const [contactRows, eventRows, fileRows, leelooRows] = await Promise.all([
     selectRows(
       "client_contacts",
       new URLSearchParams({
@@ -778,6 +792,16 @@ export async function getAdminLeadDetails(publicId: string) {
         order: "created_at.desc",
       }),
     ),
+    selectRows(
+      "leeloo_communication_channels",
+      new URLSearchParams({
+        select:
+          "account_id,person_id,channel_type,display_name,last_synced_at,is_primary,updated_at",
+        client_id: `eq.${clientId}`,
+        order: "is_primary.desc,updated_at.desc",
+        limit: "1",
+      }),
+    ),
   ]);
 
   const client = asRecord(leadRow.clients);
@@ -792,6 +816,23 @@ export async function getAdminLeadDetails(publicId: string) {
   );
   const latestEvent = events[0] ?? null;
   const quizEvent = events.find((event) => event.type === "quiz_submitted") ?? null;
+  const leelooRow = leelooRows[0];
+  const leelooAccountId = asString(leelooRow?.account_id);
+  const leelooPersonId = asString(leelooRow?.person_id);
+  const leelooChat =
+    leelooAccountId && leelooPersonId
+      ? {
+          url: buildLeelooChatUrl({
+            accountId: leelooAccountId,
+            personId: leelooPersonId,
+          }),
+          accountId: leelooAccountId,
+          personId: leelooPersonId,
+          displayName: asString(leelooRow.display_name),
+          channelType: asString(leelooRow.channel_type),
+          lastSyncedAt: asString(leelooRow.last_synced_at),
+        }
+      : null;
 
   return {
     id,
@@ -837,7 +878,83 @@ export async function getAdminLeadDetails(publicId: string) {
       : null,
     events,
     files: filesWithUrls,
+    leelooChat,
   } satisfies AdminLeadDetails;
+}
+
+export async function linkAdminLeadToLeelooChat({
+  publicId,
+  chatUrl,
+  actorName,
+}: {
+  publicId: string;
+  chatUrl: unknown;
+  actorName?: unknown;
+}) {
+  const lead = await getAdminLeadDetails(publicId);
+  const cleanChatUrl = cleanString(chatUrl, 500);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  if (!cleanChatUrl) {
+    throw new Error("Leeloo chat URL is required");
+  }
+
+  const { accountId, personId } = parseLeelooChatUrl(cleanChatUrl);
+  const person = await getLeelooPersonByAccountId(accountId);
+
+  if (person.id && person.id !== personId) {
+    throw new Error("Leeloo chat URL does not match the account owner");
+  }
+
+  const existingRows = await selectRows(
+    "leeloo_communication_channels",
+    new URLSearchParams({
+      select: "id,client_id",
+      account_id: `eq.${accountId}`,
+      limit: "1",
+    }),
+  );
+  const existingId = asString(existingRows[0]?.id);
+  const existingClientId = asString(existingRows[0]?.client_id);
+
+  if (existingClientId && existingClientId !== lead.client.id) {
+    throw new Error("Leeloo chat is already linked to another client");
+  }
+
+  const account = person.accounts?.find((item) => item.account_id === accountId);
+  const payload = {
+    client_id: lead.client.id,
+    person_id: person.id ?? personId,
+    communication_channel_id: account?.connection_id ?? accountId,
+    channel_type: account?.from?.toLowerCase() ?? null,
+    display_name: person.name ?? lead.client.name ?? lead.client.company,
+    is_primary: true,
+    last_synced_at: new Date().toISOString(),
+  };
+
+  if (existingId) {
+    await updateRows("leeloo_communication_channels", { id: existingId }, payload);
+  } else {
+    await insertRows("leeloo_communication_channels", {
+      account_id: accountId,
+      ...payload,
+    });
+  }
+
+  await insertAdminEvent({
+    lead,
+    eventType: "leeloo_chat_linked",
+    metadata: {
+      leeloo_account_id: accountId,
+      leeloo_person_id: person.id ?? personId,
+      actor: cleanActorName(actorName),
+    },
+  });
+
+  return { linked: true };
 }
 
 const allowedLeadStatuses = new Set([

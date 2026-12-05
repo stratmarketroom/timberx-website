@@ -17,6 +17,7 @@ import {
   updateClientAction,
   updateLeadAction,
   uploadFileAction,
+  linkLeelooChatAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,12 @@ export const runtime = "nodejs";
 type PageProps = {
   params: Promise<{ publicId: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
+};
+
+type LeadDetailMessages = {
+  saved?: string;
+  uploadError?: string;
+  integrationError?: string;
 };
 
 const statusLabels: Record<string, string> = {
@@ -194,6 +201,25 @@ function savedMessage(value: string | undefined) {
       return "Контакт додано.";
     case "file":
       return "Файл додано.";
+    case "leeloo":
+      return "Чат Leeloo прив'язано до клієнта.";
+    default:
+      return null;
+  }
+}
+
+function integrationErrorMessage(value: string | undefined) {
+  switch (value) {
+    case "invalid_url":
+      return "Вставте повне посилання на конкретний чат із розділу «Чати» в Leeloo.";
+    case "already_linked":
+      return "Цей чат Leeloo вже прив'язаний до іншого клієнта. Автоматичне перепризначення заблоковано.";
+    case "owner_mismatch":
+      return "Посилання не відповідає власнику каналу в Leeloo. Скопіюйте його ще раз із потрібного чату.";
+    case "leeloo_unavailable":
+      return "Leeloo зараз не підтвердив чат. Спробуйте ще раз за хвилину.";
+    case "unknown":
+      return "Не вдалося прив'язати чат Leeloo. Перевірте посилання та повторіть спробу.";
     default:
       return null;
   }
@@ -781,6 +807,8 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Додано файл";
     case "manager_note":
       return "Додано нотатку";
+    case "leeloo_chat_linked":
+      return "Прив'язано чат Leeloo";
     default:
       return "Активність по заявці";
   }
@@ -899,22 +927,92 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
             {clientName} · створено {formatDate(lead.createdAt)} · оновлено {formatDate(lead.updatedAt)}
           </p>
         </div>
-        <form action={logoutAdmin}>
-          <button
-            type="submit"
-            className="h-12 rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-lg font-semibold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
-          >
-            Вийти
-          </button>
-        </form>
+        <div className="flex flex-wrap items-center gap-2">
+          {lead.leelooChat ? (
+            <a
+              href={lead.leelooChat.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-12 items-center justify-center rounded-[9px] bg-[#F2994A] px-5 text-base font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+            >
+              Перейти в чат
+            </a>
+          ) : (
+            <span className="inline-flex min-h-12 items-center rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-sm font-semibold text-[#6F675E]">
+              Чат ще не зв&apos;язано
+            </span>
+          )}
+          <form action={logoutAdmin}>
+            <button
+              type="submit"
+              className="h-12 rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-lg font-semibold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
+            >
+              Вийти
+            </button>
+          </form>
+        </div>
       </div>
     </header>
   );
 }
 
-function LeadDetail({ lead, saved, uploadError }: { lead: AdminLeadDetails; saved?: string; uploadError?: string }) {
+function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
+  if (lead.leelooChat) {
+    return (
+      <div>
+        <p className="text-lg font-bold text-[#25201A]">
+          {lead.leelooChat.displayName ?? "Чат клієнта"}
+        </p>
+        <p className="mt-1 text-sm leading-6 text-[#6F675E]">
+          Чат зв&apos;язаний із цим клієнтом. Відповіді менеджера ведуться в Leeloo.
+        </p>
+        <a
+          href={lead.leelooChat.url}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-[9px] bg-[#F2994A] px-4 text-sm font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+        >
+          Відкрити діалог у Leeloo
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <p className="text-lg font-bold text-[#25201A]">Чат ще не зв&apos;язано</p>
+      <p className="mt-1 text-sm leading-6 text-[#6F675E]">
+        Відкрийте потрібний діалог у Leeloo, скопіюйте адресу сторінки та вставте її нижче.
+      </p>
+      <form action={linkLeelooChatAction} className="mt-4 grid gap-3">
+        <input type="hidden" name="publicId" value={lead.publicId} />
+        <label className="block">
+          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8A8176]">
+            Посилання на чат Leeloo
+          </span>
+          <input
+            name="chatUrl"
+            type="url"
+            required
+            placeholder="https://app.leeloo.ai/chats/all/..."
+            className="mt-2 h-12 w-full rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-3 text-sm font-semibold text-[#25201A] outline-none transition placeholder:text-[#9A9288] focus:border-[#F2994A]/70"
+          />
+        </label>
+        <button
+          type="submit"
+          className="h-11 rounded-[9px] border border-[#F2994A]/55 bg-white px-4 text-sm font-bold text-[#A95815] transition hover:bg-[#FFF0DF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+        >
+          Прив&apos;язати чат
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function LeadDetail({ lead, saved, uploadError, integrationError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
   const message = savedMessage(saved);
   const errorMessage = uploadErrorMessage(uploadError);
+  const leelooErrorMessage = integrationErrorMessage(integrationError);
 
   return (
     <main className="min-h-screen bg-[#F6F1EA] px-4 py-6 text-[#25201A] md:px-6 lg:px-8">
@@ -931,6 +1029,11 @@ function LeadDetail({ lead, saved, uploadError }: { lead: AdminLeadDetails; save
             {errorMessage ? (
               <section className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-base font-semibold text-red-700">
                 {errorMessage}
+              </section>
+            ) : null}
+            {leelooErrorMessage ? (
+              <section className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-base font-semibold text-red-700">
+                {leelooErrorMessage}
               </section>
             ) : null}
 
@@ -952,6 +1055,10 @@ function LeadDetail({ lead, saved, uploadError }: { lead: AdminLeadDetails; save
           </div>
 
           <aside className="space-y-4">
+            <Panel title="Комунікація">
+              <LeelooChatPanel lead={lead} />
+            </Panel>
+
             <Panel title="Клієнт">
               <ClientEditForm lead={lead} />
             </Panel>
@@ -980,6 +1087,7 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
   const authReason = firstValue(rawSearchParams?.auth);
   const saved = firstValue(rawSearchParams?.saved);
   const uploadError = firstValue(rawSearchParams?.uploadError);
+  const integrationError = firstValue(rawSearchParams?.integrationError);
 
   if (!isAdminConfigured()) {
     return <AdminSetupPanel />;
@@ -995,5 +1103,12 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
     notFound();
   }
 
-  return <LeadDetail lead={lead} saved={saved} uploadError={uploadError} />;
+  return (
+    <LeadDetail
+      lead={lead}
+      saved={saved}
+      uploadError={uploadError}
+      integrationError={integrationError}
+    />
+  );
 }

@@ -7,6 +7,7 @@ import {
   addAdminClientContact,
   addAdminLeadNote,
   deleteAdminLeadFile,
+  linkAdminLeadToLeelooChat,
   updateAdminClientFields,
   updateAdminLeadWorkingFields,
   uploadAdminLeadFile,
@@ -37,6 +38,33 @@ function redirectBack(publicId: string, saved: string) {
 function redirectWithUploadError(publicId: string, errorCode: string) {
   revalidatePath(`/admin/leads/${publicId}`);
   redirect(`/admin/leads/${publicId}?uploadError=${errorCode}`);
+}
+
+function redirectWithIntegrationError(publicId: string, errorCode: string) {
+  revalidatePath(`/admin/leads/${publicId}`);
+  redirect(`/admin/leads/${publicId}?integrationError=${errorCode}`);
+}
+
+function getIntegrationErrorCode(error: unknown) {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+
+  if (message.includes("already linked")) {
+    return "already_linked";
+  }
+
+  if (message.includes("account owner")) {
+    return "owner_mismatch";
+  }
+
+  if (message.includes("url") || message.includes("required")) {
+    return "invalid_url";
+  }
+
+  if (message.includes("leeloo") || message.includes("fetch failed")) {
+    return "leeloo_unavailable";
+  }
+
+  return "unknown";
 }
 
 function getUploadErrorCode(error: unknown) {
@@ -189,4 +217,24 @@ export async function deleteFileAction(formData: FormData) {
   });
 
   redirectBack(publicId, "file");
+}
+
+export async function linkLeelooChatAction(formData: FormData) {
+  await requireAdmin();
+
+  const publicId = readPublicId(formData);
+  const actorName = await getAdminActorName();
+
+  try {
+    await linkAdminLeadToLeelooChat({
+      publicId,
+      chatUrl: formData.get("chatUrl"),
+      actorName,
+    });
+  } catch (error) {
+    console.error("Admin Leeloo chat link failed", error);
+    redirectWithIntegrationError(publicId, getIntegrationErrorCode(error));
+  }
+
+  redirectBack(publicId, "leeloo");
 }

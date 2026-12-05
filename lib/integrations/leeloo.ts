@@ -103,5 +103,36 @@ export function buildLeelooChatUrl({ accountId, personId }: LeelooChatTarget) {
     throw new Error("Leeloo chat URL requires both accountId and personId");
   }
 
-  return `${leelooAppBaseUrl}/chats/all/${encodeURIComponent(normalizedAccountId)}/${encodeURIComponent(normalizedPersonId)}`;
+  return `${leelooAppBaseUrl}/chats/all/${encodeURIComponent(normalizedPersonId)}/${encodeURIComponent(normalizedAccountId)}/`;
+}
+
+export function parseLeelooChatUrl(value: string): LeelooChatTarget {
+  let url: URL;
+
+  try {
+    url = new URL(value.trim());
+  } catch {
+    throw new Error("Invalid Leeloo chat URL");
+  }
+
+  if (url.origin !== leelooAppBaseUrl) {
+    throw new Error("Invalid Leeloo chat URL");
+  }
+
+  const match = url.pathname.match(/^\/chats\/all\/([^/]+)\/([^/]+)\/?$/);
+  let personId = "";
+  let accountId = "";
+
+  try {
+    personId = match?.[1] ? decodeURIComponent(match[1]) : "";
+    accountId = match?.[2] ? decodeURIComponent(match[2]) : "";
+  } catch {
+    throw new Error("Invalid Leeloo chat URL");
+  }
+
+  if (!personId || !accountId) {
+    throw new Error("Invalid Leeloo chat URL");
+  }
+
+  return { accountId, personId };
 }
