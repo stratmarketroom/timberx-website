@@ -6,6 +6,8 @@ import {
 
 export const runtime = "nodejs";
 
+const webhookEnvelopeKeys = ["events", "event", "payload", "body", "items"] as const;
+
 function safeEquals(left: string, right: string) {
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
@@ -31,6 +33,54 @@ function authorizeWebhook(request: Request) {
   );
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function extractWebhookEvents(payload: unknown, depth = 0): LeelooWebhookEvent[] {
+  if (depth > 4) {
+    return [];
+  }
+
+  if (Array.isArray(payload)) {
+    return payload.flatMap((item) => extractWebhookEvents(item, depth + 1));
+  }
+
+  if (!isRecord(payload)) {
+    return [];
+  }
+
+  if (typeof payload.type === "string" && isRecord(payload.data)) {
+    return [payload as LeelooWebhookEvent];
+  }
+
+  if (typeof payload.type === "string" && Array.isArray(payload.data)) {
+    return payload.data
+      .filter(isRecord)
+      .map((data) => ({ type: payload.type, data }));
+  }
+
+  for (const key of webhookEnvelopeKeys) {
+    if (key in payload) {
+      const events = extractWebhookEvents(payload[key], depth + 1);
+
+      if (events.length) {
+        return events;
+      }
+    }
+  }
+
+  const keyedEvents = Object.entries(payload).flatMap(([type, data]) => {
+    if (/^[A-Z][A-Z_]+$/.test(type) && isRecord(data)) {
+      return [{ type, data } satisfies LeelooWebhookEvent];
+    }
+
+    return extractWebhookEvents(data, depth + 1);
+  });
+
+  return keyedEvents;
+}
+
 export async function GET() {
   return Response.json({ ok: true, integration: "leeloo-webhook" });
 }
@@ -40,7 +90,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  let payload: LeelooWebhookEvent | LeelooWebhookEvent[];
+  let payload: unknown;
 
   try {
     payload = await request.json();
@@ -48,9 +98,13 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const events = Array.isArray(payload) ? payload : [payload];
+  const events = extractWebhookEvents(payload);
 
   if (!events.length || events.length > 100) {
+    console.error("Invalid Leeloo webhook payload shape", {
+      isArray: Array.isArray(payload),
+      keys: isRecord(payload) ? Object.keys(payload).slice(0, 20) : [],
+    });
     return Response.json({ ok: false, error: "Invalid event batch size" }, { status: 400 });
   }
 
