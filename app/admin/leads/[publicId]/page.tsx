@@ -1137,14 +1137,18 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {lead.leelooChat ? (
-            <a
-              href={lead.leelooChat.url}
+            <form
+              action={`/admin/leads/${encodeURIComponent(lead.publicId)}/leeloo`}
+              method="post"
               target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-12 items-center justify-center rounded-[9px] bg-[#F2994A] px-5 text-base font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
             >
-              Перейти в чат
-            </a>
+              <button
+                type="submit"
+                className="inline-flex h-12 items-center justify-center rounded-[9px] bg-[#F2994A] px-5 text-base font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+              >
+                Перейти в чат
+              </button>
+            </form>
           ) : (
             <span className="inline-flex min-h-12 items-center rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-sm font-semibold text-[#6F675E]">
               Чат ще не зв&apos;язано
@@ -1174,14 +1178,19 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
         <p className="mt-1 text-sm leading-6 text-[#6F675E]">
           Чат зв&apos;язаний із цим клієнтом. Відповіді менеджера ведуться в Leeloo.
         </p>
-        <a
-          href={lead.leelooChat.url}
+        <form
+          action={`/admin/leads/${encodeURIComponent(lead.publicId)}/leeloo`}
+          method="post"
           target="_blank"
-          rel="noreferrer"
-          className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-[9px] bg-[#F2994A] px-4 text-sm font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+          className="mt-4"
         >
-          Відкрити діалог у Leeloo
-        </a>
+          <button
+            type="submit"
+            className="inline-flex h-11 w-full items-center justify-center rounded-[9px] bg-[#F2994A] px-4 text-sm font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+          >
+            Відкрити діалог у Leeloo
+          </button>
+        </form>
       </div>
     );
   }

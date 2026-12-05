@@ -1150,6 +1150,77 @@ async function insertAdminEvent({
   });
 }
 
+async function transitionAdminLeadStatus({
+  lead,
+  nextStatus,
+  allowedCurrentStatuses,
+  actorName,
+  reason,
+}: {
+  lead: AdminLeadDetails;
+  nextStatus: string;
+  allowedCurrentStatuses: ReadonlySet<string>;
+  actorName?: unknown;
+  reason: string;
+}) {
+  if (lead.status === nextStatus || !allowedCurrentStatuses.has(lead.status)) {
+    return { updated: false };
+  }
+
+  const updatedRows = await updateRows(
+    "leads",
+    { id: lead.id, status: lead.status },
+    { status: nextStatus },
+  );
+
+  if (!updatedRows.length) {
+    return { updated: false };
+  }
+
+  await insertAdminEvent({
+    lead,
+    eventType: "lead_updated",
+    metadata: {
+      changed_fields: ["status"],
+      before: { status: lead.status },
+      after: { status: nextStatus },
+      actor: cleanActorName(actorName),
+      automatic: true,
+      reason,
+    },
+  });
+
+  return { updated: true };
+}
+
+export async function beginAdminLeadWorkFromLeeloo({
+  publicId,
+  actorName,
+}: {
+  publicId: string;
+  actorName?: unknown;
+}) {
+  const lead = await getAdminLeadDetails(publicId);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  if (!lead.leelooChat) {
+    throw new Error("Leeloo chat is not linked");
+  }
+
+  await transitionAdminLeadStatus({
+    lead,
+    nextStatus: "in_progress",
+    allowedCurrentStatuses: new Set(["new"]),
+    actorName,
+    reason: "leeloo_chat_opened",
+  });
+
+  return { chatUrl: lead.leelooChat.url };
+}
+
 function changedFields(before: SupabaseRow, after: SupabaseRow) {
   return Object.keys(after).filter((key) => before[key] !== after[key]);
 }
@@ -2071,7 +2142,21 @@ export async function sendAdminFileShareViaLeeloo({
   let deliveryId = asString(existing?.id);
   const existingStatus = asString(existing?.status);
 
-  if (deliveryId && (existingStatus === "queued" || existingStatus === "sent")) {
+  if (deliveryId && existingStatus === "sent") {
+    if (file.fileCategory === "proposal") {
+      await transitionAdminLeadStatus({
+        lead,
+        nextStatus: "proposal_sent",
+        allowedCurrentStatuses: new Set(["new", "in_progress", "qualified", "no_response"]),
+        actorName,
+        reason: "proposal_sent_via_leeloo",
+      });
+    }
+
+    return { status: existingStatus, duplicate: true };
+  }
+
+  if (deliveryId && existingStatus === "queued") {
     return { status: existingStatus, duplicate: true };
   }
 
@@ -2173,6 +2258,16 @@ export async function sendAdminFileShareViaLeeloo({
       actor,
     },
   });
+
+  if (file.fileCategory === "proposal") {
+    await transitionAdminLeadStatus({
+      lead,
+      nextStatus: "proposal_sent",
+      allowedCurrentStatuses: new Set(["new", "in_progress", "qualified", "no_response"]),
+      actorName,
+      reason: "proposal_sent_via_leeloo",
+    });
+  }
 
   return { status: "sent", duplicate: false };
 }
