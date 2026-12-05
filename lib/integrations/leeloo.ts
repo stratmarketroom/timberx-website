@@ -77,10 +77,19 @@ export async function getLeelooPersonByAccountId(accountId: string) {
   const payload = JSON.parse(responseText) as {
     status?: number;
     data?: LeelooPerson;
+    error?: {
+      code?: string;
+      message?: string;
+    };
   };
 
   if (payload.status !== 1 || !payload.data) {
-    throw new Error("Leeloo person lookup returned an invalid response");
+    const details = payload.error?.message ?? payload.error?.code;
+    throw new Error(
+      details
+        ? `Leeloo person lookup returned an invalid response: ${details}`
+        : "Leeloo person lookup returned an invalid response",
+    );
   }
 
   return payload.data;

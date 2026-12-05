@@ -32,7 +32,17 @@ function cleanString(value: unknown, maxLength = 500) {
 }
 
 function normalizeEmail(value: string | null) {
-  return value?.toLowerCase() ?? null;
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value.trim().toLowerCase();
+
+  if (!normalized || normalized === "not_defined" || !normalized.includes("@")) {
+    return null;
+  }
+
+  return normalized;
 }
 
 function normalizePhone(value: string | null) {
