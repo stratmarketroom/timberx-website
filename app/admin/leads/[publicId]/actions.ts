@@ -6,8 +6,10 @@ import { getAdminActorName, isAdminAuthenticated } from "@/lib/admin/auth";
 import {
   addAdminClientContact,
   addAdminLeadNote,
+  createAdminFileShare,
   deleteAdminLeadFile,
   linkAdminLeadToLeelooChat,
+  revokeAdminFileShare,
   updateAdminClientFields,
   updateAdminLeadWorkingFields,
   uploadAdminLeadFile,
@@ -43,6 +45,21 @@ function redirectWithUploadError(publicId: string, errorCode: string) {
 function redirectWithIntegrationError(publicId: string, errorCode: string) {
   revalidatePath(`/admin/leads/${publicId}`);
   redirect(`/admin/leads/${publicId}?integrationError=${errorCode}`);
+}
+
+function redirectWithShareError(publicId: string, errorCode: string) {
+  revalidatePath(`/admin/leads/${publicId}`);
+  redirect(`/admin/leads/${publicId}?shareError=${errorCode}`);
+}
+
+function getShareErrorCode(error: unknown) {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+
+  if (message.includes("category")) return "category";
+  if (message.includes("duration")) return "duration";
+  if (message.includes("not found")) return "not_found";
+  if (message.includes("insert") || message.includes("database")) return "database";
+  return "unknown";
 }
 
 function getIntegrationErrorCode(error: unknown) {
@@ -237,4 +254,45 @@ export async function linkLeelooChatAction(formData: FormData) {
   }
 
   redirectBack(publicId, "leeloo");
+}
+
+export async function createFileShareAction(formData: FormData) {
+  await requireAdmin();
+
+  const publicId = readPublicId(formData);
+  const actorName = await getAdminActorName();
+
+  try {
+    await createAdminFileShare({
+      publicId,
+      fileId: formData.get("fileId"),
+      expiresInDays: formData.get("expiresInDays"),
+      actorName,
+    });
+  } catch (error) {
+    console.error("Admin file share creation failed", error);
+    redirectWithShareError(publicId, getShareErrorCode(error));
+  }
+
+  redirectBack(publicId, "share");
+}
+
+export async function revokeFileShareAction(formData: FormData) {
+  await requireAdmin();
+
+  const publicId = readPublicId(formData);
+  const actorName = await getAdminActorName();
+
+  try {
+    await revokeAdminFileShare({
+      publicId,
+      shareId: formData.get("shareId"),
+      actorName,
+    });
+  } catch (error) {
+    console.error("Admin file share revocation failed", error);
+    redirectWithShareError(publicId, getShareErrorCode(error));
+  }
+
+  redirectBack(publicId, "share_revoked");
 }

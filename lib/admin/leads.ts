@@ -1,10 +1,13 @@
 import "server-only";
 
+import { randomBytes } from "node:crypto";
+
 import {
   buildLeelooChatUrl,
   getLeelooPersonByAccountId,
   parseLeelooChatUrl,
 } from "@/lib/integrations/leeloo";
+import { absoluteUrl } from "@/lib/seo-config";
 
 type SupabaseRow = Record<string, unknown>;
 
@@ -78,6 +81,19 @@ export type AdminLeadFile = {
   source: string;
   uploadedBy: string;
   createdAt: string;
+  share: AdminFileShare | null;
+};
+
+export type AdminFileShare = {
+  id: string;
+  publicUrl: string;
+  status: "active" | "opened" | "expired" | "revoked";
+  expiresAt: string;
+  revokedAt: string | null;
+  openCount: number;
+  lastOpenedAt: string | null;
+  createdAt: string;
+  createdBy: string;
 };
 
 export type AdminLeadDetails = AdminLead & {
@@ -499,6 +515,45 @@ function normalizeFile(row: SupabaseRow): AdminLeadFile | null {
     source,
     uploadedBy,
     createdAt,
+    share: null,
+  };
+}
+
+function normalizeAdminFileShare(row: SupabaseRow | undefined): AdminFileShare | null {
+  if (!row) {
+    return null;
+  }
+
+  const id = asString(row.id);
+  const token = asString(row.token);
+  const expiresAt = asString(row.expires_at);
+  const createdAt = asString(row.created_at);
+  const createdBy = asString(row.created_by);
+
+  if (!id || !token || !expiresAt || !createdAt || !createdBy) {
+    return null;
+  }
+
+  const revokedAt = asString(row.revoked_at);
+  const openCount = asNumber(row.open_count) ?? 0;
+  const status = revokedAt
+    ? "revoked"
+    : new Date(expiresAt).getTime() <= Date.now()
+      ? "expired"
+      : openCount > 0
+        ? "opened"
+        : "active";
+
+  return {
+    id,
+    publicUrl: absoluteUrl(`/documents/${token}/`),
+    status,
+    expiresAt,
+    revokedAt,
+    openCount,
+    lastOpenedAt: asString(row.last_opened_at),
+    createdAt,
+    createdBy,
   };
 }
 
@@ -764,7 +819,7 @@ export async function getAdminLeadDetails(publicId: string) {
     return null;
   }
 
-  const [contactRows, eventRows, fileRows, leelooRows] = await Promise.all([
+  const [contactRows, eventRows, fileRows, leelooRows, shareRows] = await Promise.all([
     selectRows(
       "client_contacts",
       new URLSearchParams({
@@ -802,16 +857,36 @@ export async function getAdminLeadDetails(publicId: string) {
         limit: "1",
       }),
     ),
+    selectRows(
+      "lead_file_shares",
+      new URLSearchParams({
+        select:
+          "id,file_id,token,expires_at,revoked_at,open_count,last_opened_at,created_by,created_at",
+        lead_id: `eq.${id}`,
+        order: "created_at.desc",
+      }),
+    ),
   ]);
 
   const client = asRecord(leadRow.clients);
   const contacts = contactRows.map(normalizeContact).filter(Boolean) as AdminContact[];
   const events = eventRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[];
   const files = fileRows.map(normalizeFile).filter(Boolean) as AdminLeadFile[];
+  const latestShareByFile = new Map<string, SupabaseRow>();
+
+  for (const shareRow of shareRows) {
+    const fileId = asString(shareRow.file_id);
+
+    if (fileId && !latestShareByFile.has(fileId)) {
+      latestShareByFile.set(fileId, shareRow);
+    }
+  }
+
   const filesWithUrls = await Promise.all(
     files.map(async (file) => ({
       ...file,
       signedUrl: await createSignedStorageUrl(file.storageBucket, file.storagePath),
+      share: normalizeAdminFileShare(latestShareByFile.get(file.id)),
     })),
   );
   const latestEvent = events[0] ?? null;
@@ -1726,4 +1801,141 @@ export async function deleteAdminLeadFile({
   });
 
   return { deleted: true };
+}
+
+const clientShareFileCategories = new Set(["proposal", "contract", "invoice"]);
+const allowedShareDurations = new Set([1, 3, 7, 14, 30]);
+
+export async function createAdminFileShare({
+  publicId,
+  fileId,
+  expiresInDays,
+  actorName,
+}: {
+  publicId: string;
+  fileId: unknown;
+  expiresInDays: unknown;
+  actorName?: unknown;
+}) {
+  const lead = await getAdminLeadDetails(publicId);
+  const cleanFileId = cleanString(fileId, 120);
+  const days = Number(expiresInDays);
+  const actor = cleanActorName(actorName);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  if (!cleanFileId) {
+    throw new Error("File id is required");
+  }
+
+  if (!allowedShareDurations.has(days)) {
+    throw new Error("Invalid share duration");
+  }
+
+  const file = lead.files.find((item) => item.id === cleanFileId);
+
+  if (!file) {
+    throw new Error("File not found");
+  }
+
+  if (!clientShareFileCategories.has(file.fileCategory)) {
+    throw new Error("File category cannot be shared");
+  }
+
+  if (file.share && (file.share.status === "active" || file.share.status === "opened")) {
+    return file.share;
+  }
+
+  const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+  const token = randomBytes(32).toString("base64url");
+  const inserted = await insertRows("lead_file_shares", {
+    client_id: lead.client.id,
+    lead_id: lead.id,
+    file_id: file.id,
+    token,
+    expires_at: expiresAt,
+    created_by: actor,
+  });
+  const shareId = asString(inserted[0]?.id);
+
+  if (!shareId) {
+    throw new Error("Share insert failed");
+  }
+
+  await insertAdminEvent({
+    lead,
+    eventType: "file_share_created",
+    metadata: {
+      file_id: file.id,
+      file_name: file.fileName,
+      file_category: file.fileCategory,
+      expires_at: expiresAt,
+      actor,
+    },
+  });
+
+  return {
+    id: shareId,
+    publicUrl: absoluteUrl(`/documents/${token}/`),
+    status: "active" as const,
+    expiresAt,
+    revokedAt: null,
+    openCount: 0,
+    lastOpenedAt: null,
+    createdAt: asString(inserted[0]?.created_at) ?? new Date().toISOString(),
+    createdBy: actor,
+  };
+}
+
+export async function revokeAdminFileShare({
+  publicId,
+  shareId,
+  actorName,
+}: {
+  publicId: string;
+  shareId: unknown;
+  actorName?: unknown;
+}) {
+  const lead = await getAdminLeadDetails(publicId);
+  const cleanShareId = cleanString(shareId, 120);
+  const actor = cleanActorName(actorName);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  if (!cleanShareId) {
+    throw new Error("Share id is required");
+  }
+
+  const file = lead.files.find((item) => item.share?.id === cleanShareId);
+
+  if (!file?.share) {
+    throw new Error("File share not found");
+  }
+
+  if (file.share.status === "revoked") {
+    return { revoked: true };
+  }
+
+  await updateRows(
+    "lead_file_shares",
+    { id: cleanShareId, lead_id: lead.id },
+    { revoked_at: new Date().toISOString() },
+  );
+
+  await insertAdminEvent({
+    lead,
+    eventType: "file_share_revoked",
+    metadata: {
+      file_id: file.id,
+      file_name: file.fileName,
+      file_category: file.fileCategory,
+      actor,
+    },
+  });
+
+  return { revoked: true };
 }

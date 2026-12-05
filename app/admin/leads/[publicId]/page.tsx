@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
+import { CopyLinkButton } from "@/components/admin/copy-link-button";
 import {
   getAdminLeadDetails,
   type AdminContact,
@@ -12,12 +13,14 @@ import {
 import { loginAdmin, logoutAdmin } from "../actions";
 import {
   addContactAction,
+  createFileShareAction,
   deleteFileAction,
   addNoteAction,
   updateClientAction,
   updateLeadAction,
   uploadFileAction,
   linkLeelooChatAction,
+  revokeFileShareAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +35,7 @@ type LeadDetailMessages = {
   saved?: string;
   uploadError?: string;
   integrationError?: string;
+  shareError?: string;
 };
 
 const statusLabels: Record<string, string> = {
@@ -203,6 +207,27 @@ function savedMessage(value: string | undefined) {
       return "Файл додано.";
     case "leeloo":
       return "Чат Leeloo прив'язано до клієнта.";
+    case "share":
+      return "Захищене посилання створено. Його можна скопіювати та надіслати клієнту.";
+    case "share_revoked":
+      return "Посилання відкликано. Клієнт більше не зможе відкрити документ.";
+    default:
+      return null;
+  }
+}
+
+function shareErrorMessage(value: string | undefined) {
+  switch (value) {
+    case "category":
+      return "Клієнтське посилання можна створити лише для КП, договору або рахунку.";
+    case "duration":
+      return "Оберіть дозволений строк дії посилання.";
+    case "not_found":
+      return "Файл або заявка не знайдені. Оновіть сторінку та спробуйте ще раз.";
+    case "database":
+      return "Не вдалося записати посилання в базу. Перевіримо таблицю захищених посилань.";
+    case "unknown":
+      return "Не вдалося змінити доступ до документа. Спробуйте ще раз.";
     default:
       return null;
   }
@@ -753,9 +778,85 @@ function FilesPanel({ files, publicId }: { files: AdminLeadFile[]; publicId: str
                 {formatAdminActor(file.uploadedBy)}
               </span>
             </div>
-            <p className="mt-3 break-words text-xs leading-5 text-[#8A8176]">
-              {file.storageBucket}/{file.storagePath}
-            </p>
+            {file.share ? (
+              <div className="mt-4 rounded-[9px] border border-[#E3DBD0] bg-white p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-[#25201A]">
+                    {file.share.status === "opened"
+                      ? "Посилання відкривали"
+                      : file.share.status === "active"
+                        ? "Посилання активне"
+                        : file.share.status === "expired"
+                          ? "Термін посилання завершився"
+                          : "Посилання відкликано"}
+                  </p>
+                  <p className="text-sm text-[#8A8176]">До {formatDate(file.share.expiresAt)}</p>
+                </div>
+                {file.share.status === "active" || file.share.status === "opened" ? (
+                  <>
+                    <p className="mt-3 break-all rounded-[7px] bg-[#F6F1EA] px-3 py-2 text-sm leading-6 text-[#5F5A54]">
+                      {file.share.publicUrl}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <CopyLinkButton value={file.share.publicUrl} />
+                      <a
+                        href={file.share.publicUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-10 items-center justify-center rounded-[8px] border border-[#E3DBD0] bg-white px-4 text-sm font-bold text-[#5F5A54] transition hover:bg-[#F6F1EA]"
+                      >
+                        Перевірити
+                      </a>
+                      <form action={revokeFileShareAction}>
+                        <input type="hidden" name="publicId" value={publicId} />
+                        <input type="hidden" name="shareId" value={file.share.id} />
+                        <button
+                          type="submit"
+                          className="h-10 rounded-[8px] border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 transition hover:bg-red-100"
+                        >
+                          Відкликати
+                        </button>
+                      </form>
+                    </div>
+                    <p className="mt-3 text-xs leading-5 text-[#8A8176]">
+                      Відкриттів: {file.share.openCount}
+                      {file.share.lastOpenedAt ? ` · останнє ${formatDate(file.share.lastOpenedAt)}` : ""}
+                    </p>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+
+            {file.fileCategory === "internal_calculation" ? (
+              <p className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
+                Внутрішній файл не можна надсилати клієнту.
+              </p>
+            ) : ["proposal", "contract", "invoice"].includes(file.fileCategory) &&
+              (!file.share || file.share.status === "expired" || file.share.status === "revoked") ? (
+              <form action={createFileShareAction} className="mt-4 flex flex-wrap items-end gap-2 rounded-[9px] border border-[#F2994A]/30 bg-[#FFF8EF] p-3">
+                <input type="hidden" name="publicId" value={publicId} />
+                <input type="hidden" name="fileId" value={file.id} />
+                <label className="min-w-40 flex-1">
+                  <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Строк дії</span>
+                  <select
+                    name="expiresInDays"
+                    defaultValue="7"
+                    className="mt-1 h-10 w-full rounded-[8px] border border-[#D8CFC2] bg-white px-3 text-sm font-semibold text-[#25201A]"
+                  >
+                    <option value="1">1 день</option>
+                    <option value="3">3 дні</option>
+                    <option value="7">7 днів</option>
+                    <option value="14">14 днів</option>
+                    <option value="30">30 днів</option>
+                  </select>
+                </label>
+                <button type="submit" className="h-10 rounded-[8px] bg-[#F2994A] px-4 text-sm font-bold text-[#25170B] transition hover:bg-[#E88935]">
+                  Створити посилання
+                </button>
+              </form>
+            ) : !["proposal", "contract", "invoice"].includes(file.fileCategory) ? (
+              <p className="mt-4 text-sm text-[#8A8176]">Захищене посилання доступне для КП, договору та рахунку.</p>
+            ) : null}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-[#8A8176]">{formatDate(file.createdAt)}</p>
               <div className="flex flex-wrap gap-2">
@@ -809,6 +910,10 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Додано нотатку";
     case "leeloo_chat_linked":
       return "Прив'язано чат Leeloo";
+    case "file_share_created":
+      return "Створено клієнтське посилання";
+    case "file_share_revoked":
+      return "Відкликано клієнтське посилання";
     default:
       return "Активність по заявці";
   }
@@ -1009,10 +1114,11 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
   );
 }
 
-function LeadDetail({ lead, saved, uploadError, integrationError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
+function LeadDetail({ lead, saved, uploadError, integrationError, shareError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
   const message = savedMessage(saved);
   const errorMessage = uploadErrorMessage(uploadError);
   const leelooErrorMessage = integrationErrorMessage(integrationError);
+  const fileShareError = shareErrorMessage(shareError);
 
   return (
     <main className="min-h-screen bg-[#F6F1EA] px-4 py-6 text-[#25201A] md:px-6 lg:px-8">
@@ -1034,6 +1140,11 @@ function LeadDetail({ lead, saved, uploadError, integrationError }: { lead: Admi
             {leelooErrorMessage ? (
               <section className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-base font-semibold text-red-700">
                 {leelooErrorMessage}
+              </section>
+            ) : null}
+            {fileShareError ? (
+              <section className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-base font-semibold text-red-700">
+                {fileShareError}
               </section>
             ) : null}
 
@@ -1088,6 +1199,7 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
   const saved = firstValue(rawSearchParams?.saved);
   const uploadError = firstValue(rawSearchParams?.uploadError);
   const integrationError = firstValue(rawSearchParams?.integrationError);
+  const shareError = firstValue(rawSearchParams?.shareError);
 
   if (!isAdminConfigured()) {
     return <AdminSetupPanel />;
@@ -1109,6 +1221,7 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
       saved={saved}
       uploadError={uploadError}
       integrationError={integrationError}
+      shareError={shareError}
     />
   );
 }
