@@ -143,18 +143,18 @@ export async function sendLeelooMessage(accountId: string, text: string) {
 }
 
 export async function getLeelooChatMessages({
-  personId,
+  communicationChannelId,
   limit = 100,
   offset = 0,
 }: {
-  personId: string;
+  communicationChannelId: string;
   limit?: number;
   offset?: number;
 }) {
-  const normalizedPersonId = personId.trim();
+  const normalizedCommunicationChannelId = communicationChannelId.trim();
 
-  if (!normalizedPersonId) {
-    throw new Error("Leeloo chat history requires personId");
+  if (!normalizedCommunicationChannelId) {
+    throw new Error("Leeloo chat history requires communicationChannelId");
   }
 
   const config = getLeelooServerConfig();
@@ -163,7 +163,7 @@ export async function getLeelooChatMessages({
     offset: String(Math.max(offset, 0)),
   });
   const response = await fetch(
-    `${config.apiBaseUrl}/communication-channels/${encodeURIComponent(normalizedPersonId)}/chat-messages?${params.toString()}`,
+    `${config.apiBaseUrl}/communication-channels/${encodeURIComponent(normalizedCommunicationChannelId)}/chat-messages?${params.toString()}`,
     {
       headers: {
         "X-Leeloo-AuthToken": config.apiToken,

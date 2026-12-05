@@ -77,7 +77,11 @@ export async function syncLeelooChatHistory({
 
   for (let page = 0; page < maxPagesPerSync; page += 1) {
     const offset = page * pageSize;
-    const result = await getLeelooChatMessages({ personId, limit: pageSize, offset });
+    const result = await getLeelooChatMessages({
+      communicationChannelId: accountId,
+      limit: pageSize,
+      offset,
+    });
     totalCount = result.totalCount;
     allMessages.push(...result.messages);
 
