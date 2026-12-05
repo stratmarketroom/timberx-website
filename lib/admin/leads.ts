@@ -1,11 +1,12 @@
 import "server-only";
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import {
   buildLeelooChatUrl,
   getLeelooPersonByAccountId,
   parseLeelooChatUrl,
+  sendLeelooMessage,
 } from "@/lib/integrations/leeloo";
 import { absoluteUrl } from "@/lib/seo-config";
 
@@ -94,6 +95,17 @@ export type AdminFileShare = {
   lastOpenedAt: string | null;
   createdAt: string;
   createdBy: string;
+  delivery: AdminFileDelivery | null;
+};
+
+export type AdminFileDelivery = {
+  id: string;
+  status: "queued" | "sent" | "failed";
+  messageText: string;
+  attemptCount: number;
+  lastError: string | null;
+  sentAt: string | null;
+  createdAt: string;
 };
 
 export type AdminLeadDetails = AdminLead & {
@@ -519,7 +531,10 @@ function normalizeFile(row: SupabaseRow): AdminLeadFile | null {
   };
 }
 
-function normalizeAdminFileShare(row: SupabaseRow | undefined): AdminFileShare | null {
+function normalizeAdminFileShare(
+  row: SupabaseRow | undefined,
+  deliveryRow?: SupabaseRow,
+): AdminFileShare | null {
   if (!row) {
     return null;
   }
@@ -554,6 +569,37 @@ function normalizeAdminFileShare(row: SupabaseRow | undefined): AdminFileShare |
     lastOpenedAt: asString(row.last_opened_at),
     createdAt,
     createdBy,
+    delivery: normalizeAdminFileDelivery(deliveryRow),
+  };
+}
+
+function normalizeAdminFileDelivery(row: SupabaseRow | undefined): AdminFileDelivery | null {
+  if (!row) {
+    return null;
+  }
+
+  const id = asString(row.id);
+  const status = asString(row.status);
+  const messageText = asString(row.message_text);
+  const createdAt = asString(row.created_at);
+
+  if (
+    !id ||
+    !messageText ||
+    !createdAt ||
+    (status !== "queued" && status !== "sent" && status !== "failed")
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    status,
+    messageText,
+    attemptCount: asNumber(row.attempt_count) ?? 1,
+    lastError: asString(row.last_error),
+    sentAt: asString(row.sent_at),
+    createdAt,
   };
 }
 
@@ -819,7 +865,7 @@ export async function getAdminLeadDetails(publicId: string) {
     return null;
   }
 
-  const [contactRows, eventRows, fileRows, leelooRows, shareRows] = await Promise.all([
+  const [contactRows, eventRows, fileRows, leelooRows, shareRows, deliveryRows] = await Promise.all([
     selectRows(
       "client_contacts",
       new URLSearchParams({
@@ -866,6 +912,15 @@ export async function getAdminLeadDetails(publicId: string) {
         order: "created_at.desc",
       }),
     ),
+    selectRows(
+      "lead_file_deliveries",
+      new URLSearchParams({
+        select:
+          "id,share_id,status,message_text,attempt_count,last_error,sent_at,created_at",
+        lead_id: `eq.${id}`,
+        order: "created_at.desc",
+      }),
+    ),
   ]);
 
   const client = asRecord(leadRow.clients);
@@ -882,11 +937,28 @@ export async function getAdminLeadDetails(publicId: string) {
     }
   }
 
+  const deliveryByShare = new Map<string, SupabaseRow>();
+
+  for (const deliveryRow of deliveryRows) {
+    const shareId = asString(deliveryRow.share_id);
+
+    if (shareId && !deliveryByShare.has(shareId)) {
+      deliveryByShare.set(shareId, deliveryRow);
+    }
+  }
+
   const filesWithUrls = await Promise.all(
     files.map(async (file) => ({
       ...file,
       signedUrl: await createSignedStorageUrl(file.storageBucket, file.storagePath),
-      share: normalizeAdminFileShare(latestShareByFile.get(file.id)),
+      share: (() => {
+        const shareRow = latestShareByFile.get(file.id);
+        const shareId = asString(shareRow?.id);
+        return normalizeAdminFileShare(
+          shareRow,
+          shareId ? deliveryByShare.get(shareId) : undefined,
+        );
+      })(),
     })),
   );
   const latestEvent = events[0] ?? null;
@@ -1938,4 +2010,167 @@ export async function revokeAdminFileShare({
   });
 
   return { revoked: true };
+}
+
+export async function sendAdminFileShareViaLeeloo({
+  publicId,
+  shareId,
+  messageText,
+  actorName,
+}: {
+  publicId: string;
+  shareId: unknown;
+  messageText: unknown;
+  actorName?: unknown;
+}) {
+  const lead = await getAdminLeadDetails(publicId);
+  const cleanShareId = cleanString(shareId, 120);
+  const cleanMessage = cleanString(messageText, 2000);
+  const actor = cleanActorName(actorName);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  if (!cleanShareId || !cleanMessage) {
+    throw new Error("Share and message are required");
+  }
+
+  if (!lead.leelooChat) {
+    throw new Error("Leeloo chat is not linked");
+  }
+
+  const file = lead.files.find((item) => item.share?.id === cleanShareId);
+
+  if (!file?.share) {
+    throw new Error("File share not found");
+  }
+
+  if (file.share.status !== "active" && file.share.status !== "opened") {
+    throw new Error("File share is not active");
+  }
+
+  if (!cleanMessage.includes(file.share.publicUrl)) {
+    throw new Error("Message must include the secure link");
+  }
+
+  const idempotencyKey = createHash("sha256")
+    .update(`${file.share.id}:${lead.leelooChat.accountId}:${cleanMessage}`)
+    .digest("hex");
+  const existingRows = await selectRows(
+    "lead_file_deliveries",
+    new URLSearchParams({
+      select: "id,status,attempt_count",
+      share_id: `eq.${file.share.id}`,
+      limit: "1",
+    }),
+  );
+  const existing = existingRows[0];
+  let deliveryId = asString(existing?.id);
+  const existingStatus = asString(existing?.status);
+
+  if (deliveryId && (existingStatus === "queued" || existingStatus === "sent")) {
+    return { status: existingStatus, duplicate: true };
+  }
+
+  if (deliveryId) {
+    await updateRows(
+      "lead_file_deliveries",
+      { id: deliveryId },
+      {
+        account_id: lead.leelooChat.accountId,
+        message_text: cleanMessage,
+        idempotency_key: idempotencyKey,
+        status: "queued",
+        attempt_count: (asNumber(existing?.attempt_count) ?? 1) + 1,
+        last_error: null,
+        created_by: actor,
+      },
+    );
+  } else {
+    try {
+      const inserted = await insertRows("lead_file_deliveries", {
+        client_id: lead.client.id,
+        lead_id: lead.id,
+        file_id: file.id,
+        share_id: file.share.id,
+        provider: "leeloo",
+        account_id: lead.leelooChat.accountId,
+        message_text: cleanMessage,
+        idempotency_key: idempotencyKey,
+        status: "queued",
+        created_by: actor,
+      });
+      deliveryId = asString(inserted[0]?.id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+
+      if (!message.includes("duplicate key")) {
+        throw error;
+      }
+
+      const duplicateRows = await selectRows(
+        "lead_file_deliveries",
+        new URLSearchParams({
+          select: "id,status",
+          share_id: `eq.${file.share.id}`,
+          limit: "1",
+        }),
+      );
+      return {
+        status: asString(duplicateRows[0]?.status) ?? "queued",
+        duplicate: true,
+      };
+    }
+  }
+
+  if (!deliveryId) {
+    throw new Error("Delivery insert failed");
+  }
+
+  try {
+    await sendLeelooMessage(lead.leelooChat.accountId, cleanMessage);
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message.slice(0, 1000) : "Unknown error";
+
+    await updateRows(
+      "lead_file_deliveries",
+      { id: deliveryId },
+      { status: "failed", last_error: errorMessage },
+    );
+    await insertAdminEvent({
+      lead,
+      eventType: "file_delivery_failed",
+      metadata: {
+        file_id: file.id,
+        file_name: file.fileName,
+        share_id: file.share.id,
+        provider: "leeloo",
+        actor,
+      },
+    });
+    throw error;
+  }
+
+  const sentAt = new Date().toISOString();
+  await updateRows(
+    "lead_file_deliveries",
+    { id: deliveryId },
+    { status: "sent", sent_at: sentAt, last_error: null },
+  );
+  await insertAdminEvent({
+    lead,
+    eventType: "file_sent_via_leeloo",
+    metadata: {
+      file_id: file.id,
+      file_name: file.fileName,
+      file_category: file.fileCategory,
+      share_id: file.share.id,
+      provider: "leeloo",
+      account_id: lead.leelooChat.accountId,
+      actor,
+    },
+  });
+
+  return { status: "sent", duplicate: false };
 }

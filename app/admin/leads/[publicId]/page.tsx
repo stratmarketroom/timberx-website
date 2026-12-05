@@ -8,7 +8,6 @@ import {
   type AdminContact,
   type AdminLeadDetails,
   type AdminLeadEvent,
-  type AdminLeadFile,
 } from "@/lib/admin/leads";
 import { loginAdmin, logoutAdmin } from "../actions";
 import {
@@ -21,6 +20,7 @@ import {
   uploadFileAction,
   linkLeelooChatAction,
   revokeFileShareAction,
+  sendFileShareAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +36,7 @@ type LeadDetailMessages = {
   uploadError?: string;
   integrationError?: string;
   shareError?: string;
+  sendError?: string;
 };
 
 const statusLabels: Record<string, string> = {
@@ -211,6 +212,27 @@ function savedMessage(value: string | undefined) {
       return "Захищене посилання створено. Його можна скопіювати та надіслати клієнту.";
     case "share_revoked":
       return "Посилання відкликано. Клієнт більше не зможе відкрити документ.";
+    case "file_sent":
+      return "Документ надіслано клієнту через Leeloo.";
+    default:
+      return null;
+  }
+}
+
+function sendErrorMessage(value: string | undefined) {
+  switch (value) {
+    case "chat_missing":
+      return "Спочатку прив’яжіть до клієнта конкретний чат Leeloo.";
+    case "share_inactive":
+      return "Посилання вже неактивне. Створіть нове перед надсиланням.";
+    case "link_missing":
+      return "Текст повідомлення має містити захищене посилання на документ.";
+    case "message_required":
+      return "Додайте текст повідомлення для клієнта.";
+    case "leeloo_failed":
+      return "Leeloo не підтвердив надсилання. Повідомлення позначено як невдале, його можна повторити.";
+    case "unknown":
+      return "Не вдалося надіслати документ. Перевірте дані та спробуйте ще раз.";
     default:
       return null;
   }
@@ -752,7 +774,9 @@ function UploadFileForm({ publicId }: { publicId: string }) {
   );
 }
 
-function FilesPanel({ files, publicId }: { files: AdminLeadFile[]; publicId: string }) {
+function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
+  const { files, publicId } = lead;
+
   if (!files.length) {
     return (
       <>
@@ -822,6 +846,81 @@ function FilesPanel({ files, publicId }: { files: AdminLeadFile[]; publicId: str
                       Відкриттів: {file.share.openCount}
                       {file.share.lastOpenedAt ? ` · останнє ${formatDate(file.share.lastOpenedAt)}` : ""}
                     </p>
+                    {file.share.delivery?.status === "sent" ? (
+                      <div className="mt-4 rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
+                        <p className="font-bold">Надіслано через Leeloo</p>
+                        <p className="mt-1">
+                          {file.share.delivery.sentAt
+                            ? formatDate(file.share.delivery.sentAt)
+                            : "Час надсилання уточнюється"}
+                        </p>
+                      </div>
+                    ) : file.share.delivery?.status === "queued" ? (
+                      <p className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-3 text-sm font-semibold text-amber-800">
+                        Повідомлення готується до надсилання. Повторно натискати не потрібно.
+                      </p>
+                    ) : lead.leelooChat ? (
+                      <details className="mt-4 rounded-[9px] border border-[#F2994A]/35 bg-[#FFF8EF] p-3">
+                        <summary className="cursor-pointer text-sm font-bold text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
+                          {file.share.delivery?.status === "failed"
+                            ? "Повторити надсилання"
+                            : "Підготувати до надсилання"}
+                        </summary>
+                        <form action={sendFileShareAction} className="mt-4 grid gap-3 border-t border-[#E8D8C5] pt-4">
+                          <input type="hidden" name="publicId" value={publicId} />
+                          <input type="hidden" name="shareId" value={file.share.id} />
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Одержувач</p>
+                              <p className="mt-1 text-sm font-bold text-[#25201A]">
+                                {lead.client.name || lead.client.company || lead.publicId}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Канал</p>
+                              <p className="mt-1 text-sm font-bold text-[#25201A]">
+                                Leeloo, {lead.leelooChat.channelType || "підключений чат"}
+                              </p>
+                            </div>
+                          </div>
+                          <label className="block">
+                            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">
+                              Повідомлення клієнту
+                            </span>
+                            <textarea
+                              name="messageText"
+                              required
+                              rows={7}
+                              defaultValue={
+                                file.share.delivery?.messageText ||
+                                `Добрий день! Надсилаємо ${labelFromMap(fileCategoryLabels, file.fileCategory).toLowerCase()} TimberX.\n\nДокумент: ${file.share.publicUrl}\n\nПосилання дійсне до ${formatDate(file.share.expiresAt)}.`
+                              }
+                              className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
+                            />
+                          </label>
+                          {file.share.delivery?.status === "failed" ? (
+                            <p className="text-sm font-semibold text-red-700">
+                              Попередня спроба не вдалася. Перевірте текст і повторіть.
+                            </p>
+                          ) : null}
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p className="max-w-[52ch] text-xs leading-5 text-[#8A8176]">
+                              Повідомлення буде надіслано тільки після натискання кнопки підтвердження.
+                            </p>
+                            <button
+                              type="submit"
+                              className="h-11 rounded-[8px] bg-[#F2994A] px-4 text-sm font-bold text-[#25170B] transition hover:bg-[#E88935] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+                            >
+                              Підтвердити й надіслати
+                            </button>
+                          </div>
+                        </form>
+                      </details>
+                    ) : (
+                      <p className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-3 text-sm font-semibold text-amber-800">
+                        Щоб надіслати документ, спочатку прив’яжіть чат Leeloo у блоці «Комунікація».
+                      </p>
+                    )}
                   </>
                 ) : null}
               </div>
@@ -914,6 +1013,10 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Створено клієнтське посилання";
     case "file_share_revoked":
       return "Відкликано клієнтське посилання";
+    case "file_sent_via_leeloo":
+      return "Документ надіслано через Leeloo";
+    case "file_delivery_failed":
+      return "Не вдалося надіслати документ через Leeloo";
     default:
       return "Активність по заявці";
   }
@@ -1114,11 +1217,12 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
   );
 }
 
-function LeadDetail({ lead, saved, uploadError, integrationError, shareError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
+function LeadDetail({ lead, saved, uploadError, integrationError, shareError, sendError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
   const message = savedMessage(saved);
   const errorMessage = uploadErrorMessage(uploadError);
   const leelooErrorMessage = integrationErrorMessage(integrationError);
   const fileShareError = shareErrorMessage(shareError);
+  const fileSendError = sendErrorMessage(sendError);
 
   return (
     <main className="min-h-screen bg-[#F6F1EA] px-4 py-6 text-[#25201A] md:px-6 lg:px-8">
@@ -1147,6 +1251,11 @@ function LeadDetail({ lead, saved, uploadError, integrationError, shareError }: 
                 {fileShareError}
               </section>
             ) : null}
+            {fileSendError ? (
+              <section className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-base font-semibold text-red-700">
+                {fileSendError}
+              </section>
+            ) : null}
 
             <Panel title="Заявка">
               <LeadEditForm lead={lead} />
@@ -1161,7 +1270,7 @@ function LeadDetail({ lead, saved, uploadError, integrationError, shareError }: 
             </Panel>
 
             <Panel title="Файли">
-              <FilesPanel files={lead.files} publicId={lead.publicId} />
+              <FilesPanel lead={lead} />
             </Panel>
           </div>
 
@@ -1200,6 +1309,7 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
   const uploadError = firstValue(rawSearchParams?.uploadError);
   const integrationError = firstValue(rawSearchParams?.integrationError);
   const shareError = firstValue(rawSearchParams?.shareError);
+  const sendError = firstValue(rawSearchParams?.sendError);
 
   if (!isAdminConfigured()) {
     return <AdminSetupPanel />;
@@ -1222,6 +1332,7 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
       uploadError={uploadError}
       integrationError={integrationError}
       shareError={shareError}
+      sendError={sendError}
     />
   );
 }

@@ -95,6 +95,44 @@ export async function getLeelooPersonByAccountId(accountId: string) {
   return payload.data;
 }
 
+export async function sendLeelooMessage(accountId: string, text: string) {
+  const normalizedAccountId = accountId.trim();
+  const normalizedText = text.trim();
+
+  if (!normalizedAccountId || !normalizedText) {
+    throw new Error("Leeloo message requires accountId and text");
+  }
+
+  const config = getLeelooServerConfig();
+  const response = await fetch(`${config.apiBaseUrl}/messages/send-message`, {
+    method: "POST",
+    headers: {
+      "X-Leeloo-AuthToken": config.apiToken,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      account_id: normalizedAccountId,
+      text: normalizedText,
+    }),
+    cache: "no-store",
+  });
+  const responseText = await response.text();
+
+  if (!response.ok) {
+    throw new Error(`Leeloo message send failed: ${response.status} ${responseText}`);
+  }
+
+  const payload = JSON.parse(responseText) as {
+    status?: number;
+    error?: { code?: string; message?: string };
+  };
+
+  if (payload.status !== 1) {
+    const details = payload.error?.message ?? payload.error?.code ?? "invalid response";
+    throw new Error(`Leeloo message send failed: ${details}`);
+  }
+}
+
 export function buildLeelooChatUrl({ accountId, personId }: LeelooChatTarget) {
   const normalizedAccountId = accountId.trim();
   const normalizedPersonId = personId.trim();

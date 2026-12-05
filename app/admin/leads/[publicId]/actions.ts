@@ -10,6 +10,7 @@ import {
   deleteAdminLeadFile,
   linkAdminLeadToLeelooChat,
   revokeAdminFileShare,
+  sendAdminFileShareViaLeeloo,
   updateAdminClientFields,
   updateAdminLeadWorkingFields,
   uploadAdminLeadFile,
@@ -50,6 +51,22 @@ function redirectWithIntegrationError(publicId: string, errorCode: string) {
 function redirectWithShareError(publicId: string, errorCode: string) {
   revalidatePath(`/admin/leads/${publicId}`);
   redirect(`/admin/leads/${publicId}?shareError=${errorCode}`);
+}
+
+function redirectWithSendError(publicId: string, errorCode: string) {
+  revalidatePath(`/admin/leads/${publicId}`);
+  redirect(`/admin/leads/${publicId}?sendError=${errorCode}`);
+}
+
+function getSendErrorCode(error: unknown) {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+
+  if (message.includes("not linked")) return "chat_missing";
+  if (message.includes("not active")) return "share_inactive";
+  if (message.includes("secure link")) return "link_missing";
+  if (message.includes("required")) return "message_required";
+  if (message.includes("leeloo")) return "leeloo_failed";
+  return "unknown";
 }
 
 function getShareErrorCode(error: unknown) {
@@ -295,4 +312,25 @@ export async function revokeFileShareAction(formData: FormData) {
   }
 
   redirectBack(publicId, "share_revoked");
+}
+
+export async function sendFileShareAction(formData: FormData) {
+  await requireAdmin();
+
+  const publicId = readPublicId(formData);
+  const actorName = await getAdminActorName();
+
+  try {
+    await sendAdminFileShareViaLeeloo({
+      publicId,
+      shareId: formData.get("shareId"),
+      messageText: formData.get("messageText"),
+      actorName,
+    });
+  } catch (error) {
+    console.error("Admin Leeloo file delivery failed", error);
+    redirectWithSendError(publicId, getSendErrorCode(error));
+  }
+
+  redirectBack(publicId, "file_sent");
 }
