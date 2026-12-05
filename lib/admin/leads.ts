@@ -2050,7 +2050,9 @@ export async function sendAdminFileShareViaLeeloo({
     throw new Error("File share is not active");
   }
 
-  if (!cleanMessage.includes(file.share.publicUrl)) {
+  const secureDocumentPath = new URL(file.share.publicUrl).pathname;
+
+  if (!cleanMessage.includes(secureDocumentPath)) {
     throw new Error("Message must include the secure link");
   }
 
