@@ -158,7 +158,7 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
       // Leeloo does not allow moving a deal out of a final stage. In that case
       // keep the final stage, but archive the old record and zero its value so
       // revenue is counted only in the newly selected product plan.
-      statusId: isFinalDeal ? undefined : lostStatus.status_id,
+      statusId: isFinalDeal ? existing.status_id : lostStatus.status_id,
       dealName: archivedDealName,
       value: 0,
       currency: existing.currency ?? amount.currency ?? "UAH",
