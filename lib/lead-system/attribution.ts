@@ -12,7 +12,7 @@ export type LeadAttribution = {
 
 const storageKey = "timberx_lead_attribution_v1";
 
-export const leelooSiteEntryUrl = "https://wep.wf/jto6ee";
+export const leelooSiteEntryUrl = "https://wep.wf/jto6ee?traffic_mark=65ni5e";
 
 function cleanValue(value: string | null, maxLength = 1000) {
   const cleaned = value?.trim();
