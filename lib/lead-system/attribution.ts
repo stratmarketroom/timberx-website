@@ -79,9 +79,11 @@ export function getLeadAttribution() {
 export function buildLeelooEntryUrl({
   sourceCta,
   leadPublicId,
+  productInterest,
 }: {
   sourceCta: string;
   leadPublicId?: string | null;
+  productInterest?: string | null;
 }) {
   if (typeof window === "undefined") {
     return leelooSiteEntryUrl;
@@ -99,6 +101,7 @@ export function buildLeelooEntryUrl({
     gclid: attribution?.gclid,
     fbclid: attribution?.fbclid,
     crm_lead_id: leadPublicId,
+    product_interest: productInterest,
   };
 
   Object.entries(params).forEach(([key, value]) => {

@@ -224,12 +224,13 @@ export function EstimateQuiz({
               event.currentTarget.href = buildLeelooEntryUrl({
                 sourceCta: `${sourceCta}_success`,
                 leadPublicId,
+                productInterest,
               });
               trackAnalyticsEvent("telegram_click", {
                 source_cta: `${sourceCta}_success`,
                 lead_public_id: leadPublicId,
                 placement: "quiz_success",
-              })
+              });
             }}
             className="inline-flex min-h-12 items-center justify-center rounded-[10px] bg-[#F2994A] px-5 py-3 text-sm font-bold text-[#1B1D1F] transition hover:bg-[#de8232]"
           >
