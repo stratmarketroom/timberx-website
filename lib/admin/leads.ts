@@ -1376,6 +1376,30 @@ async function syncAdminLeadDealToLeeloo(publicId: string) {
   }
 }
 
+export async function syncAdminLeadToLeeloo(publicId: string) {
+  const lead = await getAdminLeadDetails(publicId);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  if (!lead.leelooChat) {
+    throw new Error("Leeloo chat is not linked");
+  }
+
+  const result = await syncAdminLeadDealToLeeloo(publicId);
+
+  if (!result.synced) {
+    throw new Error(
+      result.reason === "not_configured"
+        ? "Leeloo is not configured"
+        : "Leeloo deal sync failed",
+    );
+  }
+
+  return result.result;
+}
+
 async function transitionAdminLeadStatus({
   lead,
   nextStatus,

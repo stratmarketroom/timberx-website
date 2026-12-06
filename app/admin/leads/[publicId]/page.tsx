@@ -23,6 +23,7 @@ import {
   revokeFileShareAction,
   sendFileShareAction,
   syncLeelooChatAction,
+  syncLeelooDealAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -212,6 +213,8 @@ function savedMessage(value: string | undefined) {
       return "Чат Leeloo прив'язано до клієнта.";
     case "leeloo_synced":
       return "Історію листування з Leeloo оновлено.";
+    case "leeloo_deal_synced":
+      return "План і етап угоди синхронізовано з Leeloo.";
     case "share":
       return "Захищене посилання створено. Його можна скопіювати та надіслати клієнту.";
     case "share_revoked":
@@ -269,6 +272,8 @@ function integrationErrorMessage(value: string | undefined) {
       return "Посилання не відповідає власнику каналу в Leeloo. Скопіюйте його ще раз із потрібного чату.";
     case "leeloo_unavailable":
       return "Leeloo зараз не підтвердив чат. Спробуйте ще раз за хвилину.";
+    case "deal_sync_failed":
+      return "Не вдалося синхронізувати план або етап угоди з Leeloo. Дані CRM збережені; перевірте подію помилки в активності.";
     case "unknown":
       return "Не вдалося прив'язати чат Leeloo. Перевірте посилання та повторіть спробу.";
     default:
@@ -1223,6 +1228,15 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
             className="inline-flex h-10 w-full items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-4 text-sm font-bold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
           >
             Оновити листування
+          </button>
+        </form>
+        <form action={syncLeelooDealAction} className="mt-2">
+          <input type="hidden" name="publicId" value={lead.publicId} />
+          <button
+            type="submit"
+            className="inline-flex h-10 w-full items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-4 text-sm font-bold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
+          >
+            Синхронізувати план з Leeloo
           </button>
         </form>
         <details className="mt-4 border-t border-[#EEE6DC] pt-4">

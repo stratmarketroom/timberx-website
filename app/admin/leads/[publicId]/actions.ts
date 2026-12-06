@@ -12,6 +12,7 @@ import {
   linkAdminLeadToLeelooChat,
   revokeAdminFileShare,
   sendAdminFileShareViaLeeloo,
+  syncAdminLeadToLeeloo,
   updateAdminClientFields,
   updateAdminLeadWorkingFields,
   uploadAdminLeadFile,
@@ -287,6 +288,21 @@ export async function syncLeelooChatAction(formData: FormData) {
   }
 
   redirectBack(publicId, "leeloo_synced");
+}
+
+export async function syncLeelooDealAction(formData: FormData) {
+  await requireAdmin();
+
+  const publicId = readPublicId(formData);
+
+  try {
+    await syncAdminLeadToLeeloo(publicId);
+  } catch (error) {
+    console.error("Admin Leeloo deal sync failed", error);
+    redirectWithIntegrationError(publicId, "deal_sync_failed");
+  }
+
+  redirectBack(publicId, "leeloo_deal_synced");
 }
 
 export async function createFileShareAction(formData: FormData) {
