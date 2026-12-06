@@ -110,5 +110,8 @@ export function buildLeelooEntryUrl({
     }
   });
 
-  return url.toString();
+  // URLSearchParams serializes spaces as `+`, but Leeloo stores `+` literally
+  // in custom fields received through an LGT link. Use RFC 3986-style `%20`
+  // so values such as "Модульні будинки" reach filters unchanged.
+  return url.toString().replace(/\+/g, "%20");
 }

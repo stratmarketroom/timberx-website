@@ -121,18 +121,8 @@ export function EstimateQuiz({
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [leadPublicId, setLeadPublicId] = useState("");
-  const [isCodeCopied, setIsCodeCopied] = useState(false);
 
   const telegramHref = leelooSiteEntryUrl;
-
-  async function copyLeadCode() {
-    try {
-      await navigator.clipboard.writeText(leadPublicId);
-      setIsCodeCopied(true);
-    } catch {
-      setIsCodeCopied(false);
-    }
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -199,22 +189,10 @@ export function EstimateQuiz({
           Код заявки: {leadPublicId}
         </h3>
         <p className="mt-4 text-sm leading-7 text-white/76">
-          Перейдіть у Telegram, натисніть <strong>Start</strong> і надішліть у чат
-          код заявки <strong>{leadPublicId}</strong>. Після цього розмова
-          автоматично прив&apos;яжеться до заявки в CRM.
+          Перейдіть у Telegram і натисніть <strong>Start</strong>. Код заявки та
+          вибраний продукт передадуться автоматично, а розмова прив&apos;яжеться
+          до заявки в CRM.
         </p>
-        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-[12px] border border-white/12 bg-black/15 p-3">
-          <span className="font-['Montserrat',_Arial,_sans-serif] text-base font-bold tracking-[0.08em] text-white">
-            {leadPublicId}
-          </span>
-          <button
-            type="button"
-            onClick={copyLeadCode}
-            className="rounded-[8px] border border-[#F2994A]/55 px-3 py-2 text-xs font-bold text-[#F2994A] transition hover:bg-[#F2994A]/10"
-          >
-            {isCodeCopied ? "Код скопійовано" : "Скопіювати код"}
-          </button>
-        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <a
             href={telegramHref}
