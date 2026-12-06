@@ -67,8 +67,8 @@ function getEventDedupeKey(type: string, data: LeelooWebhookData) {
     .digest("hex");
 }
 
-function getLeadPublicId(data: LeelooWebhookData) {
-  const serialized = JSON.stringify(data);
+function getLeadPublicId(data: LeelooWebhookData, customFields: unknown) {
+  const serialized = JSON.stringify({ data, customFields });
   const matched = serialized.match(/[TТ][XХ]-[A-Z0-9]+/iu)?.[0];
 
   if (!matched) {
@@ -206,7 +206,7 @@ async function resolveClient({
 }) {
   const phone = normalizePhone(cleanString(person.phone, 100) ?? cleanString(data.phone, 100));
   const email = normalizeEmail(cleanString(person.email, 200) ?? cleanString(data.email, 200));
-  const leadPublicId = getLeadPublicId(data);
+  const leadPublicId = getLeadPublicId(data, person.custom_fields);
   const lead = leadPublicId ? await findLeadByPublicId(leadPublicId) : null;
   const username = getTelegramUsername(data);
   const clientId =
@@ -427,7 +427,7 @@ export async function syncLeelooWebhookEvent(event: LeelooWebhookEvent) {
   try {
     const mappedClientId = await findMappedClient(accountId);
     const person = await getLeelooPersonByAccountId(accountId);
-    const explicitLeadPublicId = getLeadPublicId(data);
+    const explicitLeadPublicId = getLeadPublicId(data, person.custom_fields);
     const explicitLead = explicitLeadPublicId
       ? await findLeadByPublicId(explicitLeadPublicId)
       : null;
