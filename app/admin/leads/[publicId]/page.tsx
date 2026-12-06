@@ -1237,7 +1237,7 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
                   className={`rounded-[9px] border px-3 py-2 ${
                     message.direction === "outgoing"
                       ? "ml-5 border-[#F2994A]/30 bg-[#FFF6EC]"
-                      : message.isRead === false
+                      : message.isUnread
                         ? "mr-5 border-[#F2994A]/45 bg-[#FFF0DF]"
                         : "mr-5 border-[#E3DBD0] bg-[#FBFAF7]"
                   }`}
@@ -1247,7 +1247,7 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
                   </p>
                   <p className="mt-1 text-xs font-semibold text-[#8A8176]">
                     {message.direction === "outgoing" ? "Менеджер / автоматизація" : "Клієнт"}
-                    {message.direction === "incoming" && message.isRead === false ? " · Нове" : ""}
+                    {message.isUnread ? " · Нове" : ""}
                     {" · "}
                     {formatDate(message.createdAt)}
                   </p>

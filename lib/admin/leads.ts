@@ -79,6 +79,7 @@ export type AdminChatMessage = {
   messageType: string;
   text: string | null;
   isRead: boolean | null;
+  isUnread: boolean;
   createdAt: string;
   rawPayload: SupabaseRow;
 };
@@ -530,6 +531,7 @@ function normalizeChatMessage(row: SupabaseRow): AdminChatMessage | null {
     messageType,
     text: asString(row.text),
     isRead: typeof row.is_read === "boolean" ? row.is_read : null,
+    isUnread: false,
     createdAt,
     rawPayload: asRecord(row.raw_payload) ?? {},
   };
@@ -772,6 +774,17 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       )
     : [];
 
+  const channelRows = clientIds.length
+    ? await selectRows(
+        "leeloo_communication_channels",
+        new URLSearchParams({
+          select: "client_id,last_seen_at,is_primary,updated_at",
+          client_id: inFilter(clientIds),
+          order: "is_primary.desc,updated_at.desc",
+        }),
+      )
+    : [];
+
   const messageRows = leadIds.length
     ? await selectRows(
         "leeloo_chat_messages",
@@ -813,6 +826,25 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
     string,
     { unreadMessageCount: number; lastMessageAt: string | null }
   >();
+  const lastSeenByClient = new Map<string, string | null>();
+  const clientIdByLeadId = new Map<string, string>();
+
+  for (const row of leadRows) {
+    const leadId = asString(row.id);
+    const clientId = asString(row.client_id);
+
+    if (leadId && clientId) {
+      clientIdByLeadId.set(leadId, clientId);
+    }
+  }
+
+  for (const row of channelRows) {
+    const clientId = asString(row.client_id);
+
+    if (clientId && !lastSeenByClient.has(clientId)) {
+      lastSeenByClient.set(clientId, asString(row.last_seen_at));
+    }
+  }
 
   for (const row of messageRows) {
     const leadId = asString(row.lead_id);
@@ -826,12 +858,18 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       unreadMessageCount: 0,
       lastMessageAt: null,
     };
+    const leadClientId = clientIdByLeadId.get(leadId) ?? null;
+    const lastSeenAt = leadClientId ? lastSeenByClient.get(leadClientId) ?? null : null;
 
     if (!current.lastMessageAt && createdAt) {
       current.lastMessageAt = createdAt;
     }
 
-    if (row.direction === "incoming" && row.is_read === false) {
+    if (
+      row.direction === "incoming" &&
+      createdAt &&
+      (!lastSeenAt || new Date(createdAt).getTime() > new Date(lastSeenAt).getTime())
+    ) {
       current.unreadMessageCount += 1;
     }
 
@@ -1005,7 +1043,7 @@ export async function getAdminLeadDetails(publicId: string) {
       "leeloo_communication_channels",
       new URLSearchParams({
         select:
-          "account_id,person_id,channel_type,display_name,last_synced_at,is_primary,updated_at",
+          "account_id,person_id,channel_type,display_name,last_synced_at,last_seen_at,is_primary,updated_at",
         client_id: `eq.${clientId}`,
         order: "is_primary.desc,updated_at.desc",
         limit: "1",
@@ -1034,11 +1072,18 @@ export async function getAdminLeadDetails(publicId: string) {
   const client = asRecord(leadRow.clients);
   const contacts = contactRows.map(normalizeContact).filter(Boolean) as AdminContact[];
   const events = eventRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[];
-  const chatMessages = messageRows
+  const normalizedChatMessages = messageRows
     .map(normalizeChatMessage)
     .filter(Boolean) as AdminChatMessage[];
+  const lastSeenAt = asString(leelooRows[0]?.last_seen_at);
+  const chatMessages = normalizedChatMessages.map((message) => ({
+    ...message,
+    isUnread:
+      message.direction === "incoming" &&
+      (!lastSeenAt || new Date(message.createdAt).getTime() > new Date(lastSeenAt).getTime()),
+  }));
   const unreadMessageCount = chatMessages.filter(
-    (message) => message.direction === "incoming" && message.isRead === false,
+    (message) => message.isUnread,
   ).length;
   const lastMessageAt = chatMessages[0]?.createdAt ?? null;
   const files = fileRows.map(normalizeFile).filter(Boolean) as AdminLeadFile[];
@@ -1335,6 +1380,12 @@ export async function beginAdminLeadWorkFromLeeloo({
     actorName,
     reason: "leeloo_chat_opened",
   });
+
+  await updateRows(
+    "leeloo_communication_channels",
+    { account_id: lead.leelooChat.accountId },
+    { last_seen_at: new Date().toISOString() },
+  );
 
   return { chatUrl: lead.leelooChat.url };
 }
