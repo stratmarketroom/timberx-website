@@ -39,6 +39,28 @@ export type LeelooChatMessage = Record<string, unknown> & {
   updatedAt?: unknown;
 };
 
+export type LeelooSalesPlanStatus = {
+  status_id: string;
+  status_name: string;
+  order?: number;
+  is_failure?: boolean;
+};
+
+export type LeelooDeal = {
+  deal_id: string;
+  deal_name?: string;
+  sales_plan_id: string;
+  sales_plan_name?: string;
+  status_id: string;
+  status_name?: string;
+  manager_id?: string | null;
+  manager_name?: string;
+  value?: number | null;
+  currency?: string | null;
+  source?: string;
+  deal_created_at?: string;
+};
+
 function requireServerEnv(name: "LEELOO_API_TOKEN") {
   const value = process.env[name]?.trim();
 
@@ -58,6 +80,151 @@ export function getLeelooServerConfig(): LeelooServerConfig {
     apiToken: requireServerEnv("LEELOO_API_TOKEN"),
     apiBaseUrl: leelooApiBaseUrl,
   };
+}
+
+async function requestLeelooApi<T>(
+  path: string,
+  init: RequestInit = {},
+  errorLabel = "Leeloo API request",
+) {
+  const config = getLeelooServerConfig();
+  const response = await fetch(`${config.apiBaseUrl}${path}`, {
+    ...init,
+    headers: {
+      "X-Leeloo-AuthToken": config.apiToken,
+      ...(init.body ? { "content-type": "application/json" } : {}),
+      ...(init.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+  const responseText = await response.text();
+
+  if (!response.ok) {
+    throw new Error(`${errorLabel} failed: ${response.status} ${responseText}`);
+  }
+
+  let payload: {
+    status?: number;
+    data?: T;
+    error?: { code?: string; message?: string };
+  };
+
+  try {
+    payload = JSON.parse(responseText) as typeof payload;
+  } catch {
+    throw new Error(`${errorLabel} returned invalid JSON`);
+  }
+
+  if (payload.status !== 1 || payload.data === undefined) {
+    const details = payload.error?.message ?? payload.error?.code ?? "invalid response";
+    throw new Error(`${errorLabel} failed: ${details}`);
+  }
+
+  return payload.data;
+}
+
+export async function getLeelooSalesPlanStatuses(salesPlanId: string) {
+  const normalizedSalesPlanId = salesPlanId.trim();
+
+  if (!normalizedSalesPlanId) {
+    throw new Error("Leeloo sales plan status lookup requires salesPlanId");
+  }
+
+  const data = await requestLeelooApi<{
+    sales_plan_id?: string;
+    sales_plan_name?: string;
+    statuses?: LeelooSalesPlanStatus[];
+  }>(
+    `/sales-plans/${encodeURIComponent(normalizedSalesPlanId)}/statuses`,
+    {},
+    "Leeloo sales plan status lookup",
+  );
+
+  if (!Array.isArray(data.statuses)) {
+    throw new Error("Leeloo sales plan status lookup returned an invalid response");
+  }
+
+  return data.statuses;
+}
+
+export async function getLeelooPersonDeals(personId: string) {
+  const normalizedPersonId = personId.trim();
+
+  if (!normalizedPersonId) {
+    throw new Error("Leeloo deal lookup requires personId");
+  }
+
+  return requestLeelooApi<LeelooDeal[]>(
+    `/people/${encodeURIComponent(normalizedPersonId)}/deals?limit=100&offset=0`,
+    {},
+    "Leeloo deal lookup",
+  );
+}
+
+export async function createLeelooDeal({
+  salesPlanId,
+  personId,
+  statusId,
+  dealName,
+  value,
+  currency,
+}: {
+  salesPlanId: string;
+  personId: string;
+  statusId: string;
+  dealName: string;
+  value?: number | null;
+  currency?: string | null;
+}) {
+  const body: Record<string, unknown> = {
+    person_id: personId,
+    status_id: statusId,
+    deal_name: dealName,
+  };
+
+  if (value !== null && value !== undefined) {
+    body.value = value;
+    body.currency = currency ?? "UAH";
+  }
+
+  return requestLeelooApi<LeelooDeal>(
+    `/sales-plans/${encodeURIComponent(salesPlanId)}/deals`,
+    { method: "POST", body: JSON.stringify(body) },
+    "Leeloo deal creation",
+  );
+}
+
+export async function updateLeelooDeal({
+  dealId,
+  statusId,
+  dealName,
+  value,
+  currency,
+  ignoreActions = true,
+}: {
+  dealId: string;
+  statusId: string;
+  dealName: string;
+  value?: number | null;
+  currency?: string | null;
+  ignoreActions?: boolean;
+}) {
+  const body: Record<string, unknown> = {
+    status_id: statusId,
+    deal_name: dealName,
+    ignore_actions: ignoreActions,
+  };
+
+  if (value !== null && value !== undefined) {
+    body.value = value;
+    body.currency = currency ?? "UAH";
+  }
+
+  return requestLeelooApi<LeelooDeal>(
+    `/deals/${encodeURIComponent(dealId)}`,
+    { method: "PUT", body: JSON.stringify(body) },
+    "Leeloo deal update",
+  );
 }
 
 export async function getLeelooPersonByAccountId(accountId: string) {

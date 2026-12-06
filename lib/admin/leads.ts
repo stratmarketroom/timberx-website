@@ -5,9 +5,11 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   buildLeelooChatUrl,
   getLeelooPersonByAccountId,
+  isLeelooConfigured,
   parseLeelooChatUrl,
   sendLeelooMessage,
 } from "@/lib/integrations/leeloo";
+import { syncLeelooDeal } from "@/lib/integrations/leeloo-deal-sync";
 import { absoluteUrl } from "@/lib/seo-config";
 
 type SupabaseRow = Record<string, unknown>;
@@ -1264,6 +1266,8 @@ export async function linkAdminLeadToLeelooChat({
     },
   });
 
+  await syncAdminLeadDealToLeeloo(lead.publicId);
+
   return { linked: true };
 }
 
@@ -1313,6 +1317,65 @@ async function insertAdminEvent({
   });
 }
 
+async function syncAdminLeadDealToLeeloo(publicId: string) {
+  if (!isLeelooConfigured()) {
+    return { synced: false, reason: "not_configured" } as const;
+  }
+
+  const lead = await getAdminLeadDetails(publicId);
+
+  if (!lead?.leelooChat?.personId) {
+    return { synced: false, reason: "chat_not_linked" } as const;
+  }
+
+  try {
+    const result = await syncLeelooDeal({
+      publicId: lead.publicId,
+      personId: lead.leelooChat.personId,
+      productInterest: lead.productInterest,
+      status: lead.status,
+      proposalAmount: lead.proposalAmount,
+      proposalCurrency: lead.proposalCurrency,
+      wonAmount: lead.wonAmount,
+      wonCurrency: lead.wonCurrency,
+    });
+
+    await insertAdminEvent({
+      lead,
+      eventType: "leeloo_deal_synced",
+      metadata: {
+        action: result.action,
+        deal_id: result.dealId,
+        sales_plan_id: result.salesPlanId,
+        sales_plan_name: result.salesPlanName,
+        status_id: result.statusId,
+        status_name: result.statusName,
+        direction: "crm_to_leeloo",
+      },
+    });
+
+    return { synced: true, result } as const;
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message.slice(0, 1000) : "Unknown error";
+
+    try {
+      await insertAdminEvent({
+        lead,
+        eventType: "leeloo_deal_sync_failed",
+        metadata: {
+          error: errorMessage,
+          direction: "crm_to_leeloo",
+        },
+      });
+    } catch (eventError) {
+      console.error("Failed to record Leeloo deal sync error", eventError);
+    }
+
+    console.error("Leeloo deal sync failed", error);
+    return { synced: false, reason: "sync_failed", error: errorMessage } as const;
+  }
+}
+
 async function transitionAdminLeadStatus({
   lead,
   nextStatus,
@@ -1352,6 +1415,8 @@ async function transitionAdminLeadStatus({
       reason,
     },
   });
+
+  await syncAdminLeadDealToLeeloo(lead.publicId);
 
   return { updated: true };
 }
@@ -1481,6 +1546,19 @@ export async function updateAdminLeadWorkingFields({
     },
   });
 
+  const leelooRelevantFields = new Set([
+    "product_interest",
+    "status",
+    "proposal_amount",
+    "proposal_currency",
+    "won_amount",
+    "won_currency",
+  ]);
+
+  if (fields.some((field) => leelooRelevantFields.has(field))) {
+    await syncAdminLeadDealToLeeloo(lead.publicId);
+  }
+
   return { updated: true };
 }
 
@@ -1527,6 +1605,8 @@ export async function updateAdminLeadStatus({
       actor: cleanActorName(actorName),
     },
   });
+
+  await syncAdminLeadDealToLeeloo(lead.publicId);
 
   return { updated: true };
 }
