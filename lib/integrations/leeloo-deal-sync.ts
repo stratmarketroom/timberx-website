@@ -55,6 +55,8 @@ export type LeelooDealSyncResult = {
   salesPlanName: string;
   statusId: string;
   statusName: string;
+  value: number | null;
+  currency: string | null;
 };
 
 function resolveSalesPlan(productInterest: string | null) {
@@ -138,6 +140,8 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
       salesPlanName: plan.name,
       statusId: targetStatus.status_id,
       statusName: targetStatusName,
+      value: created.value ?? amount.value,
+      currency: created.currency ?? amount.currency,
     };
   }
 
@@ -146,8 +150,10 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
     (Number(existing.value ?? 0) !== amount.value || existing.currency !== amount.currency);
   const needsUpdate = existing.status_id !== targetStatus.status_id || amountChanged;
 
+  let syncedDeal = existing;
+
   if (needsUpdate) {
-    await updateLeelooDeal({
+    syncedDeal = await updateLeelooDeal({
       dealId: existing.deal_id,
       statusId: targetStatus.status_id,
       dealName,
@@ -166,5 +172,7 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
     salesPlanName: plan.name,
     statusId: targetStatus.status_id,
     statusName: targetStatusName,
+    value: syncedDeal.value ?? amount.value,
+    currency: syncedDeal.currency ?? amount.currency,
   };
 }

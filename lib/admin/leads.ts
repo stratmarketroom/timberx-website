@@ -1350,6 +1350,8 @@ async function syncAdminLeadDealToLeeloo(publicId: string) {
         sales_plan_name: result.salesPlanName,
         status_id: result.statusId,
         status_name: result.statusName,
+        value: result.value,
+        currency: result.currency,
         direction: "crm_to_leeloo",
       },
     });
