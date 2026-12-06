@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getAdminActorName, isAdminAuthenticated } from "@/lib/admin/auth";
-import { beginAdminLeadWorkFromLeeloo } from "@/lib/admin/leads";
+import { isAdminAuthenticated } from "@/lib/admin/auth";
+import { openAdminLeadLeelooChat } from "@/lib/admin/leads";
 
 export const runtime = "nodejs";
 
@@ -15,10 +15,7 @@ export async function POST(
   }
 
   try {
-    const { chatUrl } = await beginAdminLeadWorkFromLeeloo({
-      publicId,
-      actorName: await getAdminActorName(),
-    });
+    const { chatUrl } = await openAdminLeadLeelooChat(publicId);
 
     return NextResponse.redirect(chatUrl, 303);
   } catch (error) {

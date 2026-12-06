@@ -1356,13 +1356,7 @@ async function transitionAdminLeadStatus({
   return { updated: true };
 }
 
-export async function beginAdminLeadWorkFromLeeloo({
-  publicId,
-  actorName,
-}: {
-  publicId: string;
-  actorName?: unknown;
-}) {
+export async function openAdminLeadLeelooChat(publicId: string) {
   const lead = await getAdminLeadDetails(publicId);
 
   if (!lead) {
@@ -1372,14 +1366,6 @@ export async function beginAdminLeadWorkFromLeeloo({
   if (!lead.leelooChat) {
     throw new Error("Leeloo chat is not linked");
   }
-
-  await transitionAdminLeadStatus({
-    lead,
-    nextStatus: "in_progress",
-    allowedCurrentStatuses: new Set(["new"]),
-    actorName,
-    reason: "leeloo_chat_opened",
-  });
 
   await updateRows(
     "leeloo_communication_channels",
