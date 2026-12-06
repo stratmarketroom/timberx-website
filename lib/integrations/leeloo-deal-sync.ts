@@ -122,12 +122,24 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
   const matchingDeals = deals.filter(
     (deal) => deal.deal_name?.trim().toUpperCase() === dealName,
   );
+  const dealsInTargetPlan = matchingDeals.filter(
+    (deal) => deal.sales_plan_id === plan.id,
+  );
 
-  if (matchingDeals.length > 1) {
-    throw new Error(`More than one Leeloo deal is linked to ${dealName}`);
+  if (dealsInTargetPlan.length > 1) {
+    throw new Error(`More than one Leeloo deal is linked to ${dealName} in ${plan.name}`);
   }
 
-  const existing = matchingDeals[0];
+  // Leeloo keeps the original technical name on a deal even after its display
+  // name is archived. Prefer the deal in the CRM-selected plan; otherwise use
+  // the single non-zero (active) deal or the newest record as the move source.
+  const activeDeals = matchingDeals.filter((deal) => Number(deal.value ?? 0) !== 0);
+  const existing =
+    dealsInTargetPlan[0] ??
+    (activeDeals.length === 1 ? activeDeals[0] : undefined) ??
+    [...matchingDeals].sort((a, b) =>
+      (b.deal_created_at ?? "").localeCompare(a.deal_created_at ?? ""),
+    )[0];
 
   const amount = resolveDealValue(input);
 
