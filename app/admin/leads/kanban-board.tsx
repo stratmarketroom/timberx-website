@@ -68,10 +68,15 @@ function KanbanCard({ lead }: { lead: AdminLead }) {
       }}
       className="cursor-grab rounded-[9px] border border-[#E3DBD0] bg-[#FFFCF7] p-3 shadow-[0_8px_20px_rgba(80,62,43,0.07)] active:cursor-grabbing"
     >
-      <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Link href={`/admin/leads/${lead.publicId}`} className="break-words text-base font-bold text-[#A95815] hover:text-[#F2994A]">
           {lead.publicId}
         </Link>
+        {lead.unreadMessageCount > 0 ? (
+          <span className="inline-flex min-h-6 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-2 text-xs font-bold text-[#8B4B13]">
+            Нових: {lead.unreadMessageCount}
+          </span>
+        ) : null}
       </div>
       <p className="mt-2 text-base font-bold leading-6 text-[#25201A]">{clientName}</p>
       <p className="mt-1 text-sm font-semibold leading-5 text-[#5F5A54]">{lead.productInterest ?? "Напрям не вказано"}</p>
@@ -89,6 +94,11 @@ function KanbanCard({ lead }: { lead: AdminLead }) {
           )
         ) : null}
         <p className="text-sm font-semibold text-[#8A8176]">{formatDate(lead.createdAt)}</p>
+        {lead.lastMessageAt ? (
+          <p className="text-xs font-semibold text-[#8A8176]">
+            Листування: {formatDate(lead.lastMessageAt)}
+          </p>
+        ) : null}
       </div>
     </article>
   );

@@ -47,6 +47,8 @@ export type AdminLead = {
     clientType: string | null;
   };
   contacts: AdminContact[];
+  unreadMessageCount: number;
+  lastMessageAt: string | null;
   latestEvent: {
     type: string;
     createdAt: string;
@@ -770,6 +772,18 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       )
     : [];
 
+  const messageRows = leadIds.length
+    ? await selectRows(
+        "leeloo_chat_messages",
+        new URLSearchParams({
+          select: "lead_id,direction,is_read,message_created_at",
+          lead_id: inFilter(leadIds),
+          order: "message_created_at.desc",
+          limit: "5000",
+        }),
+      )
+    : [];
+
   const contactsByClient = new Map<string, AdminContact[]>();
 
   for (const row of contactRows) {
@@ -795,6 +809,35 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
     eventsByLead.set(event.leadId, [...(eventsByLead.get(event.leadId) ?? []), event]);
   }
 
+  const communicationByLead = new Map<
+    string,
+    { unreadMessageCount: number; lastMessageAt: string | null }
+  >();
+
+  for (const row of messageRows) {
+    const leadId = asString(row.lead_id);
+    const createdAt = asString(row.message_created_at);
+
+    if (!leadId) {
+      continue;
+    }
+
+    const current = communicationByLead.get(leadId) ?? {
+      unreadMessageCount: 0,
+      lastMessageAt: null,
+    };
+
+    if (!current.lastMessageAt && createdAt) {
+      current.lastMessageAt = createdAt;
+    }
+
+    if (row.direction === "incoming" && row.is_read === false) {
+      current.unreadMessageCount += 1;
+    }
+
+    communicationByLead.set(leadId, current);
+  }
+
   const leads = leadRows
     .map((row): AdminLead | null => {
       const id = asString(row.id);
@@ -813,6 +856,10 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       const leadEvents = eventsByLead.get(id) ?? [];
       const latestEvent = leadEvents[0] ?? null;
       const quizEvent = leadEvents.find((event) => event.type === "quiz_submitted") ?? null;
+      const communication = communicationByLead.get(id) ?? {
+        unreadMessageCount: 0,
+        lastMessageAt: null,
+      };
 
       return {
         id,
@@ -841,6 +888,8 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
           clientType: asString(client?.client_type),
         },
         contacts: contactsByClient.get(clientId) ?? [],
+        unreadMessageCount: communication.unreadMessageCount,
+        lastMessageAt: communication.lastMessageAt,
         latestEvent: latestEvent
           ? {
               type: latestEvent.type,
@@ -988,6 +1037,10 @@ export async function getAdminLeadDetails(publicId: string) {
   const chatMessages = messageRows
     .map(normalizeChatMessage)
     .filter(Boolean) as AdminChatMessage[];
+  const unreadMessageCount = chatMessages.filter(
+    (message) => message.direction === "incoming" && message.isRead === false,
+  ).length;
+  const lastMessageAt = chatMessages[0]?.createdAt ?? null;
   const files = fileRows.map(normalizeFile).filter(Boolean) as AdminLeadFile[];
   const latestShareByFile = new Map<string, SupabaseRow>();
 
@@ -1087,6 +1140,8 @@ export async function getAdminLeadDetails(publicId: string) {
       : null,
     events,
     chatMessages,
+    unreadMessageCount,
+    lastMessageAt,
     files: filesWithUrls,
     leelooChat,
   } satisfies AdminLeadDetails;

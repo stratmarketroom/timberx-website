@@ -314,14 +314,16 @@ function SummaryBar({ leads }: { leads: AdminLead[] }) {
   const newCount = leads.filter((lead) => lead.status === "new").length;
   const inProgressCount = leads.filter((lead) => lead.status === "in_progress").length;
   const hotCount = leads.filter((lead) => lead.priority === "hot").length;
+  const unreadLeadCount = leads.filter((lead) => lead.unreadMessageCount > 0).length;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       {[
         ["Всього", leads.length],
         ["Нові", newCount],
         ["В роботі", inProgressCount],
         ["Гарячі", hotCount],
+        ["З новими повідомленнями", unreadLeadCount],
       ].map(([label, value]) => (
         <div key={label} className="rounded-[10px] border border-[#E1D7C8] bg-white px-5 py-5">
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#8A8176]">{label}</p>
@@ -446,9 +448,16 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
   return (
     <article className="grid gap-5 border-t border-[#E8DED1] px-5 py-6 transition hover:bg-[#FFF8EF] xl:grid-cols-[170px_minmax(150px,0.55fr)_minmax(230px,0.9fr)_minmax(280px,1.1fr)_minmax(230px,0.9fr)_minmax(210px,0.7fr)]">
       <div>
-        <Link href={`/admin/leads/${lead.publicId}`} className="break-words text-lg font-bold text-[#A95815] hover:text-[#F2994A]">
-          {lead.publicId}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/admin/leads/${lead.publicId}`} className="break-words text-lg font-bold text-[#A95815] hover:text-[#F2994A]">
+            {lead.publicId}
+          </Link>
+          {lead.unreadMessageCount > 0 ? (
+            <span className="inline-flex min-h-7 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-2.5 text-xs font-bold text-[#8B4B13]">
+              Нових: {lead.unreadMessageCount}
+            </span>
+          ) : null}
+        </div>
         <p className="mt-1 text-base font-semibold text-[#8A8176]">{formatDate(lead.createdAt)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <PriorityBadge priority={lead.priority} />
@@ -491,6 +500,11 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
         {lead.latestEvent ? (
           <p className="mt-3 text-sm leading-5 text-[#8A8176]">
             Активність: {formatDate(lead.latestEvent.createdAt)}
+          </p>
+        ) : null}
+        {lead.lastMessageAt ? (
+          <p className="mt-2 text-sm leading-5 text-[#8A8176]">
+            Листування: {formatDate(lead.lastMessageAt)}
           </p>
         ) : null}
       </div>

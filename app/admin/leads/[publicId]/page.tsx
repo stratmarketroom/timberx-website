@@ -1134,6 +1134,11 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
             <h1 className="text-4xl font-bold tracking-normal text-[#25201A]">{lead.publicId}</h1>
             <StatusBadge status={lead.status} />
             <PriorityBadge priority={lead.priority} />
+            {lead.unreadMessageCount > 0 ? (
+              <span className="inline-flex min-h-9 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-3 text-sm font-bold text-[#8B4B13]">
+                Нових повідомлень: {lead.unreadMessageCount}
+              </span>
+            ) : null}
           </div>
           <p className="mt-2 text-lg leading-8 text-[#6F675E]">
             {clientName} · створено {formatDate(lead.createdAt)} · оновлено {formatDate(lead.updatedAt)}
@@ -1184,6 +1189,20 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
         <p className="mt-1 text-sm leading-6 text-[#6F675E]">
           Чат зв&apos;язаний із цим клієнтом. Відповіді менеджера ведуться в Leeloo.
         </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
+          {lead.unreadMessageCount > 0 ? (
+            <span className="inline-flex min-h-8 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-3 text-[#8B4B13]">
+              Непрочитані: {lead.unreadMessageCount}
+            </span>
+          ) : (
+            <span className="inline-flex min-h-8 items-center rounded-full border border-[#D8CFC2] bg-[#FBFAF7] px-3 text-[#6F675E]">
+              Нових повідомлень немає
+            </span>
+          )}
+          {lead.lastMessageAt ? (
+            <span className="text-[#8A8176]">Останнє: {formatDate(lead.lastMessageAt)}</span>
+          ) : null}
+        </div>
         <form
           action={`/admin/leads/${encodeURIComponent(lead.publicId)}/leeloo`}
           method="post"
@@ -1218,7 +1237,9 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
                   className={`rounded-[9px] border px-3 py-2 ${
                     message.direction === "outgoing"
                       ? "ml-5 border-[#F2994A]/30 bg-[#FFF6EC]"
-                      : "mr-5 border-[#E3DBD0] bg-[#FBFAF7]"
+                      : message.isRead === false
+                        ? "mr-5 border-[#F2994A]/45 bg-[#FFF0DF]"
+                        : "mr-5 border-[#E3DBD0] bg-[#FBFAF7]"
                   }`}
                 >
                   <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#25201A]">
@@ -1226,6 +1247,7 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
                   </p>
                   <p className="mt-1 text-xs font-semibold text-[#8A8176]">
                     {message.direction === "outgoing" ? "Менеджер / автоматизація" : "Клієнт"}
+                    {message.direction === "incoming" && message.isRead === false ? " · Нове" : ""}
                     {" · "}
                     {formatDate(message.createdAt)}
                   </p>
