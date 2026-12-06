@@ -134,6 +134,9 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
   if (existing && existing.sales_plan_id !== plan.id) {
     const previousStatuses = await getLeelooSalesPlanStatuses(existing.sales_plan_id);
     const lostStatus = findStatusByName(previousStatuses, "Втрачена");
+    const previousStatus = previousStatuses.find(
+      (status) => status.status_id === existing.status_id,
+    );
 
     if (!lostStatus) {
       throw new Error(
@@ -142,10 +145,20 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
     }
 
     const archivedDealName = `${dealName} · архів · ${existing.sales_plan_name ?? existing.sales_plan_id} · ${new Date().toISOString().slice(0, 19)}`;
+    const isFinalDeal =
+      previousStatus?.is_failure === true ||
+      ["виграна", "втрачена"].includes(
+        (previousStatus?.status_name ?? existing.status_name ?? "")
+          .trim()
+          .toLocaleLowerCase("uk-UA"),
+      );
 
     await updateLeelooDeal({
       dealId: existing.deal_id,
-      statusId: lostStatus.status_id,
+      // Leeloo does not allow moving a deal out of a final stage. In that case
+      // keep the final stage, but archive the old record and zero its value so
+      // revenue is counted only in the newly selected product plan.
+      statusId: isFinalDeal ? undefined : lostStatus.status_id,
       dealName: archivedDealName,
       value: 0,
       currency: existing.currency ?? amount.currency ?? "UAH",

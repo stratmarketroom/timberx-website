@@ -203,17 +203,20 @@ export async function updateLeelooDeal({
   ignoreActions = true,
 }: {
   dealId: string;
-  statusId: string;
+  statusId?: string;
   dealName: string;
   value?: number | null;
   currency?: string | null;
   ignoreActions?: boolean;
 }) {
   const body: Record<string, unknown> = {
-    status_id: statusId,
     deal_name: dealName,
     ignore_actions: ignoreActions,
   };
+
+  if (statusId) {
+    body.status_id = statusId;
+  }
 
   if (value !== null && value !== undefined) {
     body.value = value;
