@@ -49,7 +49,7 @@ export type LeelooDealSyncInput = {
 };
 
 export type LeelooDealSyncResult = {
-  action: "created" | "updated" | "unchanged";
+  action: "created" | "updated" | "unchanged" | "moved";
   dealId: string;
   salesPlanId: string;
   salesPlanName: string;
@@ -57,6 +57,11 @@ export type LeelooDealSyncResult = {
   statusName: string;
   value: number | null;
   currency: string | null;
+  movedFrom?: {
+    dealId: string;
+    salesPlanId: string;
+    salesPlanName: string | null;
+  };
 };
 
 function resolveSalesPlan(productInterest: string | null) {
@@ -84,6 +89,17 @@ function resolveDealValue(input: LeelooDealSyncInput) {
   };
 }
 
+function findStatusByName(
+  statuses: Awaited<ReturnType<typeof getLeelooSalesPlanStatuses>>,
+  statusName: string,
+) {
+  const normalizedName = statusName.trim().toLocaleLowerCase("uk-UA");
+
+  return statuses.find(
+    (status) => status.status_name.trim().toLocaleLowerCase("uk-UA") === normalizedName,
+  );
+}
+
 export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<LeelooDealSyncResult> {
   const plan = resolveSalesPlan(input.productInterest);
   const targetStatusName = statusNames[input.status];
@@ -96,9 +112,7 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
     getLeelooSalesPlanStatuses(plan.id),
     getLeelooPersonDeals(input.personId),
   ]);
-  const targetStatus = statuses.find(
-    (status) => status.status_name.trim().toLocaleLowerCase("uk-UA") === targetStatusName.toLocaleLowerCase("uk-UA"),
-  );
+  const targetStatus = findStatusByName(statuses, targetStatusName);
 
   if (!targetStatus) {
     throw new Error(`Leeloo stage "${targetStatusName}" is missing in sales plan "${plan.name}"`);
@@ -115,13 +129,54 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
 
   const existing = matchingDeals[0];
 
-  if (existing && existing.sales_plan_id !== plan.id) {
-    throw new Error(
-      `Leeloo deal ${dealName} is already in another sales plan; product change requires review`,
-    );
-  }
-
   const amount = resolveDealValue(input);
+
+  if (existing && existing.sales_plan_id !== plan.id) {
+    const previousStatuses = await getLeelooSalesPlanStatuses(existing.sales_plan_id);
+    const lostStatus = findStatusByName(previousStatuses, "Втрачена");
+
+    if (!lostStatus) {
+      throw new Error(
+        `Leeloo stage "Втрачена" is missing in previous sales plan ${existing.sales_plan_name ?? existing.sales_plan_id}`,
+      );
+    }
+
+    const archivedDealName = `${dealName} · архів · ${existing.sales_plan_name ?? existing.sales_plan_id} · ${new Date().toISOString().slice(0, 19)}`;
+
+    await updateLeelooDeal({
+      dealId: existing.deal_id,
+      statusId: lostStatus.status_id,
+      dealName: archivedDealName,
+      value: 0,
+      currency: existing.currency ?? amount.currency ?? "UAH",
+      ignoreActions: true,
+    });
+
+    const moved = await createLeelooDeal({
+      salesPlanId: plan.id,
+      personId: input.personId,
+      statusId: targetStatus.status_id,
+      dealName,
+      value: amount.value,
+      currency: amount.currency,
+    });
+
+    return {
+      action: "moved",
+      dealId: moved.deal_id,
+      salesPlanId: plan.id,
+      salesPlanName: plan.name,
+      statusId: targetStatus.status_id,
+      statusName: targetStatusName,
+      value: moved.value ?? amount.value,
+      currency: moved.currency ?? amount.currency,
+      movedFrom: {
+        dealId: existing.deal_id,
+        salesPlanId: existing.sales_plan_id,
+        salesPlanName: existing.sales_plan_name ?? null,
+      },
+    };
+  }
 
   if (!existing) {
     const created = await createLeelooDeal({
