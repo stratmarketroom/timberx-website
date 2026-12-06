@@ -1,6 +1,11 @@
 "use client";
 
 import { trackAnalyticsEvent } from "@/lib/analytics";
+import {
+  buildLeelooEntryUrl,
+  getLeadAttribution,
+  leelooSiteEntryUrl,
+} from "@/lib/lead-system/attribution";
 
 type MessengerChannel = "telegram" | "viber";
 
@@ -20,7 +25,7 @@ const messengerLinks: MessengerLink[] = [
   {
     channel: "telegram",
     label: "Telegram",
-    href: "https://t.me/TimberXAssistantBot?start=header_telegram",
+    href: leelooSiteEntryUrl,
   },
   {
     channel: "viber",
@@ -46,6 +51,7 @@ function ViberIcon() {
 }
 
 function trackMessengerClick(link: MessengerLink, sourceCtaPrefix: string) {
+  const attribution = getLeadAttribution();
   trackAnalyticsEvent(`${link.channel}_click`, {
     source_cta: `${sourceCtaPrefix}_${link.channel}`,
     placement: sourceCtaPrefix,
@@ -56,8 +62,7 @@ function trackMessengerClick(link: MessengerLink, sourceCtaPrefix: string) {
     channel: link.channel,
     sourcePage: window.location.pathname,
     sourceCta: `${sourceCtaPrefix}_${link.channel}`,
-    referrer: document.referrer || null,
-    landingPage: window.location.href,
+    ...attribution,
     metadata: {
       label: link.label,
       placement: sourceCtaPrefix,
@@ -104,7 +109,14 @@ export function MessengerQuickLinks({
           rel={link.channel === "telegram" ? "noreferrer" : undefined}
           aria-label={`Написати в ${link.label}`}
           title={link.label}
-          onClick={() => trackMessengerClick(link, sourceCtaPrefix)}
+          onClick={(event) => {
+            if (link.channel === "telegram") {
+              event.currentTarget.href = buildLeelooEntryUrl({
+                sourceCta: `${sourceCtaPrefix}_${link.channel}`,
+              });
+            }
+            trackMessengerClick(link, sourceCtaPrefix);
+          }}
           className={
             isMobile
               ? "inline-flex h-12 items-center justify-center gap-2 rounded-[12px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] px-4 text-sm font-semibold text-[#f4dfcf] transition hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]"

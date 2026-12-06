@@ -18,6 +18,15 @@ export type LeadRequestInput = {
   timeline?: unknown;
   sourcePage?: unknown;
   sourceCta?: unknown;
+  utmSource?: unknown;
+  utmMedium?: unknown;
+  utmCampaign?: unknown;
+  utmTerm?: unknown;
+  utmContent?: unknown;
+  gclid?: unknown;
+  fbclid?: unknown;
+  referrer?: unknown;
+  landingPage?: unknown;
 };
 
 function cleanString(value: unknown, maxLength = 500) {
@@ -292,6 +301,15 @@ export async function createLeadFromQuiz(input: LeadRequestInput) {
       client_id: client.id,
       source_page: cleanString(input.sourcePage, 500),
       source_cta: cleanString(input.sourceCta, 160) ?? "estimate_quiz",
+      utm_source: cleanString(input.utmSource, 200),
+      utm_medium: cleanString(input.utmMedium, 200),
+      utm_campaign: cleanString(input.utmCampaign, 200),
+      utm_term: cleanString(input.utmTerm, 200),
+      utm_content: cleanString(input.utmContent, 200),
+      gclid: cleanString(input.gclid, 300),
+      fbclid: cleanString(input.fbclid, 300),
+      referrer: cleanString(input.referrer, 1000),
+      landing_page: cleanString(input.landingPage, 1000),
       initial_channel: "site",
       product_interest: productInterest,
       project_type: projectType ?? projectTitle,
@@ -320,6 +338,13 @@ export async function createLeadFromQuiz(input: LeadRequestInput) {
       channel: "site",
       source_page: cleanString(input.sourcePage, 500),
       source_cta: cleanString(input.sourceCta, 160) ?? "estimate_quiz",
+      utm_source: cleanString(input.utmSource, 200),
+      utm_medium: cleanString(input.utmMedium, 200),
+      utm_campaign: cleanString(input.utmCampaign, 200),
+      utm_term: cleanString(input.utmTerm, 200),
+      utm_content: cleanString(input.utmContent, 200),
+      referrer: cleanString(input.referrer, 1000),
+      landing_page: cleanString(input.landingPage, 1000),
       metadata: {
         client_was_created: created,
         contact_type: "phone",
@@ -331,6 +356,8 @@ export async function createLeadFromQuiz(input: LeadRequestInput) {
         project_title: projectTitle,
         project_slug: projectSlug,
         project_category: projectCategory,
+        gclid: cleanString(input.gclid, 300),
+        fbclid: cleanString(input.fbclid, 300),
       },
     },
   });

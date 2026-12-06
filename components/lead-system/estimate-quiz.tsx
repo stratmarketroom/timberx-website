@@ -1,8 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { trackAnalyticsEvent } from "@/lib/analytics";
+import {
+  buildLeelooEntryUrl,
+  getLeadAttribution,
+  leelooSiteEntryUrl,
+} from "@/lib/lead-system/attribution";
 
 const productOptions = [
   "Модульні будинки",
@@ -118,10 +123,7 @@ export function EstimateQuiz({
   const [leadPublicId, setLeadPublicId] = useState("");
   const [isCodeCopied, setIsCodeCopied] = useState(false);
 
-  const telegramHref = useMemo(() => {
-    const payload = leadPublicId || "estimate_quiz";
-    return `https://t.me/TimberXAssistantBot?start=${encodeURIComponent(payload)}`;
-  }, [leadPublicId]);
+  const telegramHref = leelooSiteEntryUrl;
 
   async function copyLeadCode() {
     try {
@@ -138,6 +140,7 @@ export function EstimateQuiz({
     setErrorMessage("");
 
     try {
+      const attribution = getLeadAttribution();
       const response = await fetch("/api/leads", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -156,6 +159,7 @@ export function EstimateQuiz({
           projectType: projectTitle,
           sourcePage: window.location.pathname,
           sourceCta,
+          ...attribution,
         }),
       });
 
@@ -216,13 +220,17 @@ export function EstimateQuiz({
             href={telegramHref}
             target="_blank"
             rel="noreferrer"
-            onClick={() =>
+            onClick={(event) => {
+              event.currentTarget.href = buildLeelooEntryUrl({
+                sourceCta: `${sourceCta}_success`,
+                leadPublicId,
+              });
               trackAnalyticsEvent("telegram_click", {
                 source_cta: `${sourceCta}_success`,
                 lead_public_id: leadPublicId,
                 placement: "quiz_success",
               })
-            }
+            }}
             className="inline-flex min-h-12 items-center justify-center rounded-[10px] bg-[#F2994A] px-5 py-3 text-sm font-bold text-[#1B1D1F] transition hover:bg-[#de8232]"
           >
             Продовжити в Telegram

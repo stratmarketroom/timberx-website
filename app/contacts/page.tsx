@@ -6,6 +6,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StructuredData } from "@/components/structured-data";
 import { buildBreadcrumbSchema, buildWebPageSchema } from "@/lib/schema";
 import { getSeoRobots } from "@/lib/seo-pages";
+import { leelooSiteEntryUrl } from "@/lib/lead-system/attribution";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
@@ -140,9 +141,10 @@ export default function ContactsPage() {
                       </span>
                       <div className="flex items-center gap-2">
                         <AnalyticsLink
-                          href="https://t.me/TimberXAssistantBot?start=contacts_telegram"
+                          href={leelooSiteEntryUrl}
                           eventName="telegram_click"
                           eventParams={{ placement: "contacts_direct", source_cta: "contacts_telegram" }}
+                          leelooSourceCta="contacts_telegram"
                           target="_blank"
                           rel="noreferrer"
                           aria-label="Telegram"

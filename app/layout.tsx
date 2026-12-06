@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { GoogleAnalytics } from "@/components/google-analytics";
+import { AttributionCapture } from "@/components/lead-system/attribution-capture";
 import { StructuredData } from "@/components/structured-data";
 import {
   absoluteUrl,
@@ -57,6 +58,7 @@ export default function RootLayout({
   return (
     <html lang="uk" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <AttributionCapture />
         <GoogleAnalytics />
         <StructuredData data={getRootStructuredData()} />
         {children}

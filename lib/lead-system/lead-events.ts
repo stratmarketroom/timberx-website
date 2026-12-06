@@ -21,7 +21,10 @@ export type LeadEventInput = {
   utmSource?: unknown;
   utmMedium?: unknown;
   utmCampaign?: unknown;
+  utmTerm?: unknown;
   utmContent?: unknown;
+  gclid?: unknown;
+  fbclid?: unknown;
   referrer?: unknown;
   landingPage?: unknown;
   metadata?: unknown;
@@ -89,10 +92,15 @@ export async function createLeadEvent(input: LeadEventInput) {
       utm_source: cleanString(input.utmSource, 200),
       utm_medium: cleanString(input.utmMedium, 200),
       utm_campaign: cleanString(input.utmCampaign, 200),
+      utm_term: cleanString(input.utmTerm, 200),
       utm_content: cleanString(input.utmContent, 200),
       referrer: cleanString(input.referrer, 1000),
       landing_page: cleanString(input.landingPage, 1000),
-      metadata: cleanMetadata(input.metadata),
+      metadata: {
+        ...cleanMetadata(input.metadata),
+        gclid: cleanString(input.gclid, 300),
+        fbclid: cleanString(input.fbclid, 300),
+      },
     },
   });
 
