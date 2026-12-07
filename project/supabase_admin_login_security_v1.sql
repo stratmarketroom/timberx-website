@@ -44,7 +44,7 @@ set search_path = public
 as $$
 declare
   current_row public.admin_login_rate_limits%rowtype;
-  current_time timestamptz := clock_timestamp();
+  v_now timestamptz := clock_timestamp();
 begin
   select * into current_row
   from public.admin_login_rate_limits
@@ -53,12 +53,12 @@ begin
 
   if not found then
     insert into public.admin_login_rate_limits (key_hash, scope, failure_count, window_started_at, updated_at)
-    values (p_key_hash, p_scope, 1, current_time, current_time)
+    values (p_key_hash, p_scope, 1, v_now, v_now)
     returning * into current_row;
   else
-    if current_row.window_started_at <= current_time - p_window then
+    if current_row.window_started_at <= v_now - p_window then
       current_row.failure_count := 1;
-      current_row.window_started_at := current_time;
+      current_row.window_started_at := v_now;
       current_row.blocked_until := null;
     else
       current_row.failure_count := current_row.failure_count + 1;
@@ -66,8 +66,8 @@ begin
 
     if current_row.failure_count >= p_limit then
       current_row.blocked_until := greatest(
-        coalesce(current_row.blocked_until, current_time),
-        current_time + p_block
+        coalesce(current_row.blocked_until, v_now),
+        v_now + p_block
       );
     end if;
 
@@ -75,14 +75,14 @@ begin
     set failure_count = current_row.failure_count,
         window_started_at = current_row.window_started_at,
         blocked_until = current_row.blocked_until,
-        updated_at = current_time
+        updated_at = v_now
     where key_hash = p_key_hash;
   end if;
 
   if current_row.failure_count >= p_limit and current_row.blocked_until is null then
-    current_row.blocked_until := current_time + p_block;
+    current_row.blocked_until := v_now + p_block;
     update public.admin_login_rate_limits
-    set blocked_until = current_row.blocked_until, updated_at = current_time
+    set blocked_until = current_row.blocked_until, updated_at = v_now
     where key_hash = p_key_hash;
   end if;
 
