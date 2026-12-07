@@ -1,11 +1,10 @@
 import "server-only";
 
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 const adminSessionCookie = "timberx_admin_session";
-const adminActorCookie = "timberx_admin_actor";
-const adminRoleCookie = "timberx_admin_role";
+const adminSessionLifetimeSeconds = 60 * 60 * 12;
 
 export type AdminRole = "manager" | "director";
 
@@ -54,12 +53,29 @@ function isUsablePassword(password: string | null) {
   return Boolean(password && !password.includes("PASTE_"));
 }
 
-function createSessionValue(account: AdminAccount) {
+function sessionSecret(account: AdminAccount) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 
   return createHash("sha256")
     .update(`timberx-admin:${account.email}:${account.role}:${account.password}:${serviceKey}`)
-    .digest("hex");
+    .digest();
+}
+
+function createSessionValue(account: AdminAccount) {
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const payload = Buffer.from(
+    JSON.stringify({
+      v: 2,
+      email: account.email,
+      role: account.role,
+      iat: issuedAt,
+      exp: issuedAt + adminSessionLifetimeSeconds,
+      nonce: randomBytes(16).toString("base64url"),
+    }),
+  ).toString("base64url");
+  const signature = createHmac("sha256", sessionSecret(account)).update(payload).digest("base64url");
+
+  return `${payload}.${signature}`;
 }
 
 function safeEquals(left: string, right: string) {
@@ -86,15 +102,30 @@ export function isDirectorConfigured() {
 async function getAuthenticatedAccount(): Promise<AdminAccount | null> {
   const session = (await cookies()).get(adminSessionCookie)?.value;
 
-  if (!session) {
+  if (!session || session.length > 2_048) {
     return null;
   }
 
-  return (
-    getAdminAccounts().find(
-      (account) => isUsablePassword(account.password) && safeEquals(session, createSessionValue(account)),
-    ) ?? null
-  );
+  try {
+    const [encodedPayload, signature, extra] = session.split(".");
+    if (!encodedPayload || !signature || extra) return null;
+
+    const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8")) as Record<string, unknown>;
+    const account = getAdminAccounts().find(
+      (candidate) =>
+        candidate.email === payload.email &&
+        candidate.role === payload.role &&
+        isUsablePassword(candidate.password),
+    );
+    if (!account || payload.v !== 2 || typeof payload.exp !== "number" || payload.exp <= Date.now() / 1000) {
+      return null;
+    }
+
+    const expectedSignature = createHmac("sha256", sessionSecret(account)).update(encodedPayload).digest("base64url");
+    return safeEquals(signature, expectedSignature) ? account : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function isAdminAuthenticated() {
@@ -139,21 +170,7 @@ export async function createAdminSession(emailAttempt: unknown, passwordAttempt:
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/admin",
-    maxAge: 60 * 60 * 12,
-  });
-  cookieStore.set(adminActorCookie, encodeURIComponent(matchedAccount.name), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/admin",
-    maxAge: 60 * 60 * 12,
-  });
-  cookieStore.set(adminRoleCookie, matchedAccount.role, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/admin",
-    maxAge: 60 * 60 * 12,
+    maxAge: adminSessionLifetimeSeconds,
   });
 
   return { ok: true as const, role: matchedAccount.role };
@@ -163,6 +180,4 @@ export async function clearAdminSession() {
   const cookieStore = await cookies();
 
   cookieStore.delete(adminSessionCookie);
-  cookieStore.delete(adminActorCookie);
-  cookieStore.delete(adminRoleCookie);
 }

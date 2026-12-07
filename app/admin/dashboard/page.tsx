@@ -116,6 +116,8 @@ function LoginPanel({ reason }: { reason?: string }) {
       ? "Додайте TIMBERX_DIRECTOR_PASSWORD у env."
       : reason === "invalid"
         ? "Email або пароль не підійшли. Спробуйте ще раз."
+        : reason === "limited"
+          ? "Забагато невдалих спроб. Зачекайте 30 хвилин і спробуйте знову."
         : reason === "director"
           ? "Для Dashboard потрібен директорський пароль."
           : null;
