@@ -22,6 +22,7 @@ export type LeelooWebhookEvent = {
 };
 
 const supportedEventTypes = new Set(["INCOME_MESSAGE", "SUBSCRIBE"]);
+const openLeadStatuses = new Set(["new", "in_progress", "qualified", "proposal_sent"]);
 
 function cleanString(value: unknown, maxLength = 500) {
   if (typeof value !== "string") {
@@ -247,28 +248,6 @@ async function ensureLead({
     return lead;
   }
 
-  const rows = await selectSupabaseRows({
-    table: "leads",
-    select: "id,public_id,client_id,source_page,source_cta,product_interest,project_type",
-    filters: { client_id: clientId },
-    order: "created_at.desc",
-    limit: 1,
-  });
-  const existing = rows[0];
-
-  if (typeof existing?.id === "string" && typeof existing.client_id === "string") {
-    return {
-      id: existing.id,
-      publicId: typeof existing.public_id === "string" ? existing.public_id : "",
-      clientId: existing.client_id,
-      sourcePage: typeof existing.source_page === "string" ? existing.source_page : null,
-      sourceCta: typeof existing.source_cta === "string" ? existing.source_cta : null,
-      productInterest:
-        typeof existing.product_interest === "string" ? existing.product_interest : null,
-      projectType: typeof existing.project_type === "string" ? existing.project_type : null,
-    };
-  }
-
   const created = await insertSupabaseRow({
     table: "leads",
     payload: {
@@ -296,6 +275,63 @@ async function ensureLead({
     productInterest: null,
     projectType: null,
   };
+}
+
+async function findOpenLeads(clientId: string) {
+  const rows = await selectSupabaseRows({
+    table: "leads",
+    select: "id,public_id,client_id,source_page,source_cta,product_interest,project_type,status",
+    filters: { client_id: clientId },
+    order: "created_at.desc",
+    limit: 20,
+  });
+
+  return rows
+    .filter((row) => typeof row.status === "string" && openLeadStatuses.has(row.status))
+    .map((row) => ({
+      id: typeof row.id === "string" ? row.id : "",
+      publicId: typeof row.public_id === "string" ? row.public_id : "",
+      clientId: typeof row.client_id === "string" ? row.client_id : "",
+      sourcePage: typeof row.source_page === "string" ? row.source_page : null,
+      sourceCta: typeof row.source_cta === "string" ? row.source_cta : null,
+      productInterest: typeof row.product_interest === "string" ? row.product_interest : null,
+      projectType: typeof row.project_type === "string" ? row.project_type : null,
+    }))
+    .filter((lead) => lead.id && lead.clientId);
+}
+
+async function markManualLinkRequired({
+  receiptId,
+  clientId,
+  event,
+  reason,
+  requestedLeadPublicId,
+}: {
+  receiptId: string;
+  clientId: string;
+  event: LeelooWebhookEvent;
+  reason: "lead_not_found" | "multiple_open_leads";
+  requestedLeadPublicId: string | null;
+}) {
+  await updateSupabaseRows({
+    table: "integration_webhook_events",
+    filters: { id: receiptId },
+    payload: {
+      client_id: clientId,
+      lead_id: null,
+      status: "processed",
+      processed_at: new Date().toISOString(),
+      last_error: null,
+      payload: {
+        ...event,
+        resolution: {
+          status: "needs_manual_link",
+          reason,
+          requested_lead_public_id: requestedLeadPublicId,
+        },
+      },
+    },
+  });
 }
 
 async function saveLeelooMapping({
@@ -425,28 +461,75 @@ export async function syncLeelooWebhookEvent(event: LeelooWebhookEvent) {
   }
 
   try {
-    const mappedClientId = await findMappedClient(accountId);
     const person = await getLeelooPersonByAccountId(accountId);
     const explicitLeadPublicId = getLeadPublicId(data, person.custom_fields);
     const explicitLead = explicitLeadPublicId
       ? await findLeadByPublicId(explicitLeadPublicId)
       : null;
+    const mappedClientId = await findMappedClient(accountId);
     const resolvedClient = explicitLead
       ? { clientId: explicitLead.clientId, lead: explicitLead }
       : mappedClientId
         ? { clientId: mappedClientId, lead: null }
         : await resolveClient({ data, person });
-    const lead = await ensureLead({
-      clientId: resolvedClient.clientId,
-      lead: resolvedClient.lead,
-      eventType: type,
-    });
 
     await saveLeelooMapping({
       accountId,
       clientId: resolvedClient.clientId,
       data,
       person,
+    });
+
+    let lead = resolvedClient.lead;
+
+    if (explicitLeadPublicId && !explicitLead) {
+      await markManualLinkRequired({
+        receiptId: receipt.receiptId,
+        clientId: resolvedClient.clientId,
+        event,
+        reason: "lead_not_found",
+        requestedLeadPublicId: explicitLeadPublicId,
+      });
+
+      return {
+        ok: true,
+        duplicate: false,
+        type,
+        clientId: resolvedClient.clientId,
+        leadId: null,
+        needsManualLink: true,
+      };
+    }
+
+    if (!lead) {
+      const openLeads = await findOpenLeads(resolvedClient.clientId);
+
+      if (openLeads.length > 1) {
+        await markManualLinkRequired({
+          receiptId: receipt.receiptId,
+          clientId: resolvedClient.clientId,
+          event,
+          reason: "multiple_open_leads",
+          requestedLeadPublicId: null,
+        });
+
+        return {
+          ok: true,
+          duplicate: false,
+          type,
+          clientId: resolvedClient.clientId,
+          leadId: null,
+          needsManualLink: true,
+        };
+      }
+
+      lead = openLeads[0] ?? null;
+    }
+
+    lead = await ensureLead({
+      clientId: resolvedClient.clientId,
+      lead,
+      eventType: type,
     });
 
     await insertSupabaseRow({

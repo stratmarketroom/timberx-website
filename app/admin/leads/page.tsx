@@ -457,6 +457,11 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
               Нових: {lead.unreadMessageCount}
             </span>
           ) : null}
+          {lead.unresolvedMessageCount > 0 ? (
+            <span className="inline-flex min-h-7 items-center rounded-full border border-amber-400 bg-amber-50 px-2.5 text-xs font-bold text-amber-800">
+              Заявку не визначено: {lead.unresolvedMessageCount}
+            </span>
+          ) : null}
         </div>
         <p className="mt-1 text-base font-semibold text-[#8A8176]">{formatDate(lead.createdAt)}</p>
         <div className="mt-3 flex flex-wrap gap-2">

@@ -77,6 +77,11 @@ function KanbanCard({ lead }: { lead: AdminLead }) {
             Нових: {lead.unreadMessageCount}
           </span>
         ) : null}
+        {lead.unresolvedMessageCount > 0 ? (
+          <span className="inline-flex min-h-6 items-center rounded-full border border-amber-400 bg-amber-50 px-2 text-xs font-bold text-amber-800">
+            Не визначено: {lead.unresolvedMessageCount}
+          </span>
+        ) : null}
       </div>
       <p className="mt-2 text-base font-bold leading-6 text-[#25201A]">{clientName}</p>
       <p className="mt-1 text-sm font-semibold leading-5 text-[#5F5A54]">{lead.productInterest ?? "Напрям не вказано"}</p>

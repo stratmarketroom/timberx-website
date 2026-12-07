@@ -10,6 +10,7 @@ import {
   sendLeelooMessage,
 } from "@/lib/integrations/leeloo";
 import { syncLeelooDeal } from "@/lib/integrations/leeloo-deal-sync";
+import { syncLeelooChatHistory } from "@/lib/integrations/leeloo-chat-sync";
 import { absoluteUrl } from "@/lib/seo-config";
 
 type SupabaseRow = Record<string, unknown>;
@@ -50,6 +51,7 @@ export type AdminLead = {
   };
   contacts: AdminContact[];
   unreadMessageCount: number;
+  unresolvedMessageCount: number;
   lastMessageAt: string | null;
   latestEvent: {
     type: string;
@@ -136,6 +138,13 @@ export type AdminLeadDetails = AdminLead & {
     channelType: string | null;
     lastSyncedAt: string | null;
   } | null;
+  unresolvedLeelooMessages: {
+    id: string;
+    text: string | null;
+    createdAt: string;
+    reason: "lead_not_found" | "multiple_open_leads";
+    requestedLeadPublicId: string | null;
+  }[];
 };
 
 function getSupabaseConfig() {
@@ -799,7 +808,32 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       )
     : [];
 
+  const unresolvedWebhookRows = clientIds.length
+    ? await selectRows(
+        "integration_webhook_events",
+        new URLSearchParams({
+          select: "client_id,payload",
+          client_id: inFilter(clientIds),
+          status: "eq.processed",
+          lead_id: "is.null",
+          order: "created_at.desc",
+          limit: "500",
+        }),
+      )
+    : [];
+
   const contactsByClient = new Map<string, AdminContact[]>();
+  const unresolvedCountByClient = new Map<string, number>();
+
+  for (const row of unresolvedWebhookRows) {
+    const clientId = asString(row.client_id);
+    const payload = asRecord(row.payload);
+    const resolution = asRecord(payload?.resolution);
+
+    if (clientId && asString(resolution?.status) === "needs_manual_link") {
+      unresolvedCountByClient.set(clientId, (unresolvedCountByClient.get(clientId) ?? 0) + 1);
+    }
+  }
 
   for (const row of contactRows) {
     const clientId = asString(row.client_id);
@@ -929,6 +963,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
         },
         contacts: contactsByClient.get(clientId) ?? [],
         unreadMessageCount: communication.unreadMessageCount,
+        unresolvedMessageCount: unresolvedCountByClient.get(clientId) ?? 0,
         lastMessageAt: communication.lastMessageAt,
         latestEvent: latestEvent
           ? {
@@ -1003,6 +1038,7 @@ export async function getAdminLeadDetails(publicId: string) {
     leelooRows,
     shareRows,
     deliveryRows,
+    unresolvedWebhookRows,
   ] = await Promise.all([
     selectRows(
       "client_contacts",
@@ -1067,6 +1103,17 @@ export async function getAdminLeadDetails(publicId: string) {
           "id,share_id,status,message_text,attempt_count,last_error,sent_at,created_at",
         lead_id: `eq.${id}`,
         order: "created_at.desc",
+      }),
+    ),
+    selectRows(
+      "integration_webhook_events",
+      new URLSearchParams({
+        select: "id,payload,created_at",
+        client_id: `eq.${clientId}`,
+        status: "eq.processed",
+        lead_id: "is.null",
+        order: "created_at.desc",
+        limit: "50",
       }),
     ),
   ]);
@@ -1142,6 +1189,33 @@ export async function getAdminLeadDetails(publicId: string) {
           lastSyncedAt: asString(leelooRow.last_synced_at),
         }
       : null;
+  const unresolvedLeelooMessages = unresolvedWebhookRows
+    .map((row) => {
+      const payload = asRecord(row.payload);
+      const data = asRecord(payload?.data);
+      const resolution = asRecord(payload?.resolution);
+      const id = asString(row.id);
+      const createdAt = asString(row.created_at);
+      const reason = asString(resolution?.reason);
+
+      if (
+        !id ||
+        !createdAt ||
+        asString(resolution?.status) !== "needs_manual_link" ||
+        (reason !== "lead_not_found" && reason !== "multiple_open_leads")
+      ) {
+        return null;
+      }
+
+      return {
+        id,
+        text: asString(data?.text),
+        createdAt,
+        reason,
+        requestedLeadPublicId: asString(resolution?.requested_lead_public_id),
+      };
+    })
+    .filter(Boolean) as AdminLeadDetails["unresolvedLeelooMessages"];
 
   return {
     id,
@@ -1188,10 +1262,116 @@ export async function getAdminLeadDetails(publicId: string) {
     events,
     chatMessages,
     unreadMessageCount,
+    unresolvedMessageCount: unresolvedLeelooMessages.length,
     lastMessageAt,
     files: filesWithUrls,
     leelooChat,
+    unresolvedLeelooMessages,
   } satisfies AdminLeadDetails;
+}
+
+export async function assignUnresolvedLeelooMessage({
+  publicId,
+  webhookEventId,
+  actorName,
+}: {
+  publicId: string;
+  webhookEventId: unknown;
+  actorName?: unknown;
+}) {
+  const lead = await getAdminLeadDetails(publicId);
+  const eventId = cleanString(webhookEventId, 100);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  if (!eventId) {
+    throw new Error("Webhook event id is required");
+  }
+
+  const rows = await selectRows(
+    "integration_webhook_events",
+    new URLSearchParams({
+      select: "id,client_id,lead_id,payload,status",
+      id: `eq.${eventId}`,
+      limit: "1",
+    }),
+  );
+  const row = rows[0];
+  const existingLeadId = asString(row?.lead_id);
+  const payload = asRecord(row?.payload);
+  const data = asRecord(payload?.data);
+  const resolution = asRecord(payload?.resolution);
+  const eventType = asString(payload?.type)?.toUpperCase();
+
+  if (!row || asString(row.client_id) !== lead.client.id) {
+    throw new Error("Unresolved message does not belong to this client");
+  }
+
+  if (existingLeadId) {
+    if (existingLeadId === lead.id) {
+      return { linked: true, duplicate: true } as const;
+    }
+
+    throw new Error("Unresolved message is already linked to another lead");
+  }
+
+  if (
+    asString(resolution?.status) !== "needs_manual_link" ||
+    (eventType !== "INCOME_MESSAGE" && eventType !== "SUBSCRIBE")
+  ) {
+    throw new Error("Webhook event does not require manual linking");
+  }
+
+  await insertRows("lead_events", {
+    client_id: lead.client.id,
+    lead_id: lead.id,
+    event_type: eventType === "SUBSCRIBE" ? "leeloo_subscribed" : "message_received",
+    channel: "telegram",
+    metadata: {
+      provider: "leeloo",
+      leeloo_event_type: eventType,
+      leeloo_account_id: asString(data?.account_id),
+      leeloo_person_id: asString(data?.person_id),
+      text: asString(data?.text),
+      webhook_created_at: asString(data?.created_at),
+      manual_link_actor: cleanActorName(actorName),
+      manual_linked_at: new Date().toISOString(),
+    },
+  });
+
+  await updateRows("integration_webhook_events", { id: eventId }, {
+    lead_id: lead.id,
+    payload: {
+      ...payload,
+      resolution: {
+        ...resolution,
+        status: "linked",
+        linked_lead_public_id: lead.publicId,
+        linked_at: new Date().toISOString(),
+        linked_by: cleanActorName(actorName),
+      },
+    },
+  });
+
+  const accountId = asString(data?.account_id);
+  const personId = asString(data?.person_id);
+
+  if (eventType === "INCOME_MESSAGE" && accountId && personId) {
+    try {
+      await syncLeelooChatHistory({
+        clientId: lead.client.id,
+        leadId: lead.id,
+        accountId,
+        personId,
+      });
+    } catch (error) {
+      console.error("Leeloo chat history sync after manual linking failed", error);
+    }
+  }
+
+  return { linked: true, duplicate: false } as const;
 }
 
 export async function linkAdminLeadToLeelooChat({

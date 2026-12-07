@@ -7,6 +7,7 @@ import { syncAdminLeadChatHistory } from "@/lib/integrations/leeloo-chat-sync";
 import {
   addAdminClientContact,
   addAdminLeadNote,
+  assignUnresolvedLeelooMessage,
   createAdminFileShare,
   deleteAdminLeadFile,
   linkAdminLeadToLeelooChat,
@@ -194,6 +195,21 @@ export async function addNoteAction(formData: FormData) {
   });
 
   redirectBack(publicId, "note");
+}
+
+export async function assignUnresolvedLeelooMessageAction(formData: FormData) {
+  await requireAdmin();
+
+  const publicId = readPublicId(formData);
+  const actorName = await getAdminActorName();
+
+  await assignUnresolvedLeelooMessage({
+    publicId,
+    webhookEventId: formData.get("webhookEventId"),
+    actorName,
+  });
+
+  redirectBack(publicId, "telegram-linked");
 }
 
 export async function addContactAction(formData: FormData) {
