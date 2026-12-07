@@ -16,6 +16,18 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## UTM links for social media
+
+Generate consistent campaign links for one social network or all supported networks:
+
+```bash
+npm run utm -- --path /modulni-budynky/ --source all --campaign spring_2027 --content bio
+```
+
+Supported sources are `facebook`, `instagram`, and `linkedin`. The default medium is
+`organic_social`; use `--medium paid_social` for paid campaigns. Run `npm run utm -- --help`
+for all options.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

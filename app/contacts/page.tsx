@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { AnalyticsLink } from "@/components/analytics-link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { SocialLinks } from "@/components/social-links";
 import { StructuredData } from "@/components/structured-data";
 import { buildBreadcrumbSchema, buildWebPageSchema } from "@/lib/schema";
 import { getSeoRobots } from "@/lib/seo-pages";
@@ -194,6 +195,7 @@ export default function ContactsPage() {
                     </p>
                   ),
                 )}
+                <SocialLinks placement="contacts_direct" className="pt-1" />
               </div>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">

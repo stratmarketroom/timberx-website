@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnalyticsLink } from "./analytics-link";
 import { MessengerQuickLinks } from "./lead-system/messenger-quick-links";
+import { SocialLinks } from "./social-links";
 
 const navItems = [
   { label: "Продукти", href: "/#products" },
@@ -256,6 +257,7 @@ export function SiteFooter() {
                 office@timberx.com.ua
               </AnalyticsLink>
             </p>
+            <SocialLinks placement="footer" className="pt-1" />
             <p>
               <span className="font-medium text-white/88">Офіс:</span> 10001, м. Житомир, проспект
               Незалежності, 184, офіс 210

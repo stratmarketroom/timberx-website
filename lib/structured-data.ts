@@ -1,4 +1,5 @@
 import { absoluteUrl, defaultOgImage, siteName, siteUrl } from "./seo-config";
+import { socialProfiles } from "./social-profiles";
 
 export function getRootStructuredData() {
   return [
@@ -12,6 +13,7 @@ export function getRootStructuredData() {
       image: absoluteUrl(defaultOgImage),
       email: "office@timberx.com.ua",
       telephone: "+380674121310",
+      sameAs: socialProfiles.map((profile) => profile.href),
       address: {
         "@type": "PostalAddress",
         streetAddress: "проспект Незалежності, 184, офіс 210",
