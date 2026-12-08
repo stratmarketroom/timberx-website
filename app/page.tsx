@@ -152,14 +152,14 @@ const products = [
     span: "lg:col-span-6",
   },
   {
-    imageSrc: "/images/products/icon-modulni-budynky.png",
+    imageSrc: "/images/products/icon-monomodules-generated-v1.png",
     number: "03",
     title: "Мономодулі та модульні рішення",
     description:
       "Один конструктив для компактних будинків, саун, мініофісів та інших модульних об’єктів.",
     href: "/modulni-budynky/",
     cta: "Детальніше про модульні рішення",
-    span: "lg:col-span-4",
+    span: "lg:col-span-6",
   },
   {
     imageSrc: "/images/products/icon-karkasno-panelni.png",
@@ -169,17 +169,7 @@ const products = [
       "Енергоефективні будинки заводської готовності для швидкого та серійного будівництва.",
     href: "/karkasno-panelni-budynky/",
     cta: "Детальніше про каркасні будинки",
-    span: "lg:col-span-4",
-  },
-  {
-    imageSrc: null,
-    number: "05",
-    title: "Модульні «Скаути» та інші проєкти",
-    description:
-      "Skaut 25, Skaut 35, Skaut 50, Scandi 80, мініготелі та інші готові формати.",
-    href: "/proekty/",
-    cta: "Переглянути всі проєкти",
-    span: "lg:col-span-4",
+    span: "lg:col-span-6",
   },
 ];
 
@@ -582,34 +572,23 @@ export default function Home() {
                 >
                   <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgba(242,153,74,0),rgba(242,153,74,0.5),rgba(242,153,74,0))]" />
 
-                  {product.imageSrc ? (
-                    <div className="relative mb-6 h-52 overflow-hidden border border-[#F2994A]/20 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(38,42,46,0.9))] sm:h-60">
-                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(242,153,74,0.2)_0%,rgba(242,153,74,0.07)_34%,transparent_70%)] opacity-80" />
-                      <div className="absolute inset-x-5 top-4 h-px bg-[#F2994A]/14" />
-                      <div className="absolute inset-y-5 left-5 w-px bg-[#F2994A]/10" />
-                      <div className="absolute right-5 top-5 h-1.5 w-1.5 rounded-full bg-[#F2994A]/55 blur-[1px]" />
-                      <Image
-                        src={product.imageSrc}
-                        alt={product.title}
-                        fill
-                        className="object-contain p-3 opacity-95 transition duration-300 group-hover:scale-[1.035]"
-                        style={{
-                          filter:
-                            "brightness(0) saturate(100%) invert(73%) sepia(46%) saturate(1528%) hue-rotate(339deg) brightness(101%) contrast(92%)",
-                        }}
-                        sizes="(min-width: 1024px) 46vw, (min-width: 768px) 50vw, 100vw"
-                      />
-                    </div>
-                  ) : (
-                    <div className="relative mb-6 flex h-52 flex-col justify-between overflow-hidden border border-[#F2994A]/20 bg-[radial-gradient(circle_at_78%_18%,rgba(242,153,74,0.2),transparent_34%),linear-gradient(145deg,rgba(242,153,74,0.11),rgba(255,255,255,0.025))] p-6 sm:h-60">
-                      <span className={`${headingClass} text-[4.5rem] leading-none text-[#F2994A]/72 sm:text-[5.5rem]`}>
-                        {product.number}
-                      </span>
-                      <p className="max-w-[18rem] text-sm font-semibold uppercase leading-6 tracking-[0.16em] text-white/58">
-                        Skaut 25 · Skaut 35 · Skaut 50 · Scandi 80
-                      </p>
-                    </div>
-                  )}
+                  <div className="relative mb-6 h-52 overflow-hidden border border-[#F2994A]/20 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(38,42,46,0.9))] sm:h-60">
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(242,153,74,0.2)_0%,rgba(242,153,74,0.07)_34%,transparent_70%)] opacity-80" />
+                    <div className="absolute inset-x-5 top-4 h-px bg-[#F2994A]/14" />
+                    <div className="absolute inset-y-5 left-5 w-px bg-[#F2994A]/10" />
+                    <div className="absolute right-5 top-5 h-1.5 w-1.5 rounded-full bg-[#F2994A]/55 blur-[1px]" />
+                    <Image
+                      src={product.imageSrc}
+                      alt={product.title}
+                      fill
+                      className="object-contain p-3 opacity-95 transition duration-300 group-hover:scale-[1.035]"
+                      style={{
+                        filter:
+                          "brightness(0) saturate(100%) invert(73%) sepia(46%) saturate(1528%) hue-rotate(339deg) brightness(101%) contrast(92%)",
+                      }}
+                      sizes="(min-width: 1024px) 46vw, (min-width: 768px) 50vw, 100vw"
+                    />
+                  </div>
 
                   <div className="flex items-start justify-between gap-5">
                     <h3 className={`${headingClass} max-w-[28rem] text-[1.65rem] leading-[1.1] text-white transition group-hover:text-[#F2994A] sm:text-[1.85rem]`}>
