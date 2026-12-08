@@ -152,7 +152,7 @@ const products = [
     span: "lg:col-span-6",
   },
   {
-    imageSrc: "/images/products/icon-monomodules-generated-v1.png",
+    imageSrc: "/images/products/icon-monomodules-line-v2.png",
     number: "03",
     title: "Мономодулі та модульні рішення",
     description:
