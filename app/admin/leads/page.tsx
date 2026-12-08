@@ -51,6 +51,27 @@ const channelLabels: Record<string, string> = {
   admin: "Вручну",
 };
 
+const clientTypeLabels: Record<string, string> = {
+  developer: "Девелопер",
+  builder: "Забудовник",
+  general_contractor: "Генпідрядник",
+  community: "Громада",
+  architect: "Архітектор",
+  private_client: "Приватний клієнт",
+  business: "Бізнес",
+  other: "Інше",
+  unknown: "Не визначено",
+};
+
+const relationshipStatusLabels: Record<string, string> = {
+  regular: "Звичайний",
+  returning: "Постійний",
+  partner: "Партнер",
+  dealer: "Дилер",
+  vip: "VIP",
+  other: "Інше",
+};
+
 function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -481,13 +502,29 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
         <p className="mt-1 text-sm font-semibold uppercase tracking-[0.14em] text-[#8A8176]">
           {labelFromMap(channelLabels, lead.initialChannel)}
         </p>
+        <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold text-[#5F5A54]">
+          <span className="rounded-full border border-[#E3DBD0] bg-[#FBFAF7] px-2.5 py-1">
+            {lead.client.clientType === "other" && lead.client.clientTypeOther
+              ? `Інше: ${lead.client.clientTypeOther}`
+              : labelFromMap(clientTypeLabels, lead.client.clientType)}
+          </span>
+          <span className="rounded-full border border-[#F2994A]/35 bg-[#FFF8EF] px-2.5 py-1 text-[#8B4B13]">
+            {lead.client.relationshipStatus === "other" && lead.client.relationshipStatusOther
+              ? `Інше: ${lead.client.relationshipStatusOther}`
+              : labelFromMap(relationshipStatusLabels, lead.client.relationshipStatus)}
+          </span>
+        </div>
         {primaryContact ? (
           <p className="mt-2 text-lg text-[#5F5A54]">{primaryContact.value}</p>
         ) : null}
       </div>
 
       <div>
-        <p className="text-lg font-semibold text-[#25201A]">{getProductDirectionLabel(lead.productInterest)}</p>
+        <p className="text-lg font-semibold text-[#25201A]">
+          {lead.productInterest === "Інше" && lead.productInterestOther
+            ? `Інше: ${lead.productInterestOther}`
+            : getProductDirectionLabel(lead.productInterest)}
+        </p>
         <p className="mt-1 text-lg leading-7 text-[#6F675E]">{project}</p>
         <div className="mt-2 flex flex-wrap gap-2 text-base font-semibold text-[#8A8176]">
           {lead.scale ? <span>{lead.scale}</span> : null}

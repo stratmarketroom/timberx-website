@@ -121,6 +121,25 @@ const clientTypeLabels: Record<string, string> = {
   unknown: "Не визначено",
 };
 
+const relationshipStatusLabels: Record<string, string> = {
+  regular: "Звичайний",
+  returning: "Постійний клієнт",
+  partner: "Партнер",
+  dealer: "Дилер",
+  vip: "VIP",
+  other: "Інше",
+};
+
+const sourceKindLabels: Record<string, string> = {
+  call: "Дзвінок",
+  meeting: "Зустріч",
+  conference: "Конференція",
+  referral: "Рекомендація",
+  personal: "Особистий контакт",
+  old_client: "Старий клієнт",
+  other: "Інше",
+};
+
 const currencyLabels: Record<string, string> = {
   UAH: "UA",
   EUR: "€",
@@ -208,6 +227,10 @@ function savedMessage(value: string | undefined) {
   switch (value) {
     case "lead":
       return "Заявку оновлено.";
+    case "manual_created":
+      return "Заявку створено разом із новим клієнтом.";
+    case "manual_reused":
+      return "Заявку додано до вже наявного клієнта без створення дубля.";
     case "client":
       return "Дані клієнта оновлено.";
     case "note":
@@ -643,6 +666,13 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
             ))}
           </select>
         </FormField>
+        <FormField label="Уточнення напряму" note="Обов’язково, якщо вибрано «Інше».">
+          <input
+            name="productInterestOther"
+            defaultValue={lead.productInterestOther ?? ""}
+            className={inputClass}
+          />
+        </FormField>
         <FormField label="Продукт / модель" note="Конкретна модель або рішення всередині напряму; можна ввести власний варіант.">
           <input
             name="projectType"
@@ -743,6 +773,25 @@ function ClientEditForm({ lead }: { lead: AdminLeadDetails }) {
           ))}
         </select>
       </FormField>
+      <FormField label="Уточнення типу клієнта" note="Обов’язково, якщо вибрано «Інше».">
+        <input name="clientTypeOther" defaultValue={lead.client.clientTypeOther ?? ""} className={inputClass} />
+      </FormField>
+      <FormField label="Статус відносин">
+        <select name="relationshipStatus" defaultValue={lead.client.relationshipStatus} className={selectClass}>
+          {Object.entries(relationshipStatusLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      <FormField label="Уточнення статусу відносин" note="Обов’язково, якщо вибрано «Інше».">
+        <input
+          name="relationshipStatusOther"
+          defaultValue={lead.client.relationshipStatusOther ?? ""}
+          className={inputClass}
+        />
+      </FormField>
       <div className="flex justify-end">
         <button type="submit" className={submitClass}>
           Зберегти клієнта
@@ -806,7 +855,12 @@ function AddNoteForm({ publicId }: { publicId: string }) {
 
 function QuizPanel({ lead }: { lead: AdminLeadDetails }) {
   const quizRows = [
-    ["Напрям", getProductDirectionLabel(lead.productInterest)],
+    [
+      "Напрям",
+      lead.productInterest === "Інше" && lead.productInterestOther
+        ? `Інше: ${lead.productInterestOther}`
+        : getProductDirectionLabel(lead.productInterest),
+    ],
     ["Продукт / модель", lead.projectType ?? lead.quiz?.projectTitle],
     ["Slug проєкту", lead.quiz?.projectSlug],
     ["Категорія", lead.quiz?.projectCategory],
@@ -1171,12 +1225,23 @@ function ManagerNotesPanel({ events, publicId }: { events: AdminLeadEvent[]; pub
 }
 
 function SourcePanel({ lead }: { lead: AdminLeadDetails }) {
+  const manualEvent = lead.events.find((event) => event.type === "manual_lead_created");
+  const sourceKind = typeof manualEvent?.metadata.source_kind === "string" ? manualEvent.metadata.source_kind : null;
+  const sourceKindOther =
+    typeof manualEvent?.metadata.source_kind_other === "string" ? manualEvent.metadata.source_kind_other : null;
+
   return (
     <details className="group">
       <summary className="cursor-pointer list-none text-lg font-bold text-[#A95815] transition hover:text-[#F2994A]">
         Показати джерело
       </summary>
       <div className="mt-4 grid gap-4">
+        {sourceKind ? (
+          <Field
+            label="Джерело"
+            value={sourceKind === "other" && sourceKindOther ? `Інше: ${sourceKindOther}` : labelFromMap(sourceKindLabels, sourceKind)}
+          />
+        ) : null}
         <Field label="Канал" value={labelFromMap(channelLabels, lead.initialChannel)} />
         <Field label="CTA" value={valueOrEmpty(lead.sourceCta)} />
         <Field label="Сторінка" value={valueOrEmpty(lead.sourcePage)} />
@@ -1404,7 +1469,8 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
     <div>
       <p className="text-lg font-bold text-[#25201A]">Чат ще не зв&apos;язано</p>
       <p className="mt-1 text-sm leading-6 text-[#6F675E]">
-        Відкрийте потрібний діалог у Leeloo, скопіюйте адресу сторінки та вставте її нижче.
+        Заявка залишається повноцінною в CRM. Якщо клієнт підключиться до каналу, вставте адресу його
+        діалогу нижче, щоб додати листування.
       </p>
       <form action={linkLeelooChatAction} className="mt-4 grid gap-3">
         <input type="hidden" name="publicId" value={lead.publicId} />

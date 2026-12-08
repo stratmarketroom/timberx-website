@@ -11,7 +11,7 @@ import {
 } from "@/lib/integrations/leeloo";
 import { syncLeelooDeal } from "@/lib/integrations/leeloo-deal-sync";
 import { syncLeelooChatHistory } from "@/lib/integrations/leeloo-chat-sync";
-import { canonicalizeProductDirection } from "@/lib/product-catalog";
+import { canonicalizeProductDirection, productDirectionOptions } from "@/lib/product-catalog";
 import { absoluteUrl } from "@/lib/seo-config";
 
 type SupabaseRow = Record<string, unknown>;
@@ -35,6 +35,7 @@ export type AdminLead = {
   sourceCta: string | null;
   initialChannel: string;
   productInterest: string | null;
+  productInterestOther: string | null;
   projectType: string | null;
   scale: string | null;
   location: string | null;
@@ -49,6 +50,9 @@ export type AdminLead = {
     name: string | null;
     company: string | null;
     clientType: string | null;
+    clientTypeOther: string | null;
+    relationshipStatus: string;
+    relationshipStatusOther: string | null;
   };
   contacts: AdminContact[];
   unreadMessageCount: number;
@@ -350,6 +354,16 @@ function cleanActorName(value: unknown) {
   return cleanString(value, 80) ?? "Менеджер";
 }
 
+function cleanRequiredOtherDetail(value: unknown, isRequired: boolean, label: string) {
+  const detail = cleanString(value, 220);
+
+  if (isRequired && !detail) {
+    throw new Error(`${label} requires clarification`);
+  }
+
+  return isRequired ? detail : null;
+}
+
 function cleanMoneyAmount(value: unknown) {
   if (typeof value !== "string" && typeof value !== "number") {
     return null;
@@ -442,7 +456,7 @@ async function createLeadPublicId() {
 function createLeadParams(searchParams: AdminLeadSearchParams) {
   const params = new URLSearchParams({
     select:
-      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type)",
+      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
     order: "created_at.desc",
     limit: "50",
   });
@@ -947,6 +961,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
         sourceCta: asString(row.source_cta),
         initialChannel: asString(row.initial_channel) ?? "site",
         productInterest: asString(row.product_interest),
+        productInterestOther: asString(row.product_interest_other),
         projectType: asString(row.project_type),
         scale: asString(row.scale),
         location: asString(row.location),
@@ -961,6 +976,9 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
           name: asString(client?.name),
           company: asString(client?.company),
           clientType: asString(client?.client_type),
+          clientTypeOther: asString(client?.client_type_other),
+          relationshipStatus: asString(client?.relationship_status) ?? "regular",
+          relationshipStatusOther: asString(client?.relationship_status_other),
         },
         contacts: contactsByClient.get(clientId) ?? [],
         unreadMessageCount: communication.unreadMessageCount,
@@ -996,7 +1014,12 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       lead.publicId,
       lead.client.name,
       lead.client.company,
+      lead.client.clientType,
+      lead.client.clientTypeOther,
+      lead.client.relationshipStatus,
+      lead.client.relationshipStatusOther,
       lead.productInterest,
+      lead.productInterestOther,
       lead.projectType,
       lead.location,
       ...lead.contacts.map((contact) => contact.value),
@@ -1014,7 +1037,7 @@ export async function getAdminLeadDetails(publicId: string) {
     "leads",
     new URLSearchParams({
       select:
-        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type)",
+        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
       public_id: `eq.${publicId}`,
       limit: "1",
     }),
@@ -1229,6 +1252,7 @@ export async function getAdminLeadDetails(publicId: string) {
     sourceCta: asString(leadRow.source_cta),
     initialChannel: asString(leadRow.initial_channel) ?? "site",
     productInterest: asString(leadRow.product_interest),
+    productInterestOther: asString(leadRow.product_interest_other),
     projectType: asString(leadRow.project_type),
     scale: asString(leadRow.scale),
     location: asString(leadRow.location),
@@ -1243,6 +1267,9 @@ export async function getAdminLeadDetails(publicId: string) {
       name: asString(client?.name),
       company: asString(client?.company),
       clientType: asString(client?.client_type),
+      clientTypeOther: asString(client?.client_type_other),
+      relationshipStatus: asString(client?.relationship_status) ?? "regular",
+      relationshipStatusOther: asString(client?.relationship_status_other),
     },
     contacts,
     latestEvent: latestEvent
@@ -1485,6 +1512,25 @@ const allowedClientTypes = new Set([
   "unknown",
 ]);
 
+const allowedRelationshipStatuses = new Set([
+  "regular",
+  "returning",
+  "partner",
+  "dealer",
+  "vip",
+  "other",
+]);
+
+const allowedManualSourceKinds = new Set([
+  "call",
+  "meeting",
+  "conference",
+  "referral",
+  "personal",
+  "old_client",
+  "other",
+]);
+
 const allowedContactTypes = new Set(["phone", "email", "telegram", "viber", "whatsapp"]);
 
 async function insertAdminEvent({
@@ -1723,6 +1769,7 @@ function changedFields(before: SupabaseRow, after: SupabaseRow) {
 export async function updateAdminLeadWorkingFields({
   publicId,
   productInterest,
+  productInterestOther,
   projectType,
   scale,
   location,
@@ -1738,6 +1785,7 @@ export async function updateAdminLeadWorkingFields({
 }: {
   publicId: string;
   productInterest: unknown;
+  productInterestOther: unknown;
   projectType: unknown;
   scale: unknown;
   location: unknown;
@@ -1763,6 +1811,17 @@ export async function updateAdminLeadWorkingFields({
   const nextProposalCurrency = nextProposalAmount === null ? null : cleanCurrency(proposalCurrency) ?? "UAH";
   const nextWonAmount = cleanMoneyAmount(wonAmount);
   const nextWonCurrency = nextWonAmount === null ? null : cleanCurrency(wonCurrency) ?? "UAH";
+  const nextProductInterest = canonicalizeProductDirection(cleanString(productInterest, 220));
+
+  if (!nextProductInterest) {
+    throw new Error("Product interest is required");
+  }
+
+  const nextProductInterestOther = cleanRequiredOtherDetail(
+    productInterestOther,
+    nextProductInterest === "Інше",
+    "Product interest",
+  );
 
   if (!nextStatus || !allowedLeadStatuses.has(nextStatus)) {
     throw new Error("Invalid lead status");
@@ -1774,6 +1833,7 @@ export async function updateAdminLeadWorkingFields({
 
   const before = {
     product_interest: lead.productInterest,
+    product_interest_other: lead.productInterestOther,
     project_type: lead.projectType,
     scale: lead.scale,
     location: lead.location,
@@ -1786,7 +1846,8 @@ export async function updateAdminLeadWorkingFields({
     won_currency: lead.wonCurrency,
   };
   const after = {
-    product_interest: canonicalizeProductDirection(cleanString(productInterest, 220)),
+    product_interest: nextProductInterest,
+    product_interest_other: nextProductInterestOther,
     project_type: cleanString(projectType, 220),
     scale: cleanString(scale, 220),
     location: cleanString(location, 220),
@@ -1823,6 +1884,7 @@ export async function updateAdminLeadWorkingFields({
 
   const leelooRelevantFields = new Set([
     "product_interest",
+    "product_interest_other",
     "status",
     "proposal_amount",
     "proposal_currency",
@@ -1891,6 +1953,9 @@ export async function updateAdminClientFields({
   name,
   company,
   clientType,
+  clientTypeOther,
+  relationshipStatus,
+  relationshipStatusOther,
   note,
   actorName,
 }: {
@@ -1898,6 +1963,9 @@ export async function updateAdminClientFields({
   name: unknown;
   company: unknown;
   clientType: unknown;
+  clientTypeOther: unknown;
+  relationshipStatus: unknown;
+  relationshipStatusOther: unknown;
   note?: unknown;
   actorName?: unknown;
 }) {
@@ -1908,20 +1976,42 @@ export async function updateAdminClientFields({
   }
 
   const nextClientType = cleanString(clientType, 80) ?? "unknown";
+  const nextRelationshipStatus = cleanString(relationshipStatus, 80) ?? "regular";
 
   if (!allowedClientTypes.has(nextClientType)) {
     throw new Error("Invalid client type");
   }
 
+  if (!allowedRelationshipStatuses.has(nextRelationshipStatus)) {
+    throw new Error("Invalid relationship status");
+  }
+
+  const nextClientTypeOther = cleanRequiredOtherDetail(
+    clientTypeOther,
+    nextClientType === "other",
+    "Client type",
+  );
+  const nextRelationshipStatusOther = cleanRequiredOtherDetail(
+    relationshipStatusOther,
+    nextRelationshipStatus === "other",
+    "Relationship status",
+  );
+
   const before = {
     name: lead.client.name,
     company: lead.client.company,
     client_type: lead.client.clientType ?? "unknown",
+    client_type_other: lead.client.clientTypeOther,
+    relationship_status: lead.client.relationshipStatus,
+    relationship_status_other: lead.client.relationshipStatusOther,
   };
   const after = {
     name: cleanString(name, 160),
     company: cleanString(company, 180),
     client_type: nextClientType,
+    client_type_other: nextClientTypeOther,
+    relationship_status: nextRelationshipStatus,
+    relationship_status_other: nextRelationshipStatusOther,
   };
   const fields = changedFields(before, after);
   const managerNote = cleanString(note, 1200);
@@ -2045,7 +2135,8 @@ async function findClientByContact(contactType: string, contactValue: string) {
   const rows = await selectRows(
     "client_contacts",
     new URLSearchParams({
-      select: "client_id,clients(id,public_id,name,company,client_type)",
+      select:
+        "client_id,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
       contact_type: `eq.${contactType}`,
       contact_value: `eq.${contactValue}`,
       limit: "1",
@@ -2066,23 +2157,115 @@ async function findClientByContact(contactType: string, contactValue: string) {
     name: asString(client?.name),
     company: asString(client?.company),
     clientType: asString(client?.client_type),
+    clientTypeOther: asString(client?.client_type_other),
+    relationshipStatus: asString(client?.relationship_status) ?? "regular",
+    relationshipStatusOther: asString(client?.relationship_status_other),
   };
+}
+
+export type AdminClientLookupCandidate = {
+  id: string;
+  publicId: string | null;
+  name: string | null;
+  company: string | null;
+  clientType: string | null;
+  clientTypeOther: string | null;
+  relationshipStatus: string;
+  relationshipStatusOther: string | null;
+  matchedBy: string[];
+  leads: Array<{ publicId: string; status: string; productInterest: string | null }>;
+};
+
+export async function lookupAdminClientCandidates({
+  phone,
+  email,
+  telegram,
+  viber,
+}: {
+  phone?: unknown;
+  email?: unknown;
+  telegram?: unknown;
+  viber?: unknown;
+}) {
+  const rawContacts = [
+    ["phone", cleanString(phone, 220)],
+    ["email", cleanString(email, 220)],
+    ["telegram", cleanString(telegram, 220)],
+    ["viber", cleanString(viber, 220)],
+  ] as const;
+  const contacts = rawContacts.flatMap(([type, value]) =>
+    value ? [{ type, value: normalizeContactValue(type, value) }] : [],
+  );
+  const candidates = new Map<string, AdminClientLookupCandidate>();
+
+  for (const contact of contacts) {
+    const client = await findClientByContact(contact.type, contact.value);
+
+    if (!client) {
+      continue;
+    }
+
+    const current = candidates.get(client.id);
+
+    if (current) {
+      current.matchedBy.push(contact.type);
+      continue;
+    }
+
+    candidates.set(client.id, {
+      ...client,
+      matchedBy: [contact.type],
+      leads: [],
+    });
+  }
+
+  for (const candidate of candidates.values()) {
+    const leadRows = await selectRows(
+      "leads",
+      new URLSearchParams({
+        select: "public_id,status,product_interest",
+        client_id: `eq.${candidate.id}`,
+        order: "created_at.desc",
+        limit: "10",
+      }),
+    );
+
+    candidate.leads = leadRows.flatMap((row) => {
+      const publicId = asString(row.public_id);
+      const status = asString(row.status);
+
+      return publicId && status
+        ? [{ publicId, status, productInterest: asString(row.product_interest) }]
+        : [];
+    });
+  }
+
+  return Array.from(candidates.values());
 }
 
 async function createAdminClient({
   name,
   company,
   clientType,
+  clientTypeOther,
+  relationshipStatus,
+  relationshipStatusOther,
 }: {
   name: string | null;
   company: string | null;
   clientType: string;
+  clientTypeOther: string | null;
+  relationshipStatus: string;
+  relationshipStatusOther: string | null;
 }) {
   const rows = await insertRows("clients", {
     public_id: createPublicId("TXC"),
     name,
     company,
     client_type: clientType,
+    client_type_other: clientTypeOther,
+    relationship_status: relationshipStatus,
+    relationship_status_other: relationshipStatusOther,
   });
   const row = rows[0];
   const id = asString(row?.id);
@@ -2097,6 +2280,9 @@ async function createAdminClient({
     name,
     company,
     clientType,
+    clientTypeOther,
+    relationshipStatus,
+    relationshipStatusOther,
   };
 }
 
@@ -2134,74 +2320,170 @@ export async function createManualAdminLead({
   name,
   company,
   clientType,
+  clientTypeOther,
+  relationshipStatus,
+  relationshipStatusOther,
   phone,
   email,
   telegram,
   viber,
   sourceKind,
+  sourceKindOther,
   productInterest,
+  productInterestOther,
   projectType,
   scale,
   location,
   timeline,
+  status,
   priority,
+  proposalAmount,
+  proposalCurrency,
+  wonAmount,
+  wonCurrency,
   note,
 }: {
   name: unknown;
   company: unknown;
   clientType: unknown;
+  clientTypeOther: unknown;
+  relationshipStatus: unknown;
+  relationshipStatusOther: unknown;
   phone: unknown;
   email: unknown;
   telegram: unknown;
   viber: unknown;
   sourceKind: unknown;
+  sourceKindOther: unknown;
   productInterest: unknown;
+  productInterestOther: unknown;
   projectType: unknown;
   scale: unknown;
   location: unknown;
   timeline: unknown;
+  status: unknown;
   priority: unknown;
+  proposalAmount: unknown;
+  proposalCurrency: unknown;
+  wonAmount: unknown;
+  wonCurrency: unknown;
   note: unknown;
 }) {
   const cleanName = cleanString(name, 160);
   const cleanCompany = cleanString(company, 180);
-  const cleanClientType = cleanString(clientType, 80) ?? "unknown";
+  const cleanClientType = cleanString(clientType, 80);
+  const cleanRelationshipStatus = cleanString(relationshipStatus, 80);
   const cleanPhone = cleanString(phone, 220);
   const cleanEmail = cleanString(email, 220);
   const cleanTelegram = cleanString(telegram, 220);
   const cleanViber = cleanString(viber, 220);
+  const cleanStatus = cleanString(status, 80);
   const cleanPriority = cleanString(priority, 40) ?? "warm";
   const cleanProductInterest = canonicalizeProductDirection(cleanString(productInterest, 220));
-  const cleanSourceKind = cleanString(sourceKind, 80) ?? "other";
+  const cleanSourceKind = cleanString(sourceKind, 80);
+  const cleanProposalAmount = cleanMoneyAmount(proposalAmount);
+  const cleanProposalCurrency = cleanProposalAmount === null ? null : cleanCurrency(proposalCurrency) ?? "UAH";
+  const cleanWonAmount = cleanMoneyAmount(wonAmount);
+  const cleanWonCurrency = cleanWonAmount === null ? null : cleanCurrency(wonCurrency) ?? "UAH";
 
-  if (!allowedClientTypes.has(cleanClientType)) {
+  if (!cleanClientType || !allowedClientTypes.has(cleanClientType)) {
     throw new Error("Invalid client type");
+  }
+
+  if (!cleanRelationshipStatus || !allowedRelationshipStatuses.has(cleanRelationshipStatus)) {
+    throw new Error("Invalid relationship status");
+  }
+
+  if (!cleanStatus || !allowedLeadStatuses.has(cleanStatus)) {
+    throw new Error("Invalid lead status");
   }
 
   if (!allowedPriorities.has(cleanPriority)) {
     throw new Error("Invalid lead priority");
   }
 
-  if (!cleanProductInterest) {
+  if (!cleanProductInterest || !productDirectionOptions.includes(cleanProductInterest as (typeof productDirectionOptions)[number])) {
     throw new Error("Product interest is required");
   }
 
+  if (!cleanSourceKind || !allowedManualSourceKinds.has(cleanSourceKind)) {
+    throw new Error("Invalid source kind");
+  }
+
+  const cleanClientTypeOther = cleanRequiredOtherDetail(
+    clientTypeOther,
+    cleanClientType === "other",
+    "Client type",
+  );
+  const cleanRelationshipStatusOther = cleanRequiredOtherDetail(
+    relationshipStatusOther,
+    cleanRelationshipStatus === "other",
+    "Relationship status",
+  );
+  const cleanSourceKindOther = cleanRequiredOtherDetail(
+    sourceKindOther,
+    cleanSourceKind === "other",
+    "Source kind",
+  );
+  const cleanProductInterestOther = cleanRequiredOtherDetail(
+    productInterestOther,
+    cleanProductInterest === "Інше",
+    "Product interest",
+  );
+
   const normalizedPhone = cleanPhone ? normalizeContactValue("phone", cleanPhone) : null;
   const normalizedEmail = cleanEmail ? normalizeContactValue("email", cleanEmail) : null;
+  const normalizedTelegram = cleanTelegram ? normalizeContactValue("telegram", cleanTelegram) : null;
+  const normalizedViber = cleanViber ? normalizeContactValue("viber", cleanViber) : null;
 
   if (!normalizedPhone && !normalizedEmail && !cleanTelegram && !cleanViber) {
     throw new Error("At least one contact is required");
   }
 
-  const existingClient =
-    (normalizedPhone ? await findClientByContact("phone", normalizedPhone) : null) ??
-    (normalizedEmail ? await findClientByContact("email", normalizedEmail) : null);
+  const matchedClients = [
+    normalizedPhone ? await findClientByContact("phone", normalizedPhone) : null,
+    normalizedEmail ? await findClientByContact("email", normalizedEmail) : null,
+    normalizedTelegram ? await findClientByContact("telegram", normalizedTelegram) : null,
+    normalizedViber ? await findClientByContact("viber", normalizedViber) : null,
+  ].filter((client): client is NonNullable<typeof client> => client !== null);
+  const uniqueMatchedClients = new Map(matchedClients.map((client) => [client.id, client]));
+
+  if (uniqueMatchedClients.size > 1) {
+    throw new Error("Contacts belong to different existing clients");
+  }
+
+  const existingClient = uniqueMatchedClients.values().next().value ?? null;
+
+  if (existingClient) {
+    await updateRows(
+      "clients",
+      { id: existingClient.id },
+      {
+        client_type: cleanClientType,
+        client_type_other: cleanClientTypeOther,
+        relationship_status: cleanRelationshipStatus,
+        relationship_status_other: cleanRelationshipStatusOther,
+      },
+    );
+  }
+
   const client =
-    existingClient ??
+    (existingClient
+      ? {
+          ...existingClient,
+          clientType: cleanClientType,
+          clientTypeOther: cleanClientTypeOther,
+          relationshipStatus: cleanRelationshipStatus,
+          relationshipStatusOther: cleanRelationshipStatusOther,
+        }
+      : null) ??
     (await createAdminClient({
       name: cleanName,
       company: cleanCompany,
       clientType: cleanClientType,
+      clientTypeOther: cleanClientTypeOther,
+      relationshipStatus: cleanRelationshipStatus,
+      relationshipStatusOther: cleanRelationshipStatusOther,
     }));
 
   const contactLabelBase = cleanName ?? cleanCompany ?? "Ручна заявка";
@@ -2222,18 +2504,18 @@ export async function createManualAdminLead({
           isPrimary: !normalizedPhone,
         }
       : null,
-    cleanTelegram
+    normalizedTelegram
       ? {
           contactType: "telegram",
-          contactValue: cleanTelegram,
+          contactValue: normalizedTelegram,
           label: `Telegram: ${contactLabelBase}`,
           isPrimary: !normalizedPhone && !normalizedEmail,
         }
       : null,
-    cleanViber
+    normalizedViber
       ? {
           contactType: "viber",
-          contactValue: normalizeContactValue("viber", cleanViber),
+          contactValue: normalizedViber,
           label: `Viber: ${contactLabelBase}`,
           isPrimary: !normalizedPhone && !normalizedEmail && !cleanTelegram,
         }
@@ -2262,12 +2544,17 @@ export async function createManualAdminLead({
     source_cta: "manual_create",
     initial_channel: "admin",
     product_interest: cleanProductInterest,
+    product_interest_other: cleanProductInterestOther,
     project_type: cleanString(projectType, 220),
     scale: cleanString(scale, 220),
     location: cleanString(location, 220),
     timeline: cleanString(timeline, 220),
-    status: "new",
+    status: cleanStatus,
     priority: cleanPriority,
+    proposal_amount: cleanProposalAmount,
+    proposal_currency: cleanProposalCurrency,
+    won_amount: cleanWonAmount,
+    won_currency: cleanWonCurrency,
   });
   const leadRow = leadRows[0];
   const leadId = asString(leadRow?.id);
@@ -2286,9 +2573,14 @@ export async function createManualAdminLead({
     source_cta: "manual_create",
     metadata: {
       source_kind: cleanSourceKind,
+      source_kind_other: cleanSourceKindOther,
       note: cleanString(note, 2400),
       created_by: "admin",
       client_was_created: !existingClient,
+      client_type: client.clientType,
+      client_type_other: client.clientTypeOther,
+      relationship_status: client.relationshipStatus,
+      relationship_status_other: client.relationshipStatusOther,
       contacts_added: contactsToInsert.map((contact) => contact.contactType),
     },
   });

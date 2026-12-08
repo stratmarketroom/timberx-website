@@ -147,6 +147,7 @@ export async function updateLeadAction(formData: FormData) {
   await updateAdminLeadWorkingFields({
     publicId,
     productInterest: formData.get("productInterest"),
+    productInterestOther: formData.get("productInterestOther"),
     projectType: formData.get("projectType"),
     scale: formData.get("scale"),
     location: formData.get("location"),
@@ -175,6 +176,9 @@ export async function updateClientAction(formData: FormData) {
     name: formData.get("name"),
     company: formData.get("company"),
     clientType: formData.get("clientType"),
+    clientTypeOther: formData.get("clientTypeOther"),
+    relationshipStatus: formData.get("relationshipStatus"),
+    relationshipStatusOther: formData.get("relationshipStatusOther"),
     note: formData.get("note"),
     actorName,
   });
