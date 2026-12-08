@@ -11,7 +11,8 @@ import { normalizeProductDirection } from "@/lib/product-catalog";
 const salesPlans = {
   "Покрівельні ферми з МЗП": "6b152789adaddbe3019fc254",
   "Клеєний брус і конструкції": "6b1527a90edf7d191a091f65",
-  "Мономодулі та модульні рішення": "6b1525ca0edf7d191a0841ff",
+  Мономодулі: "6b1527ee3c0c1a6f60023a8d",
+  "Модульні будинки": "6b1525ca0edf7d191a0841ff",
   "Каркасні будинки 93 і 77 м²": "6b1527d40edf7d191a093860",
   Інше: "6b1527f8adaddbe3019ff261",
 } as const;

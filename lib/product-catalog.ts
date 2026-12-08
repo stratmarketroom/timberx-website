@@ -1,7 +1,8 @@
 export const productDirectionOptions = [
   "Покрівельні ферми з МЗП",
   "Клеєний брус і конструкції",
-  "Мономодулі та модульні рішення",
+  "Мономодулі",
+  "Модульні будинки",
   "Каркасні будинки 93 і 77 м²",
 ] as const;
 
@@ -59,12 +60,16 @@ export function normalizeProductDirection(value: unknown): ProductDirection | nu
     return "Каркасні будинки 93 і 77 м²";
   }
 
-  if (
-    /(модуль|мономод|санітар|санитар|skaut|скаут|scandi|мініготел|миниотел|блок охорони)/u.test(
-      normalized,
-    )
-  ) {
-    return "Мономодулі та модульні рішення";
+  if (normalized === "мономодулі та модульні рішення") {
+    return "Модульні будинки";
+  }
+
+  if (/(мономод|санітар|санитар)/u.test(normalized)) {
+    return "Мономодулі";
+  }
+
+  if (/(модульн|skaut|скаут|scandi|мініготел|миниотел|блок охорони)/u.test(normalized)) {
+    return "Модульні будинки";
   }
 
   return null;
