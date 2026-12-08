@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import type { AdminContact, AdminLead } from "@/lib/admin/leads";
+import { getProductDirectionLabel } from "@/lib/product-catalog";
 
 const statusColumns = [
   { value: "new", label: "Нова" },
@@ -84,7 +85,7 @@ function KanbanCard({ lead }: { lead: AdminLead }) {
         ) : null}
       </div>
       <p className="mt-2 text-base font-bold leading-6 text-[#25201A]">{clientName}</p>
-      <p className="mt-1 text-sm font-semibold leading-5 text-[#5F5A54]">{lead.productInterest ?? "Напрям не вказано"}</p>
+      <p className="mt-1 text-sm font-semibold leading-5 text-[#5F5A54]">{getProductDirectionLabel(lead.productInterest)}</p>
       <div className="mt-3 grid gap-2 border-t border-[#EEE6DC] pt-3">
         {primaryContact ? (
           contactHref ? (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { getAdminLeads, type AdminContact, type AdminLead } from "@/lib/admin/leads";
+import { getProductDirectionLabel } from "@/lib/product-catalog";
 import { LeadsKanbanBoard } from "./kanban-board";
 import { loginAdmin, logoutAdmin, updateLeadStatusFromList } from "./actions";
 
@@ -486,7 +487,7 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
       </div>
 
       <div>
-        <p className="text-lg font-semibold text-[#25201A]">{lead.productInterest ?? "Напрям не вказано"}</p>
+        <p className="text-lg font-semibold text-[#25201A]">{getProductDirectionLabel(lead.productInterest)}</p>
         <p className="mt-1 text-lg leading-7 text-[#6F675E]">{project}</p>
         <div className="mt-2 flex flex-wrap gap-2 text-base font-semibold text-[#8A8176]">
           {lead.scale ? <span>{lead.scale}</span> : null}

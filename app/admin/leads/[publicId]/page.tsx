@@ -4,6 +4,12 @@ import { notFound } from "next/navigation";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { CopyLinkButton } from "@/components/admin/copy-link-button";
 import {
+  getProductDirectionLabel,
+  normalizeProductDirection,
+  productDirectionOptions,
+  productModelOptions,
+} from "@/lib/product-catalog";
+import {
   getAdminLeadDetails,
   type AdminContact,
   type AdminLeadDetails,
@@ -621,10 +627,31 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
           </select>
         </FormField>
         <FormField label="Напрям">
-          <input name="productInterest" defaultValue={lead.productInterest ?? ""} className={inputClass} />
+          <select
+            name="productInterest"
+            defaultValue={normalizeProductDirection(lead.productInterest) ?? ""}
+            className={selectClass}
+          >
+            <option value="">Не визначено</option>
+            {productDirectionOptions.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
         </FormField>
-        <FormField label="Тип / назва проєкту">
-          <input name="projectType" defaultValue={lead.projectType ?? lead.quiz?.projectTitle ?? ""} className={inputClass} />
+        <FormField label="Продукт / модель">
+          <input
+            name="projectType"
+            list="lead-product-model-options"
+            defaultValue={lead.projectType ?? lead.quiz?.projectTitle ?? ""}
+            className={inputClass}
+          />
+          <datalist id="lead-product-model-options">
+            {productModelOptions.map((option) => (
+              <option key={option} value={option} />
+            ))}
+          </datalist>
         </FormField>
         <FormField label="Масштаб / кількість">
           <input name="scale" defaultValue={lead.scale ?? ""} className={inputClass} />
@@ -776,8 +803,8 @@ function AddNoteForm({ publicId }: { publicId: string }) {
 
 function QuizPanel({ lead }: { lead: AdminLeadDetails }) {
   const quizRows = [
-    ["Напрям", lead.productInterest],
-    ["Проєкт / тип", lead.projectType ?? lead.quiz?.projectTitle],
+    ["Напрям", getProductDirectionLabel(lead.productInterest)],
+    ["Продукт / модель", lead.projectType ?? lead.quiz?.projectTitle],
     ["Slug проєкту", lead.quiz?.projectSlug],
     ["Категорія", lead.quiz?.projectCategory],
     ["Аудиторія", lead.quiz?.audienceType],

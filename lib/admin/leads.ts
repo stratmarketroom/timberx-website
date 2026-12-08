@@ -11,6 +11,7 @@ import {
 } from "@/lib/integrations/leeloo";
 import { syncLeelooDeal } from "@/lib/integrations/leeloo-deal-sync";
 import { syncLeelooChatHistory } from "@/lib/integrations/leeloo-chat-sync";
+import { canonicalizeProductDirection } from "@/lib/product-catalog";
 import { absoluteUrl } from "@/lib/seo-config";
 
 type SupabaseRow = Record<string, unknown>;
@@ -1718,7 +1719,7 @@ export async function updateAdminLeadWorkingFields({
     won_currency: lead.wonCurrency,
   };
   const after = {
-    product_interest: cleanString(productInterest, 220),
+    product_interest: canonicalizeProductDirection(cleanString(productInterest, 220)),
     project_type: cleanString(projectType, 220),
     scale: cleanString(scale, 220),
     location: cleanString(location, 220),
@@ -2103,7 +2104,7 @@ export async function createManualAdminLead({
   const cleanTelegram = cleanString(telegram, 220);
   const cleanViber = cleanString(viber, 220);
   const cleanPriority = cleanString(priority, 40) ?? "warm";
-  const cleanProductInterest = cleanString(productInterest, 220);
+  const cleanProductInterest = canonicalizeProductDirection(cleanString(productInterest, 220));
   const cleanSourceKind = cleanString(sourceKind, 80) ?? "other";
 
   if (!allowedClientTypes.has(cleanClientType)) {

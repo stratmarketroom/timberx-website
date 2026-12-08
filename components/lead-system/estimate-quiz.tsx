@@ -8,16 +8,7 @@ import {
   getLeadAttribution,
   leelooSiteEntryUrl,
 } from "@/lib/lead-system/attribution";
-
-const productOptions = [
-  "Ферми МЗП",
-  "Обробка клеєного бруса",
-  "Виробнича кооперація",
-  "Мономодулі",
-  "Каркасно-панельні будинки",
-  "Модульні будинки",
-  "Інше",
-];
+import { normalizeProductDirection, productDirectionOptions } from "@/lib/product-catalog";
 
 const scaleOptions = [
   "до 100 м²",
@@ -65,7 +56,7 @@ function OptionGroup({
 }: {
   label: string;
   value: string;
-  options: string[];
+  options: readonly string[];
   onChange: (value: string) => void;
 }) {
   return (
@@ -106,9 +97,7 @@ export function EstimateQuiz({
 }: EstimateQuizContext) {
   const isProjectEstimate = Boolean(projectTitle);
   const [productInterest, setProductInterest] = useState(
-    initialProductInterest && productOptions.includes(initialProductInterest)
-      ? initialProductInterest
-      : "",
+    normalizeProductDirection(initialProductInterest) ?? "",
   );
   const [scale, setScale] = useState(
     isProjectEstimate ? projectQuantityOptions[0] : scaleOptions[0],
@@ -255,7 +244,7 @@ export function EstimateQuiz({
         <OptionGroup
           label="Оберіть напрям"
           value={productInterest}
-          options={productOptions}
+          options={productDirectionOptions}
           onChange={(value) => {
             setProductInterest(value);
             if (status === "error") {

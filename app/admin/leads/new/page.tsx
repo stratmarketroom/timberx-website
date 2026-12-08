@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
+import { productDirectionOptions, productModelOptions } from "@/lib/product-catalog";
 import { loginAdmin, logoutAdmin } from "../actions";
 import { createManualLeadAction } from "./actions";
 
@@ -49,16 +50,6 @@ const priorityLabels: Record<string, string> = {
   hot: "Гаряча",
   cold: "Холодна",
 };
-
-const productOptions = [
-  "Модульні будинки",
-  "Ферми МЗП",
-  "Клеєні конструкції",
-  "Каркасно-панельні будинки",
-  "Санітарні модулі",
-  "Фахверк",
-  "Інше",
-];
 
 function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -233,16 +224,26 @@ function ManualLeadForm() {
             </select>
           </FormField>
           <FormField label="Напрям">
-            <select name="productInterest" required defaultValue="Модульні будинки" className={selectClass}>
-              {productOptions.map((option) => (
+            <select name="productInterest" required defaultValue={productDirectionOptions[0]} className={selectClass}>
+              {productDirectionOptions.map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
               ))}
             </select>
           </FormField>
-          <FormField label="Тип / назва проєкту">
-            <input name="projectType" placeholder="Наприклад: модульний будинок 93 м²" className={inputClass} />
+          <FormField label="Продукт / модель">
+            <input
+              name="projectType"
+              list="product-model-options"
+              placeholder="Оберіть зі списку або введіть свій варіант"
+              className={inputClass}
+            />
+            <datalist id="product-model-options">
+              {productModelOptions.map((option) => (
+                <option key={option} value={option} />
+              ))}
+            </datalist>
           </FormField>
           <FormField label="Масштаб / кількість">
             <input name="scale" placeholder="Наприклад: 3 модулі або 300 м²" className={inputClass} />

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getMarketingAnalyticsMetrics, type DashboardTrafficMetrics } from "@/lib/admin/marketing-analytics";
+import { normalizeProductDirection, productDirectionOptions } from "@/lib/product-catalog";
 
 type SupabaseRow = Record<string, unknown>;
 
@@ -110,19 +111,6 @@ const managerActionEvents = new Set([
 
 const qualityStatuses = new Set(["proposal_sent", "won"]);
 const terminalStatuses = new Set(["won", "lost", "spam"]);
-const productDirections = [
-  "Модульні будинки",
-  "Клеєні конструкції",
-  "Ферми з металозубчатими пластинами",
-  "Каркасно-модульні будинки",
-  "Санітарно-технічні модулі",
-  "Фахверкові будинки",
-];
-
-const directionLabels: Record<string, string> = {
-  "Ферми з металозубчатими пластинами": "Ферми з МЗП",
-};
-
 function getSupabaseConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -286,63 +274,27 @@ function sourceLabel(key: string) {
   return labels[key] ?? key;
 }
 
-function normalizeDirection(value: string | null) {
-  const cleanValue = value?.trim();
-
-  if (!cleanValue) {
-    return "other";
-  }
-
-  const lowerValue = cleanValue.toLowerCase();
-
-  if (lowerValue.includes("модульні будинки") || lowerValue.includes("мономодул")) {
-    return "Модульні будинки";
-  }
-
-  if (lowerValue.includes("клеєн") || lowerValue.includes("виробнича кооперац")) {
-    return "Клеєні конструкції";
-  }
-
-  if (lowerValue.includes("ферми") || lowerValue.includes("мзп")) {
-    return "Ферми з металозубчатими пластинами";
-  }
-
-  if (lowerValue.includes("каркасно")) {
-    return "Каркасно-модульні будинки";
-  }
-
-  if (lowerValue.includes("санітар")) {
-    return "Санітарно-технічні модулі";
-  }
-
-  if (lowerValue.includes("фахвер")) {
-    return "Фахверкові будинки";
-  }
-
-  return "other";
-}
-
 function getDirectionMetrics(leads: DashboardLead[]) {
   const total = leads.length;
-  const counts = new Map(productDirections.map((direction) => [direction, 0]));
+  const counts = new Map(productDirectionOptions.map((direction) => [direction, 0]));
   let otherCount = 0;
 
   for (const lead of leads) {
-    const direction = normalizeDirection(lead.productInterest);
+    const direction = normalizeProductDirection(lead.productInterest);
 
-    if (counts.has(direction)) {
+    if (direction && counts.has(direction)) {
       counts.set(direction, (counts.get(direction) ?? 0) + 1);
     } else {
       otherCount += 1;
     }
   }
 
-  const metrics = productDirections.map((direction) => {
+  const metrics: DashboardGroupMetric[] = productDirectionOptions.map((direction) => {
     const count = counts.get(direction) ?? 0;
 
     return {
       key: direction,
-      label: directionLabels[direction] ?? direction,
+      label: direction,
       count,
       percent: percent(count, total),
     };

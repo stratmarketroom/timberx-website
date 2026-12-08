@@ -1,4 +1,5 @@
 import { insertSupabaseRow, selectSupabaseRows } from "./supabase-rest";
+import { canonicalizeProductDirection } from "@/lib/product-catalog";
 
 export type LeadRequestInput = {
   name?: unknown;
@@ -253,7 +254,7 @@ export async function createLeadFromQuiz(input: LeadRequestInput) {
   const rawPhone = cleanString(input.phone, 160) ?? cleanString(input.contactValue, 160);
   const rawEmail = cleanString(input.email, 160);
   const audienceType = cleanString(input.audienceType, 220);
-  const productInterest = cleanString(input.productInterest, 220);
+  const productInterest = canonicalizeProductDirection(cleanString(input.productInterest, 220));
   const projectType = cleanString(input.projectType, 220);
   const projectTitle = cleanString(input.projectTitle, 220);
   const projectSlug = cleanString(input.projectSlug, 220);

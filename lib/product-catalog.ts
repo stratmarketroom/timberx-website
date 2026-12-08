@@ -1,0 +1,80 @@
+export const productDirectionOptions = [
+  "Покрівельні ферми з МЗП",
+  "Клеєний брус і конструкції",
+  "Мономодулі та модульні рішення",
+  "Каркасні будинки 93 і 77 м²",
+] as const;
+
+export type ProductDirection = (typeof productDirectionOptions)[number];
+
+export const productModelOptions = [
+  "Покрівельні ферми",
+  "Комплект покрівлі",
+  "Індивідуальний розрахунок ферм",
+  "Клеєний брус",
+  "Обробка клеєного бруса",
+  "Виготовлення деталей",
+  "Готові клеєні конструкції",
+  "Виробнича кооперація",
+  "Фахверк",
+  "Мономодуль",
+  "Skaut 25",
+  "Skaut 35",
+  "Skaut 50",
+  "Scandi 80",
+  "Мініготель",
+  "Блок охорони",
+  "Санітарно-технічний модуль",
+  "Інше модульне рішення",
+  "Каркасний будинок 93 м²",
+  "Каркасний будинок 77 м²",
+  "Каркасний домокомплект",
+  "Індивідуальний проєкт",
+] as const;
+
+function cleanValue(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export function normalizeProductDirection(value: unknown): ProductDirection | null {
+  const clean = cleanValue(value);
+  if (!clean) return null;
+
+  const exact = productDirectionOptions.find(
+    (option) => option.toLocaleLowerCase("uk-UA") === clean.toLocaleLowerCase("uk-UA"),
+  );
+  if (exact) return exact;
+
+  const normalized = clean.toLocaleLowerCase("uk-UA");
+
+  if (/(ферм|мзп|металозуб)/u.test(normalized)) {
+    return "Покрівельні ферми з МЗП";
+  }
+
+  if (/(клеєн|клеен|виробнич.*кооперац|кооперац.*виробнич|фахвер|fachwerk)/u.test(normalized)) {
+    return "Клеєний брус і конструкції";
+  }
+
+  if (/(каркасн|домокомплект)/u.test(normalized)) {
+    return "Каркасні будинки 93 і 77 м²";
+  }
+
+  if (
+    /(модуль|мономод|санітар|санитар|skaut|скаут|scandi|мініготел|миниотел|блок охорони)/u.test(
+      normalized,
+    )
+  ) {
+    return "Мономодулі та модульні рішення";
+  }
+
+  return null;
+}
+
+export function canonicalizeProductDirection(value: unknown) {
+  const clean = cleanValue(value);
+  return normalizeProductDirection(clean) ?? (clean || null);
+}
+
+export function getProductDirectionLabel(value: unknown, fallback = "Напрям не вказано") {
+  return normalizeProductDirection(value) ?? (cleanValue(value) || fallback);
+}

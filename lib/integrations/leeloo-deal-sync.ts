@@ -6,14 +6,13 @@ import {
   getLeelooSalesPlanStatuses,
   updateLeelooDeal,
 } from "./leeloo";
+import { normalizeProductDirection } from "@/lib/product-catalog";
 
 const salesPlans = {
-  "Модульні будинки": "6b1525ca0edf7d191a0841ff",
-  "Ферми МЗП": "6b152789adaddbe3019fc254",
-  "Клеєні конструкції": "6b1527a90edf7d191a091f65",
-  "Каркасно-панельні будинки": "6b1527d40edf7d191a093860",
-  "Санітарні модулі": "6b1527ee3c0c1a6f60023a8d",
-  Фахверк: "6b1527f33c0c1a6f60023ecf",
+  "Покрівельні ферми з МЗП": "6b152789adaddbe3019fc254",
+  "Клеєний брус і конструкції": "6b1527a90edf7d191a091f65",
+  "Мономодулі та модульні рішення": "6b1525ca0edf7d191a0841ff",
+  "Каркасні будинки 93 і 77 м²": "6b1527d40edf7d191a093860",
   Інше: "6b1527f8adaddbe3019ff261",
 } as const;
 
@@ -27,16 +26,6 @@ const statusNames: Record<string, string> = {
   no_response: "Без відповіді",
   spam: "Втрачена",
 };
-
-const productAliases: Array<[RegExp, keyof typeof salesPlans]> = [
-  [/(модульн|мономодул)/iu, "Модульні будинки"],
-  [/(ферм|мзп|металозуб)/iu, "Ферми МЗП"],
-  [/(клеєн|клеен)/iu, "Клеєні конструкції"],
-  [/(виробнич.*кооперац|кооперац.*виробнич)/iu, "Клеєні конструкції"],
-  [/(каркасно.?панель|каркасно.?модуль)/iu, "Каркасно-панельні будинки"],
-  [/(санітарн|санитарн)/iu, "Санітарні модулі"],
-  [/(фахверк|fachwerk)/iu, "Фахверк"],
-];
 
 export type LeelooDealSyncInput = {
   publicId: string;
@@ -66,17 +55,8 @@ export type LeelooDealSyncResult = {
 };
 
 function resolveSalesPlan(productInterest: string | null) {
-  const normalized = productInterest?.trim() ?? "";
-  const exact = Object.keys(salesPlans).find(
-    (name) => name.toLocaleLowerCase("uk-UA") === normalized.toLocaleLowerCase("uk-UA"),
-  ) as keyof typeof salesPlans | undefined;
-
-  if (exact) {
-    return { name: exact, id: salesPlans[exact] };
-  }
-
-  const alias = productAliases.find(([pattern]) => pattern.test(normalized))?.[1] ?? "Інше";
-  return { name: alias, id: salesPlans[alias] };
+  const direction = normalizeProductDirection(productInterest) ?? "Інше";
+  return { name: direction, id: salesPlans[direction] };
 }
 
 function resolveDealValue(input: LeelooDealSyncInput) {
