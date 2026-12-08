@@ -63,7 +63,7 @@ const solutionCards = [
   {
     title: "Контроль строків",
     text:
-      "Завдяки паралельному виконанню робіт (виготовлення на заводі одночасно з підготовкою фундаменту на місці), монтаж об'єкта триває лише 1-3 дні. Це скорочує загальний цикл реалізації у 3-5 разів.",
+      "Виготовлення на заводі може відбуватися паралельно з підготовкою фундаменту. Це дає замовнику прогнозований графік поставки та робіт на майданчику; фізичний монтаж виконує його підрядник.",
   },
   {
     title: "Зниження ризиків та прозорість",
@@ -113,9 +113,9 @@ const processSteps: Array<{ icon: IconName; title: string; description: string }
   },
   {
     icon: "delivery",
-    title: "Монтаж та здача",
+    title: "Поставка та шефмонтаж",
     description:
-      "Організовуємо логістику, монтаж і передачу готового об'єкта в експлуатацію.",
+      "Організовуємо поставку та за потреби надаємо шефмонтаж. Фізичний монтаж виконує замовник або його підрядник.",
   },
 ];
 
@@ -130,7 +130,7 @@ const faqItems = [
   {
     question: "Скільки часу займає реалізація об'єкта?",
     answer:
-      "Типовий цикл для серійних рішень займає 30-60 днів залежно від формату, комплектації, готовності майданчика та обсягу партії. Монтаж на локації зазвичай триває значно швидше, ніж у традиційному будівництві.",
+      "Типовий виробничий цикл для серійних рішень займає 30-60 днів залежно від формату, комплектації та обсягу партії. Поставку й роботи на майданчику плануємо окремо; фізичний монтаж виконує замовник або його підрядник.",
   },
   {
     question: "Чи можна зафіксувати бюджет до старту робіт?",
@@ -150,7 +150,7 @@ const faqItems = [
   {
     question: "Які формати постачання доступні?",
     answer:
-      "Можливі формати «під ключ», «коробка», готові модулі або розбірні великогабаритні конструктори. Формат підбирається під бюджет, логістику, строки та готовність майданчика.",
+      "Можливі формати: коробка, розширена заводська готовність, готові модулі або розбірні великогабаритні конструктори. Монтаж на підготовленій ділянці виконує замовник або його підрядник.",
   },
   {
     question: "Яка гарантія на конструкції?",
@@ -171,9 +171,9 @@ const faqItems = [
 
 const heroTrust: Array<{ icon: IconName; value: string; label: string }> = [
   {
-    icon: "projects",
-    value: "1000+",
-    label: "реалізованих проєктів",
+    icon: "shield",
+    value: "10 років",
+    label: "гарантія на конструкції",
   },
   {
     icon: "factory",
@@ -242,10 +242,10 @@ export type SolutionSegmentPageCopy = {
 export const communitySolutionPageCopy: SolutionSegmentPageCopy = {
   breadcrumbLabel: "Для громад",
   heroEyebrow: "Модульні будинки для громад",
-  heroTitle: "Швидке відновлення житлової та соціальної інфраструктури до 2-х місяців",
+  heroTitle: "Модульні рішення для відновлення житлової та соціальної інфраструктури",
   metadataTitle: "Модульні будинки для громад | TimberX B2G рішення для відбудови та ВПО",
   metadataDescription:
-    "Модульні будинки TimberX для громад: серійне B2G будівництво для ВПО, амбулаторій і соціальних об'єктів. Фіксований кошторис, прозорість для донорів, монтаж 1-3 дні.",
+    "Модульні будинки TimberX для громад: виробництво для житла ВПО, амбулаторій і соціальних об'єктів за 30-60 днів. Поставка, шефмонтаж і прозора документація для донорів.",
   canonical: "/modulni-budynky/dlya-gromad/",
 };
 
@@ -329,7 +329,7 @@ export function SolutionSegmentPage({ copy }: { copy: SolutionSegmentPageCopy })
               {copy.heroTitle}
             </h1>
             <p className={`${bodyClass} mt-5 max-w-3xl text-base leading-8 text-white/92 md:text-lg`}>
-              Серійні заводські рішення з готовністю до експлуатації за 30-60 днів.
+              Серійні заводські рішення з виробничим циклом 30-60 днів.
             </p>
             <p className={`${bodyClass} mt-3 max-w-3xl text-base leading-8 text-white/76`}>
               <span className="block md:whitespace-nowrap">
@@ -351,16 +351,12 @@ export function SolutionSegmentPage({ copy }: { copy: SolutionSegmentPageCopy })
               >
                 Отримати прорахунок проєкту
               </a>
-              <a
-                href="#"
+              <Link
+                href="/modulni-budynky/proekty/"
                 className="inline-flex items-center justify-center rounded-[10px] border border-white/20 bg-[rgba(255,255,255,0.04)] px-6 py-4 text-base font-semibold text-white transition hover:border-white/40 hover:bg-white/8"
               >
-                <span>
-                  Завантажити каталог Timber
-                  <span className="font-bold text-[#F2994A]">X</span>
-                  {" "}виробництва
-                </span>
-              </a>
+                Переглянути типові проєкти
+              </Link>
             </div>
             </div>
 
@@ -461,7 +457,7 @@ export function SolutionSegmentPage({ copy }: { copy: SolutionSegmentPageCopy })
                 <div className="absolute inset-0">
                   <Image
                     src="/images/cases/sosnovel-case.jpg"
-                    alt="Формат під ключ від TimberX"
+                    alt="Модуль у розширеній заводській готовності від TimberX"
                     fill
                     className="object-cover object-[52%_50%] transition duration-300 group-hover:scale-[1.03]"
                     sizes="(min-width: 1024px) 340px, 100vw"
@@ -470,9 +466,9 @@ export function SolutionSegmentPage({ copy }: { copy: SolutionSegmentPageCopy })
                   <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(17,18,20,0.68)_0%,rgba(17,18,20,0.5)_45%,rgba(17,18,20,0.36)_100%)]" />
                 </div>
                 <div className="absolute inset-x-0 bottom-0 z-10 p-5">
-                  <p className={`${headingClass} text-xl text-white transition group-hover:text-[#F2994A]`}>Формат «Під ключ»</p>
+                  <p className={`${headingClass} text-xl text-white transition group-hover:text-[#F2994A]`}>Розширена заводська готовність</p>
                   <p className={`${bodyClass} mt-3 text-base leading-7 text-[#e0e0e0]`}>
-                    Повністю готовий об&apos;єкт з оздобленням та інженерними мережами.
+                    Модуль з оздобленням та інженерією в погодженій комплектації. Монтаж на ділянці виконує підрядник замовника.
                   </p>
                 </div>
               </article>
@@ -642,7 +638,7 @@ export function SolutionSegmentPage({ copy }: { copy: SolutionSegmentPageCopy })
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#F2994A]">ГАРАНТІЇ</p>
             <h2 className={`${headingClass} mt-4 text-3xl leading-tight text-[#1B1D1F] sm:text-4xl`}>
-              Повний контроль реалізації: від фінансової прозорості до технічних гарантій і підтвердженого досвіду
+              Контроль виробництва і поставки: від фінансової прозорості до технічних гарантій
             </h2>
           </div>
           <div className="mt-10 grid gap-8 lg:grid-cols-[1.18fr_0.82fr] lg:items-center">
@@ -662,11 +658,11 @@ export function SolutionSegmentPage({ copy }: { copy: SolutionSegmentPageCopy })
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="mt-[0.7rem] h-2 w-2 shrink-0 rounded-full bg-[#F2994A]" />
-                  <span>гарантійний супровід після здачі</span>
+                  <span>гарантійний супровід після поставки</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="mt-[0.7rem] h-2 w-2 shrink-0 rounded-full bg-[#F2994A]" />
-                  <span>одна точка відповідальності за реалізацію</span>
+                  <span>відповідальність за проєктування, виробництво та комплектність поставки</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="mt-[0.7rem] h-2 w-2 shrink-0 rounded-full bg-[#F2994A]" />

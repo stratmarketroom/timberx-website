@@ -22,14 +22,14 @@ const navItems = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Рішення", href: "#solutions" },
   { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "/technologies/" },
+  { label: "Виробництво", href: "#technology" },
   { label: "Контакти", href: "/contacts/" },
 ];
 const productMenuItems = [
-  { label: "Модульні будинки", href: "/modulni-budynky/" },
-  { label: "Клеєні конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
+  { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
+  { label: "Модульні будинки", href: "/modulni-budynky/" },
   { label: "Санітарно-технічні модулі", href: "/sanitarni-moduli/" },
   { label: "Фахверкові будинки", href: "/fakhverkovi-budynky/" },
 ];
@@ -41,10 +41,10 @@ const solutionMenuItems = [
 ];
 
 const footerProductPages = [
-  { label: "Модульні будинки", href: "/modulni-budynky/" },
-  { label: "Клеєні конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
+  { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
+  { label: "Модульні будинки", href: "/modulni-budynky/" },
   { label: "Санітарно-технічні модулі", href: "/sanitarni-moduli/" },
   { label: "Фахверкові будинки", href: "/fakhverkovi-budynky/" },
 ];
@@ -58,8 +58,7 @@ const footerSolutionPages = [
 const footerServicePages = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "/technologies/" },
-  { label: "Про компанію", href: "/about/" },
+  { label: "Виробництво", href: "#technology" },
   { label: "Контакти", href: "/contacts/" },
 ];
 
@@ -67,7 +66,7 @@ const solutionPoints: Array<{ icon: IconName; title: string; description: string
   {
     icon: "calculator",
     title: "Контроль строків",
-    description: "Монтаж конструкцій займає 1–2 дні замість тижнів ручної роботи",
+    description: "Готові марковані комплекти скорочують і спрощують монтаж силами підрядника",
   },
   {
     icon: "shield",
@@ -93,7 +92,7 @@ const audiences: Array<{
   {
     title: "Для девелоперів",
     description:
-      "Запускайте продажі на 2–3 місяці раніше завдяки заводській готовності конструкцій і монтажу за 1–3 дні.",
+      "Плануйте запуск продажів завдяки заводській готовності конструкцій і прогнозованому графіку робіт на майданчику.",
     href: "/modulni-budynky/dlya-developeriv/",
     icon: "projects",
     imageSrc: "/images/audiences/audience-developers.jpg",
@@ -138,29 +137,35 @@ const audiences: Array<{
 
 const products = [
   {
-    imageSrc: "/images/products/icon-modulni-budynky.png",
-    title: "Модульні будинки",
-    description:
-      "Будівництво під ключ або “коробка”. Виробництво 30–60 днів із фіксованою ціною",
-    href: "/modulni-budynky/",
+    imageSrc: "/images/products/icon-fermy-mzp.png",
+    title: "Ферми з металозубчастими пластинами",
+    description: "Проєктування та виробництво готових комплектів покрівлі за 7–14 робочих днів",
+    href: "/derevyani-fermy-mzp/",
   },
   {
     imageSrc: "/images/products/icon-kleyeni-konstruktsii.png",
-    title: "Клеєні конструкції",
-    description: "Інженерні рішення для складних проєктів із великими прольотами",
+    title: "Клеєний брус і конструкції",
+    description: "Обробка бруса, виробнича кооперація та готові інженерні конструкції",
     href: "/kleyeni-konstruktsii/",
   },
   {
-    imageSrc: "/images/products/icon-fermy-mzp.png",
-    title: "Ферми з металозубчатими пластинами",
-    description: "Дахові системи з економією матеріалів до 20–30% і швидким монтажем",
-    href: "/derevyani-fermy-mzp/",
+    imageSrc: "/images/products/monomodules-timberx-v1.jpg",
+    title: "Мономодулі",
+    description: "Один конструктив для маленького будинку, сауни або мініофісу з терасою",
+    href: "/modulni-budynky/",
   },
   {
     imageSrc: "/images/products/icon-karkasno-panelni.png",
     title: "Каркасно-модульні будинки",
     description: "Енергоефективні будинки для швидкого серійного будівництва",
     href: "/karkasno-panelni-budynky/",
+  },
+  {
+    imageSrc: "/images/products/icon-modulni-budynky.png",
+    title: "Модульні будинки",
+    description:
+      "Коробка або розширена заводська готовність. Виробництво 30–60 днів, монтаж виконує підрядник замовника",
+    href: "/modulni-budynky/",
   },
   {
     imageSrc: "/images/products/icon-sanitarni-moduli.png",
@@ -180,17 +185,20 @@ const productGroups = [
   {
     title: "Інженерні\nконструкції",
     imageSrc: "/images/products/icon-fermy-mzp.png",
-    items: [products[1], products[2]],
+    imageKind: "icon" as const,
+    items: [products[0], products[1]],
+  },
+  {
+    title: "Мономодулі та будинки",
+    imageSrc: "/images/products/monomodules-timberx-v1.jpg",
+    imageKind: "photo" as const,
+    items: [products[2], products[3], products[6]],
   },
   {
     title: "Модульні\nрішення",
     imageSrc: "/images/products/icon-modulni-budynky.png",
-    items: [products[0], products[4]],
-  },
-  {
-    title: "Будинки та системи забудови",
-    imageSrc: "/images/products/icon-fakhverk.png",
-    items: [products[3], products[5]],
+    imageKind: "icon" as const,
+    items: [products[4], products[5]],
   },
 ];
 
@@ -223,20 +231,20 @@ const processSteps: Array<{ icon: IconName; title: string; description: string }
     icon: "delivery",
     title: "Поставка",
     description:
-      "Організовуємо логістику, доставку на об’єкт і підготовку до монтажу.",
+      "Організовуємо логістику, доставку та шефмонтаж. Фізичний монтаж виконує замовник або його підрядник.",
   },
 ];
 
 const heroTrust: Array<{ icon: IconName; value: string; label: string }> = [
   {
     icon: "projects",
-    value: "150+",
-    label: "реалізованих проєктів",
+    value: "1000+",
+    label: "проєктів у різних напрямах",
   },
   {
     icon: "factory",
-    value: "300-1000\u00a0м²",
-    label: "виробництво в місяць",
+    value: "до 4000\u00a0м²",
+    label: "ферм і бруса на місяць",
   },
   {
     icon: "globe",
@@ -409,20 +417,17 @@ export default function Home() {
           <div className="w-full px-4 pb-14 pt-10 md:px-6 md:pb-20 md:pt-14 lg:px-6 lg:pb-24 lg:pt-16">
             <div className="mx-auto max-w-[88rem]">
               <p className="mb-5 inline-flex max-w-[56rem] items-center rounded-full border border-white/12 bg-white/6 px-4 py-2 text-[9px] font-semibold uppercase leading-5 tracking-[0.18em] text-white/78 shadow-[0_16px_30px_rgba(0,0,0,0.18)] backdrop-blur-sm sm:text-[10px] sm:tracking-[0.22em] md:text-[11px] md:tracking-[0.26em]">
-                Виробництво каркасно-модульних будинків, конструкцій з клеєної
-                деревини та дерев&apos;яних ферм з металозубчатими пластинами.
+                Покрівельні ферми, клеєний брус і дерев&apos;яні конструкції заводського виробництва.
               </p>
               <h1
                 className={`${headingClass} max-w-[20ch] text-[2.25rem] leading-[1.03] text-white sm:text-5xl md:max-w-none md:text-[3.9rem] lg:max-w-none lg:text-[4.35rem] xl:text-[4.7rem]`}
               >
-                Інженерні дерев&apos;яні конструкції та каркасно-модульні будинки
-                для девелоперів і громад
+                Покрівельні системи та дерев&apos;яні конструкції для будівельного бізнесу
               </h1>
               <div className="mt-6 max-w-[44rem] space-y-4 text-base leading-7 text-white/78 md:text-lg">
                 <p>
-                  TimberX — забезпечує швидку реалізацію будівництва за рахунок
-                  інженерних розрахунків, заводської точності та контролю всіх
-                  етапів.
+                  Від проєктування до готового маркованого комплекту: інженерний розрахунок,
+                  заводське виробництво, комплектування, поставка та шефмонтаж.
                 </p>
               </div>
 
@@ -431,17 +436,13 @@ export default function Home() {
                   href="#cta"
                   className="inline-flex w-full items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-4 text-base font-semibold text-[#1B1D1F] shadow-[0_18px_36px_rgba(242,153,74,0.28)] transition hover:-translate-y-0.5 hover:bg-[#de8232] hover:shadow-[0_22px_44px_rgba(242,153,74,0.34)] sm:w-auto"
                 >
-                  Отримати прорахунок проєкту
+                  Надіслати дані на прорахунок
                 </Link>
                 <Link
-                  href="#cta"
+                  href="#technology"
                   className="inline-flex w-full items-center justify-center rounded-[10px] border border-white/18 bg-[rgba(255,255,255,0.04)] px-6 py-4 text-center text-base font-semibold text-white transition hover:border-white/36 hover:bg-white/8 sm:w-auto"
                 >
-                  <span>
-                    Завантажити каталог Timber
-                    <span className="text-[#F2994A]">X</span>
-                    {" "}виробництва
-                  </span>
+                  Переглянути виробництво
                 </Link>
               </div>
 
@@ -611,13 +612,24 @@ export default function Home() {
                         src={group.imageSrc}
                         alt={group.title}
                         fill
-                        className="relative object-contain p-2 opacity-95 transition duration-300 group-hover:scale-[1.03]"
-                        style={{
-                          filter:
-                            "brightness(0) saturate(100%) invert(73%) sepia(46%) saturate(1528%) hue-rotate(339deg) brightness(101%) contrast(92%)",
-                        }}
+                        className={`relative opacity-95 transition duration-300 group-hover:scale-[1.03] ${
+                          group.imageKind === "photo"
+                            ? "object-cover"
+                            : "object-contain p-2"
+                        }`}
+                        style={
+                          group.imageKind === "photo"
+                            ? undefined
+                            : {
+                                filter:
+                                  "brightness(0) saturate(100%) invert(73%) sepia(46%) saturate(1528%) hue-rotate(339deg) brightness(101%) contrast(92%)",
+                              }
+                        }
                         sizes="(min-width: 1280px) 360px, (min-width: 768px) 50vw, 100vw"
                       />
+                      {group.imageKind === "photo" ? (
+                        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(27,29,31,0.02),rgba(27,29,31,0.28))]" />
+                      ) : null}
                     </div>
                   </div>
 
@@ -692,7 +704,7 @@ export default function Home() {
 
               <div className="grid gap-6">
                 <Link
-                  href="/technologies/"
+                  href="#cta"
                   className="group block transition duration-200 hover:-translate-y-1"
                 >
                   <Card className="relative flex min-h-[15.5rem] flex-col overflow-hidden border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(37,40,43,0.98))] p-7 transition duration-200 group-hover:border-[#F2994A]/38 group-hover:shadow-[0_34px_84px_rgba(0,0,0,0.32)]">
@@ -710,10 +722,10 @@ export default function Home() {
                       Власне виробництво TimberX дає прогнозовані строки, заводську якість і контроль усіх етапів без залежності від ручного будівництва.
                     </p>
                     <p className="mt-3 text-base leading-7 text-white/78">
-                      Виготовляємо 300–1000{"\u00a0"}м² конструкцій на місяць із точністю до 1–2 мм та повним контролем якості.
+                      Виготовляємо до 4000{"\u00a0"}м² ферм і бруса на місяць із точністю 1–2 мм та повним контролем якості.
                     </p>
                     <p className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-white/78 transition group-hover:text-[#F2994A]">
-                      Детальніше
+                      Обговорити виробничу задачу
                       <span aria-hidden="true">→</span>
                     </p>
                   </div>
@@ -721,7 +733,7 @@ export default function Home() {
                 </Link>
 
                 <Link
-                  href="/technologies/"
+                  href="#cta"
                   className="group block transition duration-200 hover:-translate-y-1"
                 >
                   <Card className="relative flex min-h-[15.5rem] flex-col overflow-hidden border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(37,40,43,0.98))] p-7 transition duration-200 group-hover:border-[#F2994A]/38 group-hover:shadow-[0_34px_84px_rgba(0,0,0,0.32)]">
@@ -739,10 +751,10 @@ export default function Home() {
                       Інженерія TimberX дозволяє проектувати складні дерев&apos;яні системи без надлишкових витрат та технологічних помилок.
                     </p>
                     <p className="mt-3 text-base leading-7 text-white/78">
-                      Працюємо в професійних програмах: MiTek PAMIR, Cadwork, застосовуємо ЧПУ для отримання чіткої геометрії, що дозволяє здійснювати швидке виробництво та монтаж.
+                      Працюємо в професійних програмах: MiTek PAMIR, Cadwork, застосовуємо ЧПУ для точної геометрії та готовності комплектів до монтажу.
                     </p>
                     <p className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-white/78 transition group-hover:text-[#F2994A]">
-                      Детальніше
+                      Обговорити виробничу задачу
                       <span aria-hidden="true">→</span>
                     </p>
                   </div>
@@ -840,7 +852,7 @@ export default function Home() {
         <section className="space-y-10">
           <SectionHeading title="Гарантії та відповідальність" />
           <p className="max-w-4xl text-lg leading-8 text-white/80">
-            TimberX працює з повним контролем реалізації: від фінансової прозорості до технічних гарантій і підтвердженого досвіду.
+            TimberX контролює проєктування, виробництво та комплектність поставки, фіксує гарантії й зони відповідальності в договорі.
           </p>
           <div className="grid gap-8 lg:grid-cols-[1.18fr_0.82fr] lg:items-center">
             <div className="flex flex-col justify-center py-2">
@@ -859,11 +871,11 @@ export default function Home() {
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="mt-[0.7rem] h-2 w-2 shrink-0 rounded-full bg-[#F2994A]" />
-                  <span>гарантійний супровід після здачі</span>
+                  <span>гарантійний супровід після поставки</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="mt-[0.7rem] h-2 w-2 shrink-0 rounded-full bg-[#F2994A]" />
-                  <span>одна точка відповідальності за реалізацію</span>
+                  <span>відповідальність за проєктування, виробництво та комплектність поставки</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="mt-[0.7rem] h-2 w-2 shrink-0 rounded-full bg-[#F2994A]" />

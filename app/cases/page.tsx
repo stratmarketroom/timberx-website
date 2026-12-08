@@ -14,6 +14,7 @@ import {
   buildItemListSchema,
 } from "@/lib/schema";
 import { getSeoRobots } from "@/lib/seo-pages";
+import { absoluteUrl } from "@/lib/seo-config";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
@@ -130,6 +131,11 @@ const directions = [
 
 const trustItems = [
   {
+    icon: "projects" as IconName,
+    title: "Загальний досвід TimberX",
+    value: "понад 1000 проєктів у різних напрямах",
+  },
+  {
     icon: "shield" as IconName,
     title: "Гарантія на конструктив",
     value: "10 років (офіційно в договорі)",
@@ -152,14 +158,17 @@ const trustItems = [
   {
     icon: "factory" as IconName,
     title: "Виробнича потужність",
-    value: "300–1000\u00a0м² конструкцій на місяць",
+    value: "до 4000\u00a0м² ферм і бруса на місяць",
   },
 ] as const;
 
+const casesMetadataTitle = "Кейси TimberX | Ферми, клеєний брус і модульні рішення";
+const casesMetadataDescription =
+  "Понад 1000 реалізованих проєктів TimberX у різних напрямах: ферми, клеєний брус, модульні та каркасні будинки для бізнесу й громад.";
+
 export const metadata: Metadata = {
-  title: "Кейси TimberX | Досвід будівництва ЖК, складів та модульних будинків",
-  description:
-    "Понад 1000 реалізованих проєктів дерев'яних конструкцій в Україні та ЄС. Технічні рішення для забудовників, генпідрядників та громад. ROI, гарантія та швидкість.",
+  title: casesMetadataTitle,
+  description: casesMetadataDescription,
   keywords: [
     "дерев'яні ферми кейси",
     "кроквяні системи ЖК",
@@ -169,6 +178,24 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: "/cases/",
+  },
+  openGraph: {
+    type: "website",
+    title: casesMetadataTitle,
+    description: casesMetadataDescription,
+    url: "/cases/",
+    images: [
+      {
+        url: absoluteUrl("/images/fermy-mzp/case-wide-span-hall.jpg"),
+        alt: "Реалізовані дерев'яні конструкції TimberX",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: casesMetadataTitle,
+    description: casesMetadataDescription,
+    images: [absoluteUrl("/images/fermy-mzp/case-wide-span-hall.jpg")],
   },
   robots: getSeoRobots("/cases/"),
 };

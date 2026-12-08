@@ -10,12 +10,15 @@ import {
 } from "@/lib/lead-system/attribution";
 
 const productOptions = [
-  "Модульні будинки",
   "Ферми МЗП",
-  "Клеєні конструкції",
+  "Обробка клеєного бруса",
+  "Виробнича кооперація",
+  "Мономодулі",
   "Каркасно-панельні будинки",
+  "Модульні будинки",
   "Санітарні модулі",
   "Фахверк",
+  "Інше",
 ];
 
 const scaleOptions = [
@@ -107,7 +110,7 @@ export function EstimateQuiz({
   const [productInterest, setProductInterest] = useState(
     initialProductInterest && productOptions.includes(initialProductInterest)
       ? initialProductInterest
-      : productOptions[0],
+      : "",
   );
   const [scale, setScale] = useState(
     isProjectEstimate ? projectQuantityOptions[0] : scaleOptions[0],
@@ -126,6 +129,13 @@ export function EstimateQuiz({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (!productInterest) {
+      setStatus("error");
+      setErrorMessage("Оберіть напрям, щоб ми передали запит відповідному спеціалісту.");
+      return;
+    }
+
     setStatus("submitting");
     setErrorMessage("");
 
@@ -156,7 +166,7 @@ export function EstimateQuiz({
       const result = (await response.json()) as LeadResponse;
 
       if (!response.ok || !result.ok || !result.leadPublicId) {
-        throw new Error(result.error || "Не вдалося створити заявку");
+        throw new Error(result.error || "Не вдалося надіслати запит");
       }
 
       setLeadPublicId(result.leadPublicId);
@@ -173,7 +183,7 @@ export function EstimateQuiz({
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : "Не вдалося створити заявку. Спробуйте ще раз.",
+          : "Не вдалося надіслати запит. Спробуйте ще раз.",
       );
       setStatus("error");
     }
@@ -183,10 +193,10 @@ export function EstimateQuiz({
     return (
       <div className="rounded-[22px] border border-[#F2994A]/28 bg-[#F2994A]/10 p-6">
         <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#F2994A]">
-          Заявка створена
+          Запит надіслано
         </p>
         <h3 className="mt-4 font-['Montserrat',_Arial,_sans-serif] text-2xl font-bold leading-tight text-white">
-          Код заявки: {leadPublicId}
+          Код запиту: {leadPublicId}
         </h3>
         <p className="mt-4 text-sm leading-7 text-white/76">
           Перейдіть у Telegram і натисніть <strong>Start</strong>. Код заявки та
@@ -245,10 +255,16 @@ export function EstimateQuiz({
         </div>
       ) : (
         <OptionGroup
-          label="Що цікавить?"
+          label="Оберіть напрям"
           value={productInterest}
           options={productOptions}
-          onChange={setProductInterest}
+          onChange={(value) => {
+            setProductInterest(value);
+            if (status === "error") {
+              setStatus("idle");
+              setErrorMessage("");
+            }
+          }}
         />
       )}
       <OptionGroup
@@ -341,7 +357,7 @@ export function EstimateQuiz({
         disabled={status === "submitting"}
         className="inline-flex min-h-12 w-full items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-4 text-base font-bold text-[#1B1D1F] transition hover:bg-[#de8232] disabled:cursor-not-allowed disabled:opacity-70"
       >
-        {status === "submitting" ? "Створюємо заявку..." : "Створити заявку і перейти в месенджер"}
+        {status === "submitting" ? "Надсилаємо запит..." : "Надіслати запит"}
       </button>
     </form>
   );

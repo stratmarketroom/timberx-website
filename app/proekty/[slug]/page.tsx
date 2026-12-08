@@ -501,7 +501,7 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
                   </h2>
                   <p className={`${bodyClass} mt-6 max-w-[42rem] text-lg leading-8 text-white/76`}>
                     Уточнимо комплектацію домокомплекту, покрівлю, логістику,
-                    формат готовності, партію та монтаж під ваш об&apos;єкт.
+                    формат готовності, партію, поставку та умови шефмонтажу під ваш об&apos;єкт.
                   </p>
 
                   <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap">
@@ -529,7 +529,7 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
                     {[
                       ["calculator", "Попередній бюджет", "Орієнтир по комплектації, партії та логістиці."],
                       ["settings", "Параметри готовності", "Склад домокомплекту й опції покрівлі та інженерії."],
-                      ["delivery", "Монтаж і поставка", "Терміни, кількість авто та логіка монтажу на об'єкті."],
+                      ["delivery", "Поставка і шефмонтаж", "Терміни, кількість авто та супровід монтажу, який виконує підрядник замовника."],
                     ].map(([icon, title, text]) => (
                       <div
                         key={title}

@@ -455,7 +455,7 @@ export default async function TypicalProjectPage({ params }: RouteProps) {
             </div>
             <div className="rounded-[1.5rem] border border-[#d8cdbc] bg-white/74 p-6 shadow-[0_16px_42px_rgba(41,36,30,0.07)]">
               <p className={`${headingClass} text-2xl leading-tight text-[#1b1d1f]`}>
-                Під ключ
+                Розширена заводська готовність
               </p>
               <p className={`${bodyClass} mt-4 text-base leading-8 text-[#5d554d]`}>
                 Внутрішнє та зовнішнє оздоблення, електрика, сантехніка, вікна,
@@ -501,7 +501,7 @@ export default async function TypicalProjectPage({ params }: RouteProps) {
                   </li>
                   <li className="flex gap-3">
                     <span className="mt-[0.65rem] h-2 w-2 shrink-0 rounded-full bg-[#F2994A]" />
-                    <span>Підбір комплектації: коробка або під ключ</span>
+                    <span>Підбір комплектації: коробка або розширена заводська готовність</span>
                   </li>
                   <li className="flex gap-3">
                     <span className="mt-[0.65rem] h-2 w-2 shrink-0 rounded-full bg-[#F2994A]" />
@@ -540,7 +540,7 @@ export default async function TypicalProjectPage({ params }: RouteProps) {
                     {
                       icon: "settings" as IconName,
                       title: "Параметри готовності",
-                      text: "Коробка або під ключ з потрібним рівнем інженерії.",
+                      text: "Коробка або розширена заводська готовність з потрібним рівнем інженерії. Монтаж виконує підрядник замовника.",
                     },
                     {
                       icon: "blueprint" as IconName,

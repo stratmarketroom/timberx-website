@@ -9,14 +9,14 @@ const navItems = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Рішення", href: "/#solutions" },
   { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "/technologies/" },
+  { label: "Виробництво", href: "/#technology" },
   { label: "Контакти", href: "/contacts/" },
 ];
 const productMenuItems = [
-  { label: "Модульні будинки", href: "/modulni-budynky/" },
-  { label: "Клеєні конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
+  { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
+  { label: "Модульні будинки", href: "/modulni-budynky/" },
   { label: "Санітарно-технічні модулі", href: "/sanitarni-moduli/" },
   { label: "Фахверкові будинки", href: "/fakhverkovi-budynky/" },
 ];
@@ -28,10 +28,10 @@ const solutionMenuItems = [
 ];
 
 const footerProductPages = [
-  { label: "Модульні будинки", href: "/modulni-budynky/" },
-  { label: "Клеєні конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
+  { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
+  { label: "Модульні будинки", href: "/modulni-budynky/" },
   { label: "Санітарно-технічні модулі", href: "/sanitarni-moduli/" },
   { label: "Фахверкові будинки", href: "/fakhverkovi-budynky/" },
 ];
@@ -45,8 +45,7 @@ const footerSolutionPages = [
 const footerServicePages = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "/technologies/" },
-  { label: "Про компанію", href: "/about/" },
+  { label: "Виробництво", href: "/#technology" },
   { label: "Контакти", href: "/contacts/" },
 ];
 

@@ -295,11 +295,11 @@ function normalizeDirection(value: string | null) {
 
   const lowerValue = cleanValue.toLowerCase();
 
-  if (lowerValue.includes("модульні будинки")) {
+  if (lowerValue.includes("модульні будинки") || lowerValue.includes("мономодул")) {
     return "Модульні будинки";
   }
 
-  if (lowerValue.includes("клеєні")) {
+  if (lowerValue.includes("клеєн") || lowerValue.includes("виробнича кооперац")) {
     return "Клеєні конструкції";
   }
 

@@ -9,12 +9,31 @@ import {
   buildServiceSchema,
 } from "@/lib/schema";
 import { getSeoRobots } from "@/lib/seo-pages";
+import { absoluteUrl } from "@/lib/seo-config";
 
 export const metadata: Metadata = {
   title: derevyaniFermyMzpPage.title,
   description: derevyaniFermyMzpPage.description,
   alternates: {
     canonical: "/derevyani-fermy-mzp/",
+  },
+  openGraph: {
+    type: "website",
+    title: derevyaniFermyMzpPage.title,
+    description: derevyaniFermyMzpPage.description,
+    url: "/derevyani-fermy-mzp/",
+    images: [
+      {
+        url: absoluteUrl(derevyaniFermyMzpPage.hero.imageSrc),
+        alt: derevyaniFermyMzpPage.hero.imageAlt,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: derevyaniFermyMzpPage.title,
+    description: derevyaniFermyMzpPage.description,
+    images: [absoluteUrl(derevyaniFermyMzpPage.hero.imageSrc)],
   },
   robots: getSeoRobots("/derevyani-fermy-mzp/"),
 };
@@ -39,8 +58,8 @@ export default function DerevyaniFermyMzpPage() {
               src: derevyaniFermyMzpPage.hero.imageSrc,
               alt: derevyaniFermyMzpPage.hero.imageAlt,
             },
-            serviceType: "Проєктування, виробництво та монтаж дерев'яних ферм з металозубчатими пластинами",
-            audience: ["Девелопери", "Забудовники", "Генпідрядники"],
+            serviceType: "Проєктування, виробництво, комплектування, поставка та шефмонтаж дерев'яних ферм з металозубчатими пластинами",
+            audience: ["Девелопери", "Забудовники", "Генпідрядники", "Громади"],
           }),
           buildFaqSchema(derevyaniFermyMzpPage.faq),
         ]}

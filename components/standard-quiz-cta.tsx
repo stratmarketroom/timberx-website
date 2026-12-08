@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { EstimateQuizModal } from "./lead-system/estimate-quiz";
 
 type StandardQuizCtaProps = {
@@ -51,17 +50,10 @@ export function StandardQuizCta({ id = "cta", className = "" }: StandardQuizCtaP
             </ul>
 
             <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap">
-              <EstimateQuizModal />
-              <Link
-                href="#"
-                className="inline-flex w-full items-center justify-center rounded border border-white/20 px-6 py-4 text-center text-base font-semibold text-white transition hover:border-white/40 hover:bg-white/5 sm:w-auto"
-              >
-                <span>
-                  Завантажити каталог Timber
-                  <span className="text-[#F2994A]">X</span>
-                  {" "}виробництва
-                </span>
-              </Link>
+              <EstimateQuizModal
+                buttonLabel="Надіслати дані на прорахунок"
+                sourceCta="standard_cta_send_data"
+              />
             </div>
           </div>
 
