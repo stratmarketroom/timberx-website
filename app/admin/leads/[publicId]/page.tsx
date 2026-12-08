@@ -1105,6 +1105,8 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Оновлено заявку";
     case "client_updated":
       return "Оновлено клієнта";
+    case "lead_client_reassigned":
+      return "Заявку приєднано до наявного клієнта";
     case "contact_added":
       return "Додано контакт";
     case "file_uploaded":
@@ -1226,6 +1228,11 @@ function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
               <p className="mt-3 text-sm font-semibold leading-6 text-[#6F675E]">
                 {event.metadata.sales_plan_name}
                 {typeof event.metadata.status_name === "string" ? ` · ${event.metadata.status_name}` : ""}
+              </p>
+            ) : null}
+            {event.type === "lead_client_reassigned" ? (
+              <p className="mt-3 text-sm font-semibold leading-6 text-[#6F675E]">
+                Використано вже прив’язаний чат Leeloo. Інші заявки цього клієнта залишаються окремими угодами.
               </p>
             ) : null}
           </article>

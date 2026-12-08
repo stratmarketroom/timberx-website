@@ -1391,6 +1391,8 @@ export async function linkAdminLeadToLeelooChat({
     throw new Error("Lead not found");
   }
 
+  let linkedLead: AdminLeadDetails = lead;
+
   if (!cleanChatUrl) {
     throw new Error("Leeloo chat URL is required");
   }
@@ -1413,17 +1415,23 @@ export async function linkAdminLeadToLeelooChat({
   const existingId = asString(existingRows[0]?.id);
   const existingClientId = asString(existingRows[0]?.client_id);
 
-  if (existingClientId && existingClientId !== lead.client.id) {
-    throw new Error("Leeloo chat is already linked to another client");
+  if (existingClientId && existingClientId !== linkedLead.client.id) {
+    linkedLead = await reassignAdminLeadToClient({
+      lead: linkedLead,
+      clientId: existingClientId,
+      accountId,
+      personId: person.id ?? personId,
+      actorName,
+    });
   }
 
   const account = person.accounts?.find((item) => item.account_id === accountId);
   const payload = {
-    client_id: lead.client.id,
+    client_id: linkedLead.client.id,
     person_id: person.id ?? personId,
     communication_channel_id: account?.connection_id ?? accountId,
     channel_type: account?.from?.toLowerCase() ?? null,
-    display_name: person.name ?? lead.client.name ?? lead.client.company,
+    display_name: person.name ?? linkedLead.client.name ?? linkedLead.client.company,
     is_primary: true,
     last_synced_at: new Date().toISOString(),
   };
@@ -1438,7 +1446,7 @@ export async function linkAdminLeadToLeelooChat({
   }
 
   await insertAdminEvent({
-    lead,
+    lead: linkedLead,
     eventType: "leeloo_chat_linked",
     metadata: {
       leeloo_account_id: accountId,
@@ -1447,7 +1455,7 @@ export async function linkAdminLeadToLeelooChat({
     },
   });
 
-  await syncAdminLeadDealToLeeloo(lead.publicId);
+  await syncAdminLeadDealToLeeloo(linkedLead.publicId);
 
   return { linked: true };
 }
@@ -1496,6 +1504,65 @@ async function insertAdminEvent({
     source_cta: "admin_panel",
     metadata,
   });
+}
+
+const leadScopedClientTables = [
+  "lead_events",
+  "leeloo_chat_messages",
+  "lead_files",
+  "lead_file_shares",
+  "lead_file_deliveries",
+  "integration_webhook_events",
+] as const;
+
+async function reassignAdminLeadToClient({
+  lead,
+  clientId,
+  accountId,
+  personId,
+  actorName,
+}: {
+  lead: AdminLeadDetails;
+  clientId: string;
+  accountId: string;
+  personId: string;
+  actorName?: unknown;
+}) {
+  if (lead.client.id === clientId) {
+    return lead;
+  }
+
+  const previousClientId = lead.client.id;
+
+  for (const table of leadScopedClientTables) {
+    await updateRows(table, { lead_id: lead.id }, { client_id: clientId });
+  }
+
+  await updateRows("leads", { id: lead.id }, { client_id: clientId });
+
+  await insertRows("lead_events", {
+    client_id: clientId,
+    lead_id: lead.id,
+    event_type: "lead_client_reassigned",
+    channel: "admin",
+    source_cta: "admin_panel",
+    metadata: {
+      previous_client_id: previousClientId,
+      next_client_id: clientId,
+      leeloo_account_id: accountId,
+      leeloo_person_id: personId,
+      reason: "existing_leeloo_chat",
+      actor: cleanActorName(actorName),
+    },
+  });
+
+  const updatedLead = await getAdminLeadDetails(lead.publicId);
+
+  if (!updatedLead) {
+    throw new Error("Lead not found after client reassignment");
+  }
+
+  return updatedLead;
 }
 
 async function syncAdminLeadDealToLeeloo(publicId: string) {
