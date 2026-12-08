@@ -205,7 +205,7 @@ function ManualLeadForm() {
           </h2>
         </div>
         <div className="grid gap-4 p-4 md:grid-cols-2">
-          <FormField label="Джерело">
+          <FormField label="Джерело" note="Оберіть, звідки менеджер отримав саме цю заявку. Для автоматичних заявок джерело фіксує система.">
             <select name="sourceKind" defaultValue="call" className={selectClass}>
               {Object.entries(sourceKindLabels).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -223,7 +223,7 @@ function ManualLeadForm() {
               ))}
             </select>
           </FormField>
-          <FormField label="Напрям">
+          <FormField label="Напрям" note="Визначає план продажів у Leeloo та групу у звітах.">
             <select name="productInterest" required defaultValue={productDirectionOptions[0]} className={selectClass}>
               {productDirectionOptions.map((option) => (
                 <option key={option} value={option}>
@@ -232,7 +232,7 @@ function ManualLeadForm() {
               ))}
             </select>
           </FormField>
-          <FormField label="Продукт / модель">
+          <FormField label="Продукт / модель" note="Конкретна модель або рішення всередині обраного напряму; можна ввести власний варіант.">
             <input
               name="projectType"
               list="product-model-options"
@@ -248,7 +248,7 @@ function ManualLeadForm() {
           <FormField label="Масштаб / кількість">
             <input name="scale" placeholder="Наприклад: 3 модулі або 300 м²" className={inputClass} />
           </FormField>
-          <FormField label="Локація">
+          <FormField label="Локація" note="Місто, область або країна об’єкта. Для експорту обов’язково вкажіть країну.">
             <input name="location" placeholder="Місто або область" className={inputClass} />
           </FormField>
           <FormField label="Строки">

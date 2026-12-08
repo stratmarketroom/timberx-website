@@ -538,9 +538,11 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 function FormField({
   label,
   children,
+  note,
 }: {
   label: string;
   children: React.ReactNode;
+  note?: string;
 }) {
   return (
     <label className="block">
@@ -548,6 +550,7 @@ function FormField({
         {label}
       </span>
       <div className="mt-2">{children}</div>
+      {note ? <span className="mt-1 block text-sm leading-6 text-[#8A8176]">{note}</span> : null}
     </label>
   );
 }
@@ -626,7 +629,7 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
             ))}
           </select>
         </FormField>
-        <FormField label="Напрям">
+        <FormField label="Напрям" note="Визначає план продажів у Leeloo та групу у звітах.">
           <select
             name="productInterest"
             defaultValue={normalizeProductDirection(lead.productInterest) ?? ""}
@@ -640,7 +643,7 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
             ))}
           </select>
         </FormField>
-        <FormField label="Продукт / модель">
+        <FormField label="Продукт / модель" note="Конкретна модель або рішення всередині напряму; можна ввести власний варіант.">
           <input
             name="projectType"
             list="lead-product-model-options"
@@ -656,7 +659,7 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
         <FormField label="Масштаб / кількість">
           <input name="scale" defaultValue={lead.scale ?? ""} className={inputClass} />
         </FormField>
-        <FormField label="Локація">
+        <FormField label="Локація" note="Місто, область або країна об’єкта. Для експорту обов’язково вкажіть країну.">
           <input name="location" defaultValue={lead.location ?? ""} className={inputClass} />
         </FormField>
         <FormField label="Строки">
@@ -856,12 +859,30 @@ function UploadFileForm({ publicId }: { publicId: string }) {
   );
 }
 
+function ProposalSendGuide() {
+  return (
+    <div className="mb-4 rounded-[9px] border border-[#F2994A]/35 bg-[#FFF8EF] px-4 py-4">
+      <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#A95815]">Як надіслати КП</p>
+      <ol className="mt-3 grid gap-2 text-sm font-semibold leading-6 text-[#5F5A54] sm:grid-cols-2">
+        <li>1. Додайте файл із категорією «КП».</li>
+        <li>2. Створіть захищене посилання.</li>
+        <li>3. Перевірте, що чат Leeloo прив’язаний.</li>
+        <li>4. Підтвердьте текст і надішліть.</li>
+      </ol>
+      <p className="mt-3 text-sm leading-6 text-[#8A8176]">
+        Після успішного надсилання CRM покаже час і канал доставки та переведе заявку в «КП відправлено».
+      </p>
+    </div>
+  );
+}
+
 function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
   const { files, publicId } = lead;
 
   if (!files.length) {
     return (
       <>
+        <ProposalSendGuide />
         <p className="text-lg text-[#6F675E]">Файлів поки немає.</p>
         <UploadFileForm publicId={publicId} />
       </>
@@ -870,6 +891,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
 
   return (
     <>
+      <ProposalSendGuide />
       <div className="space-y-3">
         {files.map((file) => (
           <div key={file.id} className="rounded-[9px] border border-[#E3DBD0] bg-[#FBFAF7] px-4 py-4">
@@ -1091,6 +1113,10 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Додано нотатку";
     case "leeloo_chat_linked":
       return "Прив'язано чат Leeloo";
+    case "leeloo_deal_synced":
+      return "Угоду синхронізовано з Leeloo";
+    case "leeloo_deal_sync_failed":
+      return "Помилка синхронізації угоди з Leeloo";
     case "file_share_created":
       return "Створено клієнтське посилання";
     case "file_share_revoked":
@@ -1190,6 +1216,17 @@ function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
             </div>
             {event.sourcePage ? (
               <p className="mt-2 break-words text-base leading-6 text-[#6F675E]">{event.sourcePage}</p>
+            ) : null}
+            {event.type === "leeloo_deal_sync_failed" && typeof event.metadata.error === "string" ? (
+              <p className="mt-3 rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold leading-6 text-red-800">
+                {event.metadata.error}
+              </p>
+            ) : null}
+            {event.type === "leeloo_deal_synced" && typeof event.metadata.sales_plan_name === "string" ? (
+              <p className="mt-3 text-sm font-semibold leading-6 text-[#6F675E]">
+                {event.metadata.sales_plan_name}
+                {typeof event.metadata.status_name === "string" ? ` · ${event.metadata.status_name}` : ""}
+              </p>
             ) : null}
           </article>
         ))}

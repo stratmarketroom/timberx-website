@@ -421,6 +421,50 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
           <MetricCard label="Якість" value={`${qualityPercent}%`} hint="Дійшли до КП або продажу." />
         </div>
 
+        <section
+          className={`mt-5 rounded-[12px] border p-5 ${
+            metrics.leelooSync.failedLeads.length
+              ? "border-red-500/60 bg-red-950/35"
+              : "border-emerald-500/40 bg-emerald-950/25"
+          }`}
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#B6A89A]">
+                Синхронізація CRM → Leeloo
+              </p>
+              <p className="mt-2 text-2xl font-bold text-[#F8EFE4]">
+                {metrics.leelooSync.failedLeads.length
+                  ? `Потребують уваги: ${metrics.leelooSync.failedLeads.length}`
+                  : "Активних помилок не знайдено"}
+              </p>
+              <p className="mt-2 text-sm font-semibold leading-6 text-[#C8BBAE]">
+                Успішний останній стан: {metrics.leelooSync.successfulLeads}. CRM залишається джерелом правди;
+                до появи зворотної синхронізації не змінюйте статуси угод у Leeloo.
+              </p>
+            </div>
+          </div>
+          {metrics.leelooSync.failedLeads.length ? (
+            <div className="mt-4 grid gap-3">
+              {metrics.leelooSync.failedLeads.map((lead) => (
+                <Link
+                  key={lead.publicId}
+                  href={`/admin/leads/${lead.publicId}`}
+                  className="rounded-[9px] border border-red-400/35 bg-[#17130F] p-4 transition hover:border-[#F2994A]"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <p className="text-base font-bold text-[#F2994A]">
+                      {lead.publicId} · {lead.clientName}
+                    </p>
+                    <span className="text-sm font-semibold text-[#B6A89A]">{formatDate(lead.createdAt)}</span>
+                  </div>
+                  <p className="mt-2 text-sm font-semibold leading-6 text-red-200">{lead.error}</p>
+                </Link>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
         <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(22rem,0.65fr)]">
           <div className="space-y-5">
             <Section title="Статуси та конверсія">

@@ -4,6 +4,7 @@ export const productDirectionOptions = [
   "Мономодулі",
   "Модульні будинки",
   "Каркасні будинки 93 і 77 м²",
+  "Інше",
 ] as const;
 
 export type ProductDirection = (typeof productDirectionOptions)[number];
