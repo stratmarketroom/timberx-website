@@ -19,10 +19,10 @@ const productMenuItems = [
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
 const solutionMenuItems = [
-  { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
-  { label: "Для забудовників", href: "/modulni-budynky/dlya-zhk/" },
-  { label: "Для генпідрядників", href: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/" },
-  { label: "Для громад (B2G)", href: "/modulni-budynky/dlya-gromad/" },
+  { label: "Будівельним компаніям", href: "/modulni-budynky/dlya-developeriv/" },
+  { label: "Заводам і виробництвам", href: "/kleyeni-konstruktsii/" },
+  { label: "Будівельним бригадам", href: "/derevyani-fermy-mzp/" },
+  { label: "Громадам і B2G", href: "/modulni-budynky/dlya-gromad/" },
 ];
 
 const footerProductPages = [
@@ -32,10 +32,10 @@ const footerProductPages = [
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
 const footerSolutionPages = [
-  { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
-  { label: "Для забудовників", href: "/modulni-budynky/dlya-zhk/" },
-  { label: "Для генпідрядників", href: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/" },
-  { label: "Для громад (B2G)", href: "/modulni-budynky/dlya-gromad/" },
+  { label: "Будівельним компаніям", href: "/modulni-budynky/dlya-developeriv/" },
+  { label: "Заводам і виробництвам", href: "/kleyeni-konstruktsii/" },
+  { label: "Будівельним бригадам", href: "/derevyani-fermy-mzp/" },
+  { label: "Громадам і B2G", href: "/modulni-budynky/dlya-gromad/" },
 ];
 
 const footerServicePages = [

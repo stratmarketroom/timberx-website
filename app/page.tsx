@@ -31,10 +31,10 @@ const productMenuItems = [
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
 const solutionMenuItems = [
-  { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
-  { label: "Для забудовників", href: "/modulni-budynky/dlya-zhk/" },
-  { label: "Для генпідрядників", href: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/" },
-  { label: "Для громад (B2G)", href: "/modulni-budynky/dlya-gromad/" },
+  { label: "Будівельним компаніям", href: "/modulni-budynky/dlya-developeriv/" },
+  { label: "Заводам і виробництвам", href: "/kleyeni-konstruktsii/" },
+  { label: "Будівельним бригадам", href: "/derevyani-fermy-mzp/" },
+  { label: "Громадам і B2G", href: "/modulni-budynky/dlya-gromad/" },
 ];
 
 const footerProductPages = [
@@ -44,10 +44,10 @@ const footerProductPages = [
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
 const footerSolutionPages = [
-  { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
-  { label: "Для забудовників", href: "/modulni-budynky/dlya-zhk/" },
-  { label: "Для генпідрядників", href: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/" },
-  { label: "Для громад (B2G)", href: "/modulni-budynky/dlya-gromad/" },
+  { label: "Будівельним компаніям", href: "/modulni-budynky/dlya-developeriv/" },
+  { label: "Заводам і виробництвам", href: "/kleyeni-konstruktsii/" },
+  { label: "Будівельним бригадам", href: "/derevyani-fermy-mzp/" },
+  { label: "Громадам і B2G", href: "/modulni-budynky/dlya-gromad/" },
 ];
 
 const footerServicePages = [
@@ -78,6 +78,7 @@ const solutionPoints: Array<{ icon: IconName; title: string; description: string
 const audiences: Array<{
   title: string;
   description: string;
+  facts: string[];
   href: string;
   icon: IconName;
   imageSrc: string;
@@ -85,9 +86,10 @@ const audiences: Array<{
   overlayClassName: string;
 }> = [
   {
-    title: "Для девелоперів",
+    title: "Будівельні компанії, девелопери та генпідрядники",
     description:
-      "Плануйте запуск продажів завдяки заводській готовності конструкцій і прогнозованому графіку робіт на майданчику.",
+      "Готові інженерні конструкції для окремих об’єктів, серійного будівництва та довгострокової кооперації.",
+    facts: ["Ферми, брус і модулі", "Окремі та серійні об’єкти", "Прогнозовані строки"],
     href: "/modulni-budynky/dlya-developeriv/",
     icon: "projects",
     imageSrc: "/images/audiences/audience-developers.jpg",
@@ -96,31 +98,34 @@ const audiences: Array<{
       "bg-[linear-gradient(90deg,rgba(17,18,20,0.88)_0%,rgba(17,18,20,0.74)_28%,rgba(17,18,20,0.28)_62%,rgba(17,18,20,0.18)_100%)]",
   },
   {
-    title: "Для забудовників",
+    title: "Заводи та виробничі підприємства",
     description:
-      "Контролюйте собівартість і строки завдяки фіксованій ціні, точності до 2 мм і мінімізації переробок.",
-    href: "/modulni-budynky/dlya-zhk/",
+      "Виробнича кооперація, обробка матеріалу й виготовлення деталей або готових конструкцій.",
+    facts: ["ЧПУ-обробка", "Матеріал наш або замовника", "Разові та серійні замовлення"],
+    href: "/kleyeni-konstruktsii/",
     icon: "factory",
-    imageSrc: "/images/audiences/audience-builders.jpg",
-    imageClassName: "object-[56%_48%]",
+    imageSrc: "/images/audiences/audience-general-contractors.jpg",
+    imageClassName: "object-[56%_42%]",
     overlayClassName:
       "bg-[linear-gradient(90deg,rgba(17,18,20,0.9)_0%,rgba(17,18,20,0.78)_30%,rgba(17,18,20,0.36)_64%,rgba(17,18,20,0.24)_100%)]",
   },
   {
-    title: "Для генпідрядників",
+    title: "Будівельні та покрівельні бригади",
     description:
-      "Скорочуйте ризики на майданчику: готові інженерні вузли спрощують монтаж і технагляд.",
-    href: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/",
+      "Марковані комплекти, підготовлені до швидкого та передбачуваного складання на об’єкті.",
+    facts: ["Модель і розрахунок", "Схеми та маркування", "Ферми за 7–14 днів"],
+    href: "/derevyani-fermy-mzp/",
     icon: "contractor",
-    imageSrc: "/images/audiences/audience-general-contractors.jpg",
-    imageClassName: "object-[56%_42%]",
+    imageSrc: "/images/audiences/audience-builders.jpg",
+    imageClassName: "object-[56%_48%]",
     overlayClassName:
       "bg-[linear-gradient(90deg,rgba(17,18,20,0.94)_0%,rgba(17,18,20,0.82)_34%,rgba(17,18,20,0.34)_66%,rgba(17,18,20,0.2)_100%)]",
   },
   {
-    title: "Для громад (B2G)",
+    title: "Громади та проєкти відбудови",
     description:
-      "Фіксований бюджет і строки. Швидка реалізація соціальних об’єктів із відповідністю ДБН і гарантією на конструкції.",
+      "Покрівельні, модульні та каркасні рішення для громад, комунальних установ і пошкоджених об’єктів.",
+    facts: ["Відновлення покрівель", "Модульні об’єкти", "Каркасні домокомплекти"],
     href: "/modulni-budynky/dlya-gromad/",
     icon: "community",
     imageSrc: "/images/audiences/audience-communities.jpg",
@@ -492,7 +497,7 @@ export default function Home() {
 
         <section className="space-y-10 pt-4 md:pt-6">
           <div className="max-w-[58rem]">
-            <SectionHeading title="Рішення для вашого типу бізнесу" />
+            <SectionHeading title="Рішення за типом замовника" />
           </div>
           <div className="grid gap-6 md:grid-cols-2">
             {audiences.map((audience) => (
@@ -501,7 +506,7 @@ export default function Home() {
                   <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgba(242,153,74,0),rgba(242,153,74,0.5),rgba(242,153,74,0))]" />
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(242,153,74,0.12),transparent_34%)] opacity-60 transition duration-200 group-hover:opacity-100" />
                   <div className="relative flex h-full flex-col">
-                    <div className="relative aspect-[4/4.75] overflow-hidden sm:aspect-[4/3.8] md:aspect-[4/4.1] lg:aspect-[16/8.5]">
+                    <div className="relative aspect-[3/5] overflow-hidden sm:aspect-[4/4.6] md:aspect-[3/4] lg:aspect-[6/5] xl:aspect-[16/10.5] 2xl:aspect-[16/9.5]">
                       <Image
                         src={audience.imageSrc}
                         alt={audience.title}
@@ -518,7 +523,7 @@ export default function Home() {
                       </div>
                       <div className="absolute inset-0 flex flex-col px-6 pb-6 pt-28 sm:pb-7 md:pb-7 lg:pb-6 sm:pt-28 md:pt-24 lg:pt-28">
                         <h3
-                          className={`${headingClass} max-w-[16rem] text-[1.7rem] leading-[1.04] text-white transition group-hover:text-[#F2994A] sm:text-[1.82rem] md:text-[1.55rem] lg:text-[2rem]`}
+                          className={`${headingClass} max-w-[30rem] text-[1.7rem] leading-[1.04] text-white transition group-hover:text-[#F2994A] sm:text-[1.82rem] md:text-[1.55rem] lg:text-[1.82rem] xl:text-[2rem]`}
                         >
                           {audience.title}
                         </h3>
@@ -526,6 +531,16 @@ export default function Home() {
                           <p className="max-w-[23rem] text-sm leading-[1.45] text-white/84 sm:text-[0.93rem] sm:leading-[1.45] md:text-[0.86rem] md:leading-[1.38] lg:text-[0.98rem] lg:leading-[1.55]">
                             {audience.description}
                           </p>
+                          <ul className="flex flex-wrap gap-2" aria-label="Ключові характеристики">
+                            {audience.facts.map((fact) => (
+                              <li
+                                key={fact}
+                                className="rounded-full border border-white/16 bg-[#17191b]/72 px-3 py-1.5 text-[0.72rem] font-medium leading-tight text-white/78 backdrop-blur-sm"
+                              >
+                                {fact}
+                              </li>
+                            ))}
+                          </ul>
                           <div className="flex items-center gap-3 text-sm font-medium text-[#F2994A]/92">
                             <span>Детальніше</span>
                             <span className="transition duration-200 group-hover:translate-x-1">→</span>
