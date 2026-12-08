@@ -9,30 +9,35 @@ export const productDirectionOptions = [
 
 export type ProductDirection = (typeof productDirectionOptions)[number];
 
-export const productModelOptions = [
-  "Покрівельні ферми",
-  "Комплект покрівлі",
-  "Індивідуальний розрахунок ферм",
-  "Клеєний брус",
-  "Обробка клеєного бруса",
-  "Виготовлення деталей",
-  "Готові клеєні конструкції",
-  "Виробнича кооперація",
-  "Фахверк",
-  "Мономодуль",
-  "Skaut 25",
-  "Skaut 35",
-  "Skaut 50",
-  "Scandi 80",
-  "Мініготель",
-  "Блок охорони",
-  "Санітарно-технічний модуль",
-  "Інше модульне рішення",
-  "Каркасний будинок 93 м²",
-  "Каркасний будинок 77 м²",
-  "Каркасний домокомплект",
-  "Індивідуальний проєкт",
-] as const;
+export const productModelsByDirection: Record<ProductDirection, readonly string[]> = {
+  "Покрівельні ферми з МЗП": [],
+  "Клеєний брус і конструкції": ["Фахверк"],
+  "Мономодулі": ["Санітарно-технічний модуль"],
+  "Модульні будинки": [
+    "Skaut 25",
+    "Skaut 35",
+    "Skaut 50",
+    "Scandi 80",
+    "Мініготель",
+    "Блок охорони",
+  ],
+  "Каркасні будинки 93 і 77 м²": [
+    "Каркасний будинок 93 м²",
+    "Каркасний будинок 77 м²",
+  ],
+  "Інше": [],
+};
+
+export const productModelOptions = Array.from(
+  new Set([...Object.values(productModelsByDirection).flat(), "Інше"]),
+);
+
+export function getProductModelOptions(direction: unknown) {
+  const normalizedDirection = normalizeProductDirection(direction);
+  const models = normalizedDirection ? productModelsByDirection[normalizedDirection] : [];
+
+  return [...models, "Інше"];
+}
 
 function cleanValue(value: unknown) {
   return typeof value === "string" ? value.trim() : "";

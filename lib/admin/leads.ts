@@ -1771,6 +1771,7 @@ export async function updateAdminLeadWorkingFields({
   productInterest,
   productInterestOther,
   projectType,
+  projectTypeOther,
   scale,
   location,
   timeline,
@@ -1787,6 +1788,7 @@ export async function updateAdminLeadWorkingFields({
   productInterest: unknown;
   productInterestOther: unknown;
   projectType: unknown;
+  projectTypeOther: unknown;
   scale: unknown;
   location: unknown;
   timeline: unknown;
@@ -1822,6 +1824,15 @@ export async function updateAdminLeadWorkingFields({
     nextProductInterest === "Інше",
     "Product interest",
   );
+  const nextProjectType = cleanString(projectType, 220);
+  const nextProjectTypeOther = cleanRequiredOtherDetail(
+    projectTypeOther,
+    nextProjectType === "Інше",
+    "Product model",
+  );
+  const resolvedProjectType = nextProjectType === "Інше"
+    ? `Інше: ${nextProjectTypeOther}`
+    : nextProjectType;
 
   if (!nextStatus || !allowedLeadStatuses.has(nextStatus)) {
     throw new Error("Invalid lead status");
@@ -1848,7 +1859,7 @@ export async function updateAdminLeadWorkingFields({
   const after = {
     product_interest: nextProductInterest,
     product_interest_other: nextProductInterestOther,
-    project_type: cleanString(projectType, 220),
+    project_type: resolvedProjectType,
     scale: cleanString(scale, 220),
     location: cleanString(location, 220),
     timeline: cleanString(timeline, 220),
@@ -2332,6 +2343,7 @@ export async function createManualAdminLead({
   productInterest,
   productInterestOther,
   projectType,
+  projectTypeOther,
   scale,
   location,
   timeline,
@@ -2358,6 +2370,7 @@ export async function createManualAdminLead({
   productInterest: unknown;
   productInterestOther: unknown;
   projectType: unknown;
+  projectTypeOther: unknown;
   scale: unknown;
   location: unknown;
   timeline: unknown;
@@ -2430,6 +2443,15 @@ export async function createManualAdminLead({
     cleanProductInterest === "Інше",
     "Product interest",
   );
+  const cleanProjectType = cleanString(projectType, 220);
+  const cleanProjectTypeOther = cleanRequiredOtherDetail(
+    projectTypeOther,
+    cleanProjectType === "Інше",
+    "Product model",
+  );
+  const resolvedProjectType = cleanProjectType === "Інше"
+    ? `Інше: ${cleanProjectTypeOther}`
+    : cleanProjectType;
 
   const normalizedPhone = cleanPhone ? normalizeContactValue("phone", cleanPhone) : null;
   const normalizedEmail = cleanEmail ? normalizeContactValue("email", cleanEmail) : null;
@@ -2545,7 +2567,7 @@ export async function createManualAdminLead({
     initial_channel: "admin",
     product_interest: cleanProductInterest,
     product_interest_other: cleanProductInterestOther,
-    project_type: cleanString(projectType, 220),
+    project_type: resolvedProjectType,
     scale: cleanString(scale, 220),
     location: cleanString(location, 220),
     timeline: cleanString(timeline, 220),

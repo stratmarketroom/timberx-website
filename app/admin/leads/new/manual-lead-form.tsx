@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { productDirectionOptions, productModelOptions } from "@/lib/product-catalog";
+import { getProductModelOptions, productDirectionOptions } from "@/lib/product-catalog";
 import type { AdminClientLookupCandidate } from "@/lib/admin/leads";
 import { createManualLeadAction, lookupManualClientAction } from "./actions";
 
@@ -144,6 +144,7 @@ export function ManualLeadForm() {
   const [relationshipStatus, setRelationshipStatus] = useState("");
   const [sourceKind, setSourceKind] = useState("");
   const [productInterest, setProductInterest] = useState("");
+  const [projectType, setProjectType] = useState("");
   const [contacts, setContacts] = useState({ phone: "", email: "", telegram: "", viber: "" });
   const [candidates, setCandidates] = useState<AdminClientLookupCandidate[] | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -245,17 +246,37 @@ export function ManualLeadForm() {
             </select>
           </FormField>
           <FormField label="Напрям" note="Визначає план продажів у Leeloo та групу у звітах.">
-            <select name="productInterest" required value={productInterest} onChange={(event) => setProductInterest(event.target.value)} className={selectClass}>
+            <select
+              name="productInterest"
+              required
+              value={productInterest}
+              onChange={(event) => {
+                setProductInterest(event.target.value);
+                setProjectType("");
+              }}
+              className={selectClass}
+            >
               <option value="">Оберіть напрям</option>
               {productDirectionOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
           </FormField>
           {sourceKind === "other" ? <OtherField name="sourceKindOther" label="Уточніть джерело" /> : null}
           {productInterest === "Інше" ? <OtherField name="productInterestOther" label="Уточніть напрям" /> : null}
-          <FormField label="Продукт / модель" note="Оберіть зі списку або введіть власний варіант.">
-            <input name="projectType" list="product-model-options" className={inputClass} />
-            <datalist id="product-model-options">{productModelOptions.map((option) => <option key={option} value={option} />)}</datalist>
+          <FormField label="Продукт / модель" note="Список залежить від вибраного напряму.">
+            <select
+              name="projectType"
+              value={projectType}
+              onChange={(event) => setProjectType(event.target.value)}
+              disabled={!productInterest}
+              className={selectClass}
+            >
+              <option value="">{productInterest ? "Не визначено" : "Спочатку оберіть напрям"}</option>
+              {getProductModelOptions(productInterest).map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
           </FormField>
+          {projectType === "Інше" ? <OtherField name="projectTypeOther" label="Уточніть продукт / модель" /> : null}
           <FormField label="Масштаб / кількість">
             <input name="scale" placeholder="Наприклад: 3 модулі або 300 м²" className={inputClass} />
           </FormField>

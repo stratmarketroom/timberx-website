@@ -630,6 +630,18 @@ function ContactPanel({ contacts }: { contacts: AdminContact[] }) {
 }
 
 function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
+  const storedProjectType = lead.projectType ?? lead.quiz?.projectTitle ?? "";
+  const selectedProjectType = productModelOptions.includes(storedProjectType)
+    ? storedProjectType
+    : storedProjectType
+      ? "Інше"
+      : "";
+  const projectTypeOther = storedProjectType.startsWith("Інше:")
+    ? storedProjectType.slice("Інше:".length).trim()
+    : selectedProjectType === "Інше"
+      ? storedProjectType
+      : "";
+
   return (
     <form action={updateLeadAction} className="grid gap-4">
       <input type="hidden" name="publicId" value={lead.publicId} />
@@ -673,18 +685,16 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
             className={inputClass}
           />
         </FormField>
-        <FormField label="Продукт / модель" note="Конкретна модель або рішення всередині напряму; можна ввести власний варіант.">
-          <input
-            name="projectType"
-            list="lead-product-model-options"
-            defaultValue={lead.projectType ?? lead.quiz?.projectTitle ?? ""}
-            className={inputClass}
-          />
-          <datalist id="lead-product-model-options">
+        <FormField label="Продукт / модель" note="Лише актуальні продукти й моделі TimberX.">
+          <select name="projectType" defaultValue={selectedProjectType} className={selectClass}>
+            <option value="">Не визначено</option>
             {productModelOptions.map((option) => (
-              <option key={option} value={option} />
+              <option key={option} value={option}>{option}</option>
             ))}
-          </datalist>
+          </select>
+        </FormField>
+        <FormField label="Уточнення продукту / моделі" note="Обов’язково, якщо вибрано «Інше».">
+          <input name="projectTypeOther" defaultValue={projectTypeOther} className={inputClass} />
         </FormField>
         <FormField label="Масштаб / кількість">
           <input name="scale" defaultValue={lead.scale ?? ""} className={inputClass} />
