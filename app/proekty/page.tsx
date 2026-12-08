@@ -19,7 +19,6 @@ const bodyClass = "font-['Inter',_Arial,_sans-serif]";
 const categories = [
   { label: "модульні будинки", href: "#modular-projects", isAvailable: true },
   { label: "каркасні будинки", href: "#frame-projects", isAvailable: true },
-  { label: "фахверкові будинки", href: "/fakhverkovi-budynky/", isAvailable: false },
   { label: "готельні модулі", href: "#modular-projects", isAvailable: true },
   { label: "сервісні модулі", href: "#modular-projects", isAvailable: true },
   { label: "громадські об'єкти", href: "#modular-projects", isAvailable: true },
@@ -28,7 +27,7 @@ const categories = [
 export const metadata: Metadata = {
   title: "Типові проєкти TimberX | Каталог будинків і модулів",
   description:
-    "Загальний каталог типових проєктів TimberX: модульні будинки, майбутні каркасні та фахверкові рішення, готельні й сервісні формати для B2B та B2G задач.",
+    "Загальний каталог типових проєктів TimberX: модульні та каркасні будинки, готельні й сервісні формати для B2B та B2G задач.",
   alternates: {
     canonical: "/proekty/",
   },
@@ -111,8 +110,8 @@ export default function ProjectsCatalogPage() {
             <p className={`${bodyClass} mt-6 max-w-4xl text-base leading-8 text-white/78 md:text-lg`}>
               Єдиний каталог базових форматів TimberX для девелоперів, громад,
               орендного бізнесу, котеджних містечок і сервісної інфраструктури.
-              Зараз тут зібрані модульні проєкти, а далі каталог можна
-              доповнювати каркасними та фахверковими рішеннями.
+              Тут зібрані модульні «Скаути», каркасні будинки та інші готові
+              формати, які можна адаптувати під задачу замовника.
             </p>
           </div>
         </div>

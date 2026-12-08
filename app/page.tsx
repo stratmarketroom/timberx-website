@@ -15,7 +15,6 @@ import {
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
 const cardHeadingClass = `${headingClass} text-[1.7rem] leading-[1.04] text-white sm:text-[2rem]`;
-const groupHeadingClass = `${headingClass} text-[1.9rem] leading-[1.08] text-white`;
 
 const navItems = [
   { label: "Продукти", href: "#products" },
@@ -30,8 +29,6 @@ const productMenuItems = [
   { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
-  { label: "Санітарно-технічні модулі", href: "/sanitarni-moduli/" },
-  { label: "Фахверкові будинки", href: "/fakhverkovi-budynky/" },
 ];
 const solutionMenuItems = [
   { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
@@ -45,8 +42,6 @@ const footerProductPages = [
   { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
-  { label: "Санітарно-технічні модулі", href: "/sanitarni-moduli/" },
-  { label: "Фахверкові будинки", href: "/fakhverkovi-budynky/" },
 ];
 const footerSolutionPages = [
   { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
@@ -138,67 +133,53 @@ const audiences: Array<{
 const products = [
   {
     imageSrc: "/images/products/icon-fermy-mzp.png",
-    title: "Ферми з металозубчастими пластинами",
-    description: "Проєктування та виробництво готових комплектів покрівлі за 7–14 робочих днів",
+    number: "01",
+    title: "Ферми на МЗП",
+    description:
+      "Проєктування та виробництво готових комплектів покрівлі за 7–14 робочих днів.",
     href: "/derevyani-fermy-mzp/",
+    cta: "Детальніше про ферми",
+    span: "lg:col-span-6",
   },
   {
     imageSrc: "/images/products/icon-kleyeni-konstruktsii.png",
+    number: "02",
     title: "Клеєний брус і конструкції",
-    description: "Обробка бруса, виробнича кооперація та готові інженерні конструкції",
+    description:
+      "Обробка бруса, виробнича кооперація та виготовлення готових інженерних конструкцій.",
     href: "/kleyeni-konstruktsii/",
+    cta: "Детальніше про клеєний брус",
+    span: "lg:col-span-6",
   },
   {
-    imageSrc: "/images/products/monomodules-timberx-v1.jpg",
-    title: "Мономодулі",
-    description: "Один конструктив для маленького будинку, сауни або мініофісу з терасою",
+    imageSrc: "/images/products/icon-modulni-budynky.png",
+    number: "03",
+    title: "Мономодулі та модульні рішення",
+    description:
+      "Один конструктив для компактних будинків, саун, мініофісів та інших модульних об’єктів.",
     href: "/modulni-budynky/",
+    cta: "Детальніше про модульні рішення",
+    span: "lg:col-span-4",
   },
   {
     imageSrc: "/images/products/icon-karkasno-panelni.png",
-    title: "Каркасно-модульні будинки",
-    description: "Енергоефективні будинки для швидкого серійного будівництва",
-    href: "/karkasno-panelni-budynky/",
-  },
-  {
-    imageSrc: "/images/products/icon-modulni-budynky.png",
-    title: "Модульні будинки",
+    number: "04",
+    title: "Каркасні будинки 93 і 77 м²",
     description:
-      "Коробка або розширена заводська готовність. Виробництво 30–60 днів, монтаж виконує підрядник замовника",
-    href: "/modulni-budynky/",
+      "Енергоефективні будинки заводської готовності для швидкого та серійного будівництва.",
+    href: "/karkasno-panelni-budynky/",
+    cta: "Детальніше про каркасні будинки",
+    span: "lg:col-span-4",
   },
   {
-    imageSrc: "/images/products/icon-sanitarni-moduli.png",
-    title: "Санітарно-технічні модулі",
-    description: "Готові санітарні блоки для житлових, соціальних і комерційних проєктів",
-    href: "/sanitarni-moduli/",
-  },
-  {
-    imageSrc: "/images/products/icon-fakhverk.png",
-    title: "Фахверкові будинки",
-    description: "Сучасні будинки з великими відкритими просторами",
-    href: "/fakhverkovi-budynky/",
-  },
-];
-
-const productGroups = [
-  {
-    title: "Інженерні\nконструкції",
-    imageSrc: "/images/products/icon-fermy-mzp.png",
-    imageKind: "icon" as const,
-    items: [products[0], products[1]],
-  },
-  {
-    title: "Мономодулі та будинки",
-    imageSrc: "/images/products/monomodules-timberx-v1.jpg",
-    imageKind: "photo" as const,
-    items: [products[2], products[3], products[6]],
-  },
-  {
-    title: "Модульні\nрішення",
-    imageSrc: "/images/products/icon-modulni-budynky.png",
-    imageKind: "icon" as const,
-    items: [products[4], products[5]],
+    imageSrc: null,
+    number: "05",
+    title: "Модульні «Скаути» та інші проєкти",
+    description:
+      "Skaut 25, Skaut 35, Skaut 50, Scandi 80, мініготелі та інші готові формати.",
+    href: "/proekty/",
+    cta: "Переглянути всі проєкти",
+    span: "lg:col-span-4",
   },
 ];
 
@@ -593,80 +574,61 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="relative mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {productGroups.map((group) => (
-                <div
-                  key={group.title}
-                  className="group relative flex h-full flex-col overflow-hidden border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(43,46,50,0.96))] p-5 transition duration-200 hover:-translate-y-1 hover:border-[#F2994A]/28 hover:shadow-[0_30px_80px_rgba(0,0,0,0.24)]"
+            <div className="relative mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12">
+              {products.map((product) => (
+                <article
+                  key={product.title}
+                  className={`group relative flex min-h-[31rem] flex-col overflow-hidden border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.055),rgba(43,46,50,0.96))] p-5 transition duration-200 hover:-translate-y-1 hover:border-[#F2994A]/30 hover:shadow-[0_30px_80px_rgba(0,0,0,0.24)] ${product.span}`}
                 >
                   <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgba(242,153,74,0),rgba(242,153,74,0.5),rgba(242,153,74,0))]" />
-                  <div className="relative mb-6 aspect-[16/10] overflow-hidden border border-[#F2994A]/22 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(38,42,46,0.9))]">
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(242,153,74,0.12),transparent_32%)] opacity-90 transition duration-200 group-hover:opacity-100" />
-                    <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0))]" />
-                    <div className="absolute inset-x-5 top-4 h-px bg-[#F2994A]/14" />
-                    <div className="absolute inset-y-5 left-5 w-px bg-[#F2994A]/10" />
-                    <div className="absolute right-5 top-5 h-1.5 w-1.5 rounded-full bg-[#F2994A]/55 blur-[1px]" />
-                    <div className="absolute inset-0 p-2">
-                      <div className="absolute inset-0 bg-[radial-gradient(circle,rgba(242,153,74,0.18)_0%,rgba(242,153,74,0.08)_26%,transparent_58%)] opacity-75 blur-[12px]" />
+
+                  {product.imageSrc ? (
+                    <div className="relative mb-6 h-52 overflow-hidden border border-[#F2994A]/20 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(38,42,46,0.9))] sm:h-60">
+                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(242,153,74,0.2)_0%,rgba(242,153,74,0.07)_34%,transparent_70%)] opacity-80" />
+                      <div className="absolute inset-x-5 top-4 h-px bg-[#F2994A]/14" />
+                      <div className="absolute inset-y-5 left-5 w-px bg-[#F2994A]/10" />
+                      <div className="absolute right-5 top-5 h-1.5 w-1.5 rounded-full bg-[#F2994A]/55 blur-[1px]" />
                       <Image
-                        src={group.imageSrc}
-                        alt={group.title}
+                        src={product.imageSrc}
+                        alt={product.title}
                         fill
-                        className={`relative opacity-95 transition duration-300 group-hover:scale-[1.03] ${
-                          group.imageKind === "photo"
-                            ? "object-cover"
-                            : "object-contain p-2"
-                        }`}
-                        style={
-                          group.imageKind === "photo"
-                            ? undefined
-                            : {
-                                filter:
-                                  "brightness(0) saturate(100%) invert(73%) sepia(46%) saturate(1528%) hue-rotate(339deg) brightness(101%) contrast(92%)",
-                              }
-                        }
-                        sizes="(min-width: 1280px) 360px, (min-width: 768px) 50vw, 100vw"
+                        className="object-contain p-3 opacity-95 transition duration-300 group-hover:scale-[1.035]"
+                        style={{
+                          filter:
+                            "brightness(0) saturate(100%) invert(73%) sepia(46%) saturate(1528%) hue-rotate(339deg) brightness(101%) contrast(92%)",
+                        }}
+                        sizes="(min-width: 1024px) 46vw, (min-width: 768px) 50vw, 100vw"
                       />
-                      {group.imageKind === "photo" ? (
-                        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(27,29,31,0.02),rgba(27,29,31,0.28))]" />
-                      ) : null}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="relative mb-6 flex h-52 flex-col justify-between overflow-hidden border border-[#F2994A]/20 bg-[radial-gradient(circle_at_78%_18%,rgba(242,153,74,0.2),transparent_34%),linear-gradient(145deg,rgba(242,153,74,0.11),rgba(255,255,255,0.025))] p-6 sm:h-60">
+                      <span className={`${headingClass} text-[4.5rem] leading-none text-[#F2994A]/72 sm:text-[5.5rem]`}>
+                        {product.number}
+                      </span>
+                      <p className="max-w-[18rem] text-sm font-semibold uppercase leading-6 tracking-[0.16em] text-white/58">
+                        Skaut 25 · Skaut 35 · Skaut 50 · Scandi 80
+                      </p>
+                    </div>
+                  )}
 
-                  <h3 className={`${groupHeadingClass} whitespace-pre-line transition group-hover:text-[#F2994A]`}>
-                    {group.title}
-                  </h3>
-
-                  <div className="mt-5 grid gap-4 auto-rows-fr">
-                    {group.items.map((item, itemIndex) => {
-                      const needsExtraGap =
-                        group.title === "Інженерні конструкції" ||
-                        group.title === "Модульні рішення";
-                      return (
-                      <div
-                        key={item.title}
-                        className={`flex h-full min-h-[19rem] flex-col rounded-[14px] border p-4 transition duration-200 ${
-                          itemIndex === 0
-                            ? "border-[#F2994A]/18 bg-[linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.035))]"
-                            : "border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.025))]"
-                        } group-hover:border-[#F2994A]/24`}
-                      >
-                        <h4 className={`${headingClass} min-h-[3.6rem] text-xl leading-tight text-white`}>
-                          {item.title}
-                        </h4>
-                        <p className={`${needsExtraGap ? "mt-5" : "mt-3"} min-h-[6.6rem] text-base leading-7 text-white/78`}>
-                          {item.description}
-                        </p>
-                        <Link
-                          href={item.href}
-                          className="mt-auto inline-flex min-h-10 w-full items-center justify-center rounded-[10px] border border-[#F2994A]/24 bg-[rgba(242,153,74,0.12)] px-4 py-2.5 text-center text-sm font-semibold text-[#F6C08A] transition hover:border-[#F2994A]/48 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
-                        >
-                          {`Детальніше про ${item.title.toLowerCase()}`}
-                        </Link>
-                      </div>
-                    )})}
+                  <div className="flex items-start justify-between gap-5">
+                    <h3 className={`${headingClass} max-w-[28rem] text-[1.65rem] leading-[1.1] text-white transition group-hover:text-[#F2994A] sm:text-[1.85rem]`}>
+                      {product.title}
+                    </h3>
+                    <span className="pt-1 text-xs font-semibold tracking-[0.2em] text-[#F2994A]/76">
+                      {product.number}
+                    </span>
                   </div>
-                </div>
+                  <p className="mt-4 max-w-[42rem] text-base leading-7 text-white/72">
+                    {product.description}
+                  </p>
+                  <Link
+                    href={product.href}
+                    className="mt-auto inline-flex min-h-11 w-full items-center justify-center rounded-[10px] border border-[#F2994A]/26 bg-[rgba(242,153,74,0.11)] px-4 py-2.5 text-center text-sm font-semibold text-[#F6C08A] transition hover:border-[#F2994A]/48 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
+                  >
+                    {product.cta}
+                  </Link>
+                </article>
               ))}
             </div>
           </div>

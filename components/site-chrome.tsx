@@ -17,8 +17,6 @@ const productMenuItems = [
   { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
-  { label: "Санітарно-технічні модулі", href: "/sanitarni-moduli/" },
-  { label: "Фахверкові будинки", href: "/fakhverkovi-budynky/" },
 ];
 const solutionMenuItems = [
   { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
@@ -32,8 +30,6 @@ const footerProductPages = [
   { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
-  { label: "Санітарно-технічні модулі", href: "/sanitarni-moduli/" },
-  { label: "Фахверкові будинки", href: "/fakhverkovi-budynky/" },
 ];
 const footerSolutionPages = [
   { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
