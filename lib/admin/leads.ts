@@ -42,6 +42,8 @@ export type AdminLead = {
   timeline: string | null;
   proposalAmount: number | null;
   proposalCurrency: string | null;
+  specialTermsValue: number | null;
+  specialTermsUnit: string | null;
   wonAmount: number | null;
   wonCurrency: string | null;
   client: {
@@ -400,6 +402,24 @@ function cleanCurrency(value: unknown) {
   return currency;
 }
 
+const allowedSpecialTermsUnits = new Set(["percent", "UAH", "EUR", "USD"]);
+
+function normalizeSpecialTermsUnit(value: unknown) {
+  const rawUnit = cleanString(value, 7);
+
+  if (!rawUnit) {
+    return null;
+  }
+
+  const unit = rawUnit.toLowerCase() === "percent" ? "percent" : rawUnit.toUpperCase();
+
+  if (!allowedSpecialTermsUnits.has(unit)) {
+    throw new Error("Invalid special terms unit");
+  }
+
+  return unit;
+}
+
 function normalizeContactValue(contactType: string, value: string) {
   if (contactType === "email") {
     return value.toLowerCase();
@@ -456,7 +476,7 @@ async function createLeadPublicId() {
 function createLeadParams(searchParams: AdminLeadSearchParams) {
   const params = new URLSearchParams({
     select:
-      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
     order: "created_at.desc",
     limit: "50",
   });
@@ -968,6 +988,8 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
         timeline: asString(row.timeline),
         proposalAmount: asMoneyAmount(row.proposal_amount),
         proposalCurrency: asString(row.proposal_currency),
+        specialTermsValue: asMoneyAmount(row.special_terms_value),
+        specialTermsUnit: asString(row.special_terms_unit),
         wonAmount: asMoneyAmount(row.won_amount),
         wonCurrency: asString(row.won_currency),
         client: {
@@ -1037,7 +1059,7 @@ export async function getAdminLeadDetails(publicId: string) {
     "leads",
     new URLSearchParams({
       select:
-        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
       public_id: `eq.${publicId}`,
       limit: "1",
     }),
@@ -1259,6 +1281,8 @@ export async function getAdminLeadDetails(publicId: string) {
     timeline: asString(leadRow.timeline),
     proposalAmount: asMoneyAmount(leadRow.proposal_amount),
     proposalCurrency: asString(leadRow.proposal_currency),
+    specialTermsValue: asMoneyAmount(leadRow.special_terms_value),
+    specialTermsUnit: asString(leadRow.special_terms_unit),
     wonAmount: asMoneyAmount(leadRow.won_amount),
     wonCurrency: asString(leadRow.won_currency),
     client: {
@@ -1779,6 +1803,8 @@ export async function updateAdminLeadWorkingFields({
   priority,
   proposalAmount,
   proposalCurrency,
+  specialTermsValue,
+  specialTermsUnit,
   wonAmount,
   wonCurrency,
   note,
@@ -1796,6 +1822,8 @@ export async function updateAdminLeadWorkingFields({
   priority: unknown;
   proposalAmount?: unknown;
   proposalCurrency?: unknown;
+  specialTermsValue?: unknown;
+  specialTermsUnit?: unknown;
   wonAmount?: unknown;
   wonCurrency?: unknown;
   note?: unknown;
@@ -1811,6 +1839,10 @@ export async function updateAdminLeadWorkingFields({
   const nextPriority = cleanString(priority, 40);
   const nextProposalAmount = cleanMoneyAmount(proposalAmount);
   const nextProposalCurrency = nextProposalAmount === null ? null : cleanCurrency(proposalCurrency) ?? "UAH";
+  const nextSpecialTermsValue = cleanMoneyAmount(specialTermsValue);
+  const nextSpecialTermsUnit = nextSpecialTermsValue === null
+    ? null
+    : normalizeSpecialTermsUnit(specialTermsUnit) ?? "percent";
   const nextWonAmount = cleanMoneyAmount(wonAmount);
   const nextWonCurrency = nextWonAmount === null ? null : cleanCurrency(wonCurrency) ?? "UAH";
   const nextProductInterest = canonicalizeProductDirection(cleanString(productInterest, 220));
@@ -1834,6 +1866,10 @@ export async function updateAdminLeadWorkingFields({
     ? `Інше: ${nextProjectTypeOther}`
     : nextProjectType;
 
+  if (nextSpecialTermsUnit === "percent" && nextSpecialTermsValue !== null && nextSpecialTermsValue > 100) {
+    throw new Error("Percent special terms cannot exceed 100");
+  }
+
   if (!nextStatus || !allowedLeadStatuses.has(nextStatus)) {
     throw new Error("Invalid lead status");
   }
@@ -1853,6 +1889,8 @@ export async function updateAdminLeadWorkingFields({
     priority: lead.priority,
     proposal_amount: lead.proposalAmount,
     proposal_currency: lead.proposalCurrency,
+    special_terms_value: lead.specialTermsValue,
+    special_terms_unit: lead.specialTermsUnit,
     won_amount: lead.wonAmount,
     won_currency: lead.wonCurrency,
   };
@@ -1867,6 +1905,8 @@ export async function updateAdminLeadWorkingFields({
     priority: nextPriority,
     proposal_amount: nextProposalAmount,
     proposal_currency: nextProposalCurrency,
+    special_terms_value: nextSpecialTermsValue,
+    special_terms_unit: nextSpecialTermsUnit,
     won_amount: nextWonAmount,
     won_currency: nextWonCurrency,
   };
@@ -2351,6 +2391,8 @@ export async function createManualAdminLead({
   priority,
   proposalAmount,
   proposalCurrency,
+  specialTermsValue,
+  specialTermsUnit,
   wonAmount,
   wonCurrency,
   note,
@@ -2378,6 +2420,8 @@ export async function createManualAdminLead({
   priority: unknown;
   proposalAmount: unknown;
   proposalCurrency: unknown;
+  specialTermsValue: unknown;
+  specialTermsUnit: unknown;
   wonAmount: unknown;
   wonCurrency: unknown;
   note: unknown;
@@ -2396,6 +2440,10 @@ export async function createManualAdminLead({
   const cleanSourceKind = cleanString(sourceKind, 80);
   const cleanProposalAmount = cleanMoneyAmount(proposalAmount);
   const cleanProposalCurrency = cleanProposalAmount === null ? null : cleanCurrency(proposalCurrency) ?? "UAH";
+  const cleanSpecialTermsValue = cleanMoneyAmount(specialTermsValue);
+  const cleanSpecialTermsUnit = cleanSpecialTermsValue === null
+    ? null
+    : normalizeSpecialTermsUnit(specialTermsUnit) ?? "percent";
   const cleanWonAmount = cleanMoneyAmount(wonAmount);
   const cleanWonCurrency = cleanWonAmount === null ? null : cleanCurrency(wonCurrency) ?? "UAH";
 
@@ -2452,6 +2500,10 @@ export async function createManualAdminLead({
   const resolvedProjectType = cleanProjectType === "Інше"
     ? `Інше: ${cleanProjectTypeOther}`
     : cleanProjectType;
+
+  if (cleanSpecialTermsUnit === "percent" && cleanSpecialTermsValue !== null && cleanSpecialTermsValue > 100) {
+    throw new Error("Percent special terms cannot exceed 100");
+  }
 
   const normalizedPhone = cleanPhone ? normalizeContactValue("phone", cleanPhone) : null;
   const normalizedEmail = cleanEmail ? normalizeContactValue("email", cleanEmail) : null;
@@ -2575,6 +2627,8 @@ export async function createManualAdminLead({
     priority: cleanPriority,
     proposal_amount: cleanProposalAmount,
     proposal_currency: cleanProposalCurrency,
+    special_terms_value: cleanSpecialTermsValue,
+    special_terms_unit: cleanSpecialTermsUnit,
     won_amount: cleanWonAmount,
     won_currency: cleanWonCurrency,
   });

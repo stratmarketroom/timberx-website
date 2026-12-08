@@ -59,6 +59,11 @@ const currencyLabels: Record<string, string> = {
   USD: "$ - долар",
 };
 
+const specialTermsUnitLabels: Record<string, string> = {
+  percent: "% - відсотки",
+  ...currencyLabels,
+};
+
 const contactLabels: Record<string, string> = {
   phone: "телефоном",
   email: "email",
@@ -304,6 +309,14 @@ export function ManualLeadForm() {
               <select name="wonCurrency" defaultValue="UAH" className={selectClass}>{Object.entries(currencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
             </div>
           </FormField>
+          <div className="md:col-span-2">
+            <FormField label="Спецумови" note="Фіксуються окремо й поки не змінюють суму КП або виграної угоди.">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px]">
+                <input name="specialTermsValue" type="number" min="0" step="0.01" placeholder="0.00" className={inputClass} />
+                <select name="specialTermsUnit" defaultValue="percent" className={selectClass}>{Object.entries(specialTermsUnitLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+              </div>
+            </FormField>
+          </div>
         </div>
       </section>
 

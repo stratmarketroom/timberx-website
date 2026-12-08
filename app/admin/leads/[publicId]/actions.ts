@@ -157,6 +157,8 @@ export async function updateLeadAction(formData: FormData) {
     priority: formData.get("priority"),
     proposalAmount: formData.get("proposalAmount"),
     proposalCurrency: formData.get("proposalCurrency"),
+    specialTermsValue: formData.get("specialTermsValue"),
+    specialTermsUnit: formData.get("specialTermsUnit"),
     wonAmount: formData.get("wonAmount"),
     wonCurrency: formData.get("wonCurrency"),
     note: formData.get("note"),

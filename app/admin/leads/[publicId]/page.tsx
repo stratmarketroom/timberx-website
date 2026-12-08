@@ -152,6 +152,11 @@ const currencyOptionLabels: Record<string, string> = {
   USD: "$ - долар",
 };
 
+const specialTermsUnitLabels: Record<string, string> = {
+  percent: "% - відсотки",
+  ...currencyOptionLabels,
+};
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { publicId } = await params;
 
@@ -201,6 +206,20 @@ function formatMoney(amount: number | null, currency: string | null) {
   return new Intl.NumberFormat("uk-UA", {
     maximumFractionDigits: 2,
   }).format(amount) + ` ${currencyLabels[currency ?? "UAH"] ?? "UA"}`;
+}
+
+function formatSpecialTerms(value: number | null, unit: string | null) {
+  if (value === null) {
+    return "Не вказано";
+  }
+
+  const formattedValue = new Intl.NumberFormat("uk-UA", {
+    maximumFractionDigits: 2,
+  }).format(value);
+
+  return unit === "percent"
+    ? `${formattedValue} %`
+    : `${formattedValue} ${currencyLabels[unit ?? "UAH"] ?? unit ?? "UA"}`;
 }
 
 function formatAdminActor(value: string | null | undefined) {
@@ -749,9 +768,30 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
               </select>
             </div>
           </FormField>
+          <div className="md:col-span-2">
+            <FormField label="Спецумови" note="Фіксуються окремо й поки не змінюють суму КП або виграної угоди.">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px]">
+                <input
+                  name="specialTermsValue"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  defaultValue={lead.specialTermsValue ?? ""}
+                  placeholder="0.00"
+                  className={inputClass}
+                />
+                <select name="specialTermsUnit" defaultValue={lead.specialTermsUnit ?? "percent"} className={selectClass}>
+                  {Object.entries(specialTermsUnitLabels).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            </FormField>
+          </div>
         </div>
-        <div className="mt-4 grid gap-3 text-base font-semibold text-[#6F675E] md:grid-cols-2">
+        <div className="mt-4 grid gap-3 text-base font-semibold text-[#6F675E] md:grid-cols-3">
           <p>КП: {formatMoney(lead.proposalAmount, lead.proposalCurrency)}</p>
+          <p>Спецумови: {formatSpecialTerms(lead.specialTermsValue, lead.specialTermsUnit)}</p>
           <p>Виграна угода: {formatMoney(lead.wonAmount, lead.wonCurrency)}</p>
         </div>
       </div>
