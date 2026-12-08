@@ -1238,12 +1238,18 @@ function getEventTitle(event: AdminLeadEvent) {
 
 function getManagerNotes(events: AdminLeadEvent[]) {
   return events
-    .filter((event) => event.type === "manager_note")
+    .filter((event) => event.type === "manager_note" || event.type === "manual_lead_created")
     .map((event) => ({
       id: event.id,
       createdAt: event.createdAt,
-      text: typeof event.metadata.text === "string" ? event.metadata.text : "",
-      actor: typeof event.metadata.actor === "string" ? event.metadata.actor : null,
+      text:
+        event.type === "manual_lead_created"
+          ? typeof event.metadata.note === "string" ? event.metadata.note : ""
+          : typeof event.metadata.text === "string" ? event.metadata.text : "",
+      actor:
+        typeof event.metadata.actor === "string"
+          ? event.metadata.actor
+          : typeof event.metadata.created_by === "string" ? event.metadata.created_by : null,
     }))
     .filter((note) => note.text);
 }
