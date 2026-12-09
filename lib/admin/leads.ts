@@ -29,6 +29,9 @@ export type AdminLead = {
   publicId: string;
   createdAt: string;
   updatedAt: string;
+  archivedAt: string | null;
+  archivedBy: string | null;
+  isArchived: boolean;
   status: string;
   priority: string;
   sourcePage: string | null;
@@ -476,10 +479,12 @@ async function createLeadPublicId() {
 function createLeadParams(searchParams: AdminLeadSearchParams) {
   const params = new URLSearchParams({
     select:
-      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
     order: "created_at.desc",
     limit: "50",
   });
+
+  params.set("archived_at", searchParams.archive === "archived" ? "not.is.null" : "is.null");
 
   if (searchParams.status) {
     params.set("status", `eq.${searchParams.status}`);
@@ -786,6 +791,7 @@ export type AdminLeadSearchParams = {
   priority?: string;
   channel?: string;
   q?: string;
+  archive?: "active" | "archived";
 };
 
 export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
@@ -975,6 +981,9 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
         publicId,
         createdAt,
         updatedAt,
+        archivedAt: asString(row.archived_at),
+        archivedBy: asString(row.archived_by),
+        isArchived: Boolean(asString(row.archived_at)),
         status,
         priority,
         sourcePage: asString(row.source_page),
@@ -1059,7 +1068,7 @@ export async function getAdminLeadDetails(publicId: string) {
     "leads",
     new URLSearchParams({
       select:
-        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
       public_id: `eq.${publicId}`,
       limit: "1",
     }),
@@ -1268,6 +1277,9 @@ export async function getAdminLeadDetails(publicId: string) {
     publicId,
     createdAt,
     updatedAt,
+    archivedAt: asString(leadRow.archived_at),
+    archivedBy: asString(leadRow.archived_by),
+    isArchived: Boolean(asString(leadRow.archived_at)),
     status,
     priority,
     sourcePage: asString(leadRow.source_page),
@@ -1995,6 +2007,46 @@ export async function updateAdminLeadStatus({
   });
 
   await syncAdminLeadDealToLeeloo(lead.publicId);
+
+  return { updated: true };
+}
+
+export async function setAdminLeadArchived({
+  publicId,
+  archived,
+  actorName,
+}: {
+  publicId: string;
+  archived: boolean;
+  actorName?: unknown;
+}) {
+  const lead = await getAdminLeadDetails(publicId);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  if (lead.isArchived === archived) {
+    return { updated: false };
+  }
+
+  const changedAt = new Date().toISOString();
+  const actor = cleanActorName(actorName);
+
+  await updateRows("leads", { id: lead.id }, {
+    archived_at: archived ? changedAt : null,
+    archived_by: archived ? actor : null,
+  });
+
+  await insertAdminEvent({
+    lead,
+    eventType: archived ? "lead_archived" : "lead_restored",
+    metadata: {
+      archived,
+      actor,
+      changed_at: changedAt,
+    },
+  });
 
   return { updated: true };
 }

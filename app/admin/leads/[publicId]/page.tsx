@@ -12,7 +12,7 @@ import {
 } from "@/lib/admin/leads";
 import { syncAdminLeadChatHistory } from "@/lib/integrations/leeloo-chat-sync";
 import { LeadProductFields } from "./lead-product-fields";
-import { loginAdmin, logoutAdmin } from "../actions";
+import { loginAdmin, logoutAdmin, setLeadArchivedAction } from "../actions";
 import {
   addContactAction,
   assignUnresolvedLeelooMessageAction,
@@ -268,6 +268,10 @@ function savedMessage(value: string | undefined) {
       return "Документ надіслано клієнту через Leeloo.";
     case "telegram-linked":
       return "Telegram-повідомлення прив'язано до цієї заявки.";
+    case "archived":
+      return "Заявку переміщено в архів. Дані та історію збережено.";
+    case "restored":
+      return "Заявку повернено в роботу.";
     default:
       return null;
   }
@@ -1164,6 +1168,10 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Клієнт відкрив Telegram";
     case "lead_updated":
       return "Оновлено заявку";
+    case "lead_archived":
+      return "Заявку переміщено в архів";
+    case "lead_restored":
+      return "Заявку повернено в роботу";
     case "client_updated":
       return "Оновлено клієнта";
     case "lead_client_reassigned":
@@ -1327,13 +1335,18 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
     <header className="border-b border-[#E1D7C8] pb-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <Link href="/admin/leads" className="text-base font-semibold text-[#6F675E] transition hover:text-[#A95815]">
-            ← До списку заявок
+          <Link href={lead.isArchived ? "/admin/leads?archive=archived" : "/admin/leads"} className="text-base font-semibold text-[#6F675E] transition hover:text-[#A95815]">
+            ← {lead.isArchived ? "До архіву" : "До списку заявок"}
           </Link>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <h1 className="text-4xl font-bold tracking-normal text-[#25201A]">{lead.publicId}</h1>
             <StatusBadge status={lead.status} />
             <PriorityBadge priority={lead.priority} />
+            {lead.isArchived ? (
+              <span className="inline-flex min-h-8 items-center rounded-[8px] border border-[#D8CFC2] bg-[#F4EFE8] px-2.5 text-xs font-bold text-[#5F5A54]">
+                В архіві
+              </span>
+            ) : null}
             {lead.unreadMessageCount > 0 ? (
               <span className="inline-flex min-h-9 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-3 text-sm font-bold text-[#8B4B13]">
                 Нових повідомлень: {lead.unreadMessageCount}
@@ -1345,6 +1358,16 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <form action={setLeadArchivedAction}>
+            <input type="hidden" name="publicId" value={lead.publicId} />
+            <input type="hidden" name="archived" value={lead.isArchived ? "false" : "true"} />
+            <button
+              type="submit"
+              className="h-12 rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-base font-bold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+            >
+              {lead.isArchived ? "Повернути в роботу" : "В архів"}
+            </button>
+          </form>
           {lead.leelooChat ? (
             <form
               action={`/admin/leads/${encodeURIComponent(lead.publicId)}/leeloo`}

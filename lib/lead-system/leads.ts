@@ -376,7 +376,7 @@ export async function createLeadFromQuiz(input: LeadRequestInput) {
 export async function findLeadByPublicId(publicId: string) {
   const rows = await selectSupabaseRows({
     table: "leads",
-    select: "id,public_id,client_id,source_page,source_cta,product_interest,project_type",
+    select: "id,public_id,client_id,source_page,source_cta,product_interest,project_type,archived_at",
     filters: {
       public_id: publicId,
     },
@@ -385,7 +385,12 @@ export async function findLeadByPublicId(publicId: string) {
 
   const row = rows[0];
 
-  if (!row || typeof row.id !== "string" || typeof row.client_id !== "string") {
+  if (
+    !row ||
+    row.archived_at != null ||
+    typeof row.id !== "string" ||
+    typeof row.client_id !== "string"
+  ) {
     return null;
   }
 

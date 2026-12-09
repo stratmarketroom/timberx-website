@@ -418,6 +418,7 @@ export async function getAdminDashboardMetrics(input?: {
     order: "created_at.desc",
     limit: "1000",
   });
+  leadParams.set("archived_at", "is.null");
   const leadRows = await selectRows("leads", leadParams);
   const allLeads = leadRows.map(mapLead).filter((lead): lead is DashboardLead => Boolean(lead));
   const leads = rangeStart

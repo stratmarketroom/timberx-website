@@ -4,7 +4,7 @@ import { getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigure
 import { getAdminLeads, type AdminContact, type AdminLead } from "@/lib/admin/leads";
 import { getProductDirectionLabel } from "@/lib/product-catalog";
 import { LeadsKanbanBoard } from "./kanban-board";
-import { loginAdmin, logoutAdmin, updateLeadStatusFromList } from "./actions";
+import { loginAdmin, logoutAdmin, setLeadArchivedAction, updateLeadStatusFromList } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -148,12 +148,14 @@ function createReturnTo({
   channel,
   q,
   view,
+  archive,
 }: {
   status?: string;
   priority?: string;
   channel?: string;
   q?: string;
   view?: string;
+  archive?: "active" | "archived";
 }) {
   const params = new URLSearchParams();
 
@@ -175,6 +177,10 @@ function createReturnTo({
 
   if (view === "kanban") {
     params.set("view", view);
+  }
+
+  if (archive === "archived") {
+    params.set("archive", "archived");
   }
 
   const query = params.toString();
@@ -232,28 +238,62 @@ function ContactList({ contacts }: { contacts: AdminContact[] }) {
 }
 
 function StatusControl({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
+  if (lead.isArchived) {
+    return (
+      <div className="grid gap-2">
+        <div className="flex min-h-12 items-center rounded-[9px] border border-[#D8CFC2] bg-[#F4EFE8] px-3 text-base font-semibold text-[#5F5A54]">
+          {labelFromMap(statusLabels, lead.status)}
+        </div>
+        <form action={setLeadArchivedAction}>
+          <input type="hidden" name="publicId" value={lead.publicId} />
+          <input type="hidden" name="returnTo" value={returnTo} />
+          <input type="hidden" name="archived" value="false" />
+          <button
+            type="submit"
+            className="h-10 w-full rounded-[8px] border border-[#F2994A]/45 bg-[#FFF0DF] px-3 text-sm font-bold text-[#A95815] transition hover:bg-[#F2994A] hover:text-[#25170B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+          >
+            Повернути в роботу
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
-    <form key={`${lead.publicId}-${lead.status}`} action={updateLeadStatusFromList} className="grid gap-2">
-      <input type="hidden" name="publicId" value={lead.publicId} />
-      <input type="hidden" name="returnTo" value={returnTo} />
-      <select
-        name="status"
-        defaultValue={lead.status}
-        className="h-12 w-full rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-3 text-base font-semibold text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
-      >
-        {Object.entries(statusLabels).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <button
-        type="submit"
-        className="h-10 rounded-[8px] border border-[#F2994A]/45 bg-[#FFF0DF] px-3 text-sm font-bold text-[#A95815] transition hover:bg-[#F2994A] hover:text-[#25170B]"
-      >
-        Зберегти
-      </button>
-    </form>
+    <div className="grid gap-2">
+      <form key={`${lead.publicId}-${lead.status}`} action={updateLeadStatusFromList} className="grid gap-2">
+        <input type="hidden" name="publicId" value={lead.publicId} />
+        <input type="hidden" name="returnTo" value={returnTo} />
+        <select
+          name="status"
+          defaultValue={lead.status}
+          className="h-12 w-full rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-3 text-base font-semibold text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
+        >
+          {Object.entries(statusLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          className="h-10 rounded-[8px] border border-[#F2994A]/45 bg-[#FFF0DF] px-3 text-sm font-bold text-[#A95815] transition hover:bg-[#F2994A] hover:text-[#25170B]"
+        >
+          Зберегти
+        </button>
+      </form>
+      <form action={setLeadArchivedAction}>
+        <input type="hidden" name="publicId" value={lead.publicId} />
+        <input type="hidden" name="returnTo" value={returnTo} />
+        <input type="hidden" name="archived" value="true" />
+        <button
+          type="submit"
+          className="h-10 w-full rounded-[8px] border border-[#D8CFC2] bg-white px-3 text-sm font-bold text-[#5F5A54] transition hover:border-[#F2994A]/55 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+        >
+          В архів
+        </button>
+      </form>
+    </div>
   );
 }
 
@@ -364,16 +404,19 @@ function Filters({
   channel,
   q,
   view,
+  archive,
 }: {
   status?: string;
   priority?: string;
   channel?: string;
   q?: string;
   view?: string;
+  archive?: "active" | "archived";
 }) {
   return (
     <form className="grid gap-3 rounded-[10px] border border-[#E1D7C8] bg-white p-4 lg:grid-cols-[1fr_190px_190px_190px_auto]">
       <input type="hidden" name="view" value={view ?? "list"} />
+      {archive === "archived" ? <input type="hidden" name="archive" value="archived" /> : null}
       <input
         name="q"
         defaultValue={q ?? ""}
@@ -423,6 +466,33 @@ function Filters({
         Знайти
       </button>
     </form>
+  );
+}
+
+function ScopeSwitcher({ archive }: { archive: "active" | "archived" }) {
+  return (
+    <nav aria-label="Стан заявок" className="flex flex-wrap gap-2">
+      <Link
+        href="/admin/leads"
+        className={`inline-flex h-12 items-center rounded-[9px] border px-5 text-lg font-bold transition ${
+          archive === "active"
+            ? "border-[#F2994A]/50 bg-[#FFF0DF] text-[#A95815]"
+            : "border-[#D8CFC2] bg-white text-[#5F5A54] hover:border-[#F2994A]/55 hover:text-[#A95815]"
+        }`}
+      >
+        Робочі заявки
+      </Link>
+      <Link
+        href="/admin/leads?archive=archived"
+        className={`inline-flex h-12 items-center rounded-[9px] border px-5 text-lg font-bold transition ${
+          archive === "archived"
+            ? "border-[#F2994A]/50 bg-[#FFF0DF] text-[#A95815]"
+            : "border-[#D8CFC2] bg-white text-[#5F5A54] hover:border-[#F2994A]/55 hover:text-[#A95815]"
+        }`}
+      >
+        Архів
+      </Link>
+    </nav>
   );
 }
 
@@ -603,13 +673,15 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const priority = firstValue(rawSearchParams.priority);
   const channel = firstValue(rawSearchParams.channel);
   const q = firstValue(rawSearchParams.q);
-  const view = firstValue(rawSearchParams.view) === "kanban" ? "kanban" : "list";
-  const returnTo = createReturnTo({ status, priority, channel, q, view });
+  const saved = firstValue(rawSearchParams.saved);
+  const archive = firstValue(rawSearchParams.archive) === "archived" ? "archived" : "active";
+  const view = archive === "active" && firstValue(rawSearchParams.view) === "kanban" ? "kanban" : "list";
+  const returnTo = createReturnTo({ status, priority, channel, q, view, archive });
   let leads: AdminLead[] = [];
   let errorMessage: string | null = null;
 
   try {
-    leads = await getAdminLeads({ status, priority, channel, q });
+    leads = await getAdminLeads({ status, priority, channel, q, archive });
   } catch (error) {
     errorMessage = error instanceof Error ? error.message : "Не вдалося отримати заявки.";
   }
@@ -624,7 +696,9 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
             </p>
             <h1 className="mt-2 text-4xl font-bold tracking-normal">Заявки</h1>
             <p className="mt-2 max-w-3xl text-lg leading-8 text-[#6F675E]">
-              Робочий список для менеджерів: хто звернувся, що потрібно, як звʼязатися і який наступний крок.
+              {archive === "archived"
+                ? "Архівні заявки зберігають клієнта, історію, файли та зв’язок із Leeloo. Їх можна повернути в роботу."
+                : "Робочий список для менеджерів: хто звернувся, що потрібно, як звʼязатися і який наступний крок."}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -657,11 +731,17 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
         </header>
 
         <div className="mt-5 space-y-4">
+          {saved === "archived" || saved === "restored" ? (
+            <section className="rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-700">
+              {saved === "archived" ? "Заявку переміщено в архів." : "Заявку повернено в роботу."}
+            </section>
+          ) : null}
           <SummaryBar leads={leads} />
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <ViewSwitcher view={view} returnTo={returnTo} />
+            <ScopeSwitcher archive={archive} />
+            {archive === "active" ? <ViewSwitcher view={view} returnTo={returnTo} /> : null}
           </div>
-          <Filters status={status} priority={priority} channel={channel} q={q} view={view} />
+          <Filters status={status} priority={priority} channel={channel} q={q} view={view} archive={archive} />
           {errorMessage ? (
             <section className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">
               {errorMessage}

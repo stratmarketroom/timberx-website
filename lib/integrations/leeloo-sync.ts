@@ -280,14 +280,19 @@ async function ensureLead({
 async function findOpenLeads(clientId: string) {
   const rows = await selectSupabaseRows({
     table: "leads",
-    select: "id,public_id,client_id,source_page,source_cta,product_interest,project_type,status",
+    select: "id,public_id,client_id,source_page,source_cta,product_interest,project_type,status,archived_at",
     filters: { client_id: clientId },
     order: "created_at.desc",
     limit: 20,
   });
 
   return rows
-    .filter((row) => typeof row.status === "string" && openLeadStatuses.has(row.status))
+    .filter(
+      (row) =>
+        row.archived_at == null &&
+        typeof row.status === "string" &&
+        openLeadStatuses.has(row.status),
+    )
     .map((row) => ({
       id: typeof row.id === "string" ? row.id : "",
       publicId: typeof row.public_id === "string" ? row.public_id : "",

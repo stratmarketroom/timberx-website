@@ -9,7 +9,7 @@ import {
   recordAdminLoginFailure,
   recordAdminLoginSuccess,
 } from "@/lib/admin/login-security";
-import { updateAdminLeadStatus } from "@/lib/admin/leads";
+import { setAdminLeadArchived, updateAdminLeadStatus } from "@/lib/admin/leads";
 
 export async function loginAdmin(formData: FormData) {
   const password = formData.get("password");
@@ -88,4 +88,39 @@ export async function updateLeadStatusFromList(formData: FormData) {
   }
 
   redirect("/admin/leads");
+}
+
+export async function setLeadArchivedAction(formData: FormData) {
+  if (!(await isAdminAuthenticated())) {
+    redirect("/admin/leads?auth=invalid");
+  }
+
+  const publicId = formData.get("publicId");
+  const returnTo = formData.get("returnTo");
+  const archived = formData.get("archived") === "true";
+
+  if (typeof publicId !== "string" || !publicId.trim()) {
+    throw new Error("Lead public id is required");
+  }
+
+  const cleanPublicId = publicId.trim();
+
+  await setAdminLeadArchived({
+    publicId: cleanPublicId,
+    archived,
+    actorName: await getAdminActorName(),
+  });
+
+  revalidatePath("/admin/leads");
+  revalidatePath(`/admin/leads/${cleanPublicId}`);
+
+  const saved = archived ? "archived" : "restored";
+
+  if (typeof returnTo === "string" && returnTo.startsWith("/admin/leads") && !returnTo.includes("://")) {
+    const url = new URL(returnTo, "https://timberx.local");
+    url.searchParams.set("saved", saved);
+    redirect(`${url.pathname}${url.search}`);
+  }
+
+  redirect(`/admin/leads/${cleanPublicId}?saved=${saved}`);
 }
