@@ -3,12 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { CopyLinkButton } from "@/components/admin/copy-link-button";
-import {
-  getProductDirectionLabel,
-  normalizeProductDirection,
-  productDirectionOptions,
-  productModelOptions,
-} from "@/lib/product-catalog";
+import { getProductDirectionLabel } from "@/lib/product-catalog";
 import {
   getAdminLeadDetails,
   type AdminContact,
@@ -16,6 +11,7 @@ import {
   type AdminLeadEvent,
 } from "@/lib/admin/leads";
 import { syncAdminLeadChatHistory } from "@/lib/integrations/leeloo-chat-sync";
+import { LeadProductFields } from "./lead-product-fields";
 import { loginAdmin, logoutAdmin } from "../actions";
 import {
   addContactAction,
@@ -649,18 +645,6 @@ function ContactPanel({ contacts }: { contacts: AdminContact[] }) {
 }
 
 function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
-  const storedProjectType = lead.projectType ?? lead.quiz?.projectTitle ?? "";
-  const selectedProjectType = productModelOptions.includes(storedProjectType)
-    ? storedProjectType
-    : storedProjectType
-      ? "Інше"
-      : "";
-  const projectTypeOther = storedProjectType.startsWith("Інше:")
-    ? storedProjectType.slice("Інше:".length).trim()
-    : selectedProjectType === "Інше"
-      ? storedProjectType
-      : "";
-
   return (
     <form action={updateLeadAction} className="grid gap-4">
       <input type="hidden" name="publicId" value={lead.publicId} />
@@ -683,38 +667,11 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
             ))}
           </select>
         </FormField>
-        <FormField label="Напрям" note="Визначає план продажів у Leeloo та групу у звітах.">
-          <select
-            name="productInterest"
-            defaultValue={normalizeProductDirection(lead.productInterest) ?? ""}
-            className={selectClass}
-          >
-            <option value="">Не визначено</option>
-            {productDirectionOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </FormField>
-        <FormField label="Уточнення напряму" note="Обов’язково, якщо вибрано «Інше».">
-          <input
-            name="productInterestOther"
-            defaultValue={lead.productInterestOther ?? ""}
-            className={inputClass}
-          />
-        </FormField>
-        <FormField label="Продукт / модель" note="Лише актуальні продукти й моделі TimberX.">
-          <select name="projectType" defaultValue={selectedProjectType} className={selectClass}>
-            <option value="">Не визначено</option>
-            {productModelOptions.map((option) => (
-              <option key={option} value={option}>{option}</option>
-            ))}
-          </select>
-        </FormField>
-        <FormField label="Уточнення продукту / моделі" note="Обов’язково, якщо вибрано «Інше».">
-          <input name="projectTypeOther" defaultValue={projectTypeOther} className={inputClass} />
-        </FormField>
+        <LeadProductFields
+          productInterest={lead.productInterest}
+          productInterestOther={lead.productInterestOther}
+          projectType={lead.projectType ?? lead.quiz?.projectTitle ?? null}
+        />
         <FormField label="Масштаб / кількість">
           <input name="scale" defaultValue={lead.scale ?? ""} className={inputClass} />
         </FormField>

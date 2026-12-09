@@ -3,7 +3,7 @@ export const productDirectionOptions = [
   "Клеєний брус і конструкції",
   "Мономодулі",
   "Модульні будинки",
-  "Каркасні будинки 93 і 77 м²",
+  "Каркасні будинки",
   "Інше",
 ] as const;
 
@@ -11,8 +11,8 @@ export type ProductDirection = (typeof productDirectionOptions)[number];
 
 export const productModelsByDirection: Record<ProductDirection, readonly string[]> = {
   "Покрівельні ферми з МЗП": [],
-  "Клеєний брус і конструкції": ["Фахверк"],
-  "Мономодулі": ["Санітарно-технічний модуль"],
+  "Клеєний брус і конструкції": [],
+  "Мономодулі": ["Офіс", "База", "Сауна", "Сан. модуль", "Готель"],
   "Модульні будинки": [
     "Skaut 25",
     "Skaut 35",
@@ -21,7 +21,7 @@ export const productModelsByDirection: Record<ProductDirection, readonly string[
     "Мініготель",
     "Блок охорони",
   ],
-  "Каркасні будинки 93 і 77 м²": [
+  "Каркасні будинки": [
     "Каркасний будинок 93 м²",
     "Каркасний будинок 77 м²",
   ],
@@ -63,7 +63,7 @@ export function normalizeProductDirection(value: unknown): ProductDirection | nu
   }
 
   if (/(каркасн|домокомплект)/u.test(normalized)) {
-    return "Каркасні будинки 93 і 77 м²";
+    return "Каркасні будинки";
   }
 
   if (normalized === "мономодулі та модульні рішення") {
