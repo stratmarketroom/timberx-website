@@ -439,7 +439,16 @@ async function createWebhookReceipt(type: string, data: LeelooWebhookData) {
   }
 }
 
-export async function syncLeelooWebhookEvent(event: LeelooWebhookEvent) {
+type ExistingWebhookReceipt = {
+  receiptId: string;
+  dedupeKey: string;
+  duplicate: false;
+};
+
+async function syncLeelooWebhookEventWithReceipt(
+  event: LeelooWebhookEvent,
+  existingReceipt?: ExistingWebhookReceipt,
+) {
   const type = cleanString(event.type, 50)?.toUpperCase();
   const data = event.data && typeof event.data === "object" && !Array.isArray(event.data)
     ? (event.data as LeelooWebhookData)
@@ -459,7 +468,7 @@ export async function syncLeelooWebhookEvent(event: LeelooWebhookEvent) {
     throw new Error(`Leeloo ${type} event does not contain account_id`);
   }
 
-  const receipt = await createWebhookReceipt(type, data);
+  const receipt = existingReceipt ?? await createWebhookReceipt(type, data);
 
   if (receipt.duplicate) {
     return { ok: true, duplicate: true, type };
@@ -601,6 +610,10 @@ export async function syncLeelooWebhookEvent(event: LeelooWebhookEvent) {
   }
 }
 
+export async function syncLeelooWebhookEvent(event: LeelooWebhookEvent) {
+  return syncLeelooWebhookEventWithReceipt(event);
+}
+
 export async function retryLeelooWebhookEvent(receiptId: unknown) {
   const cleanReceiptId = cleanString(receiptId, 100);
 
@@ -610,7 +623,7 @@ export async function retryLeelooWebhookEvent(receiptId: unknown) {
 
   const rows = await selectSupabaseRows({
     table: "integration_webhook_events",
-    select: "id,provider,status,payload",
+    select: "id,provider,status,dedupe_key,payload",
     filters: { id: cleanReceiptId },
     limit: 1,
   });
@@ -625,10 +638,24 @@ export async function retryLeelooWebhookEvent(receiptId: unknown) {
   }
 
   const payload = row.payload;
+  const dedupeKey = cleanString(row.dedupe_key, 100);
 
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+  if (!dedupeKey || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new Error("Leeloo webhook receipt payload is invalid");
   }
 
-  return syncLeelooWebhookEvent(payload as LeelooWebhookEvent);
+  await updateSupabaseRows({
+    table: "integration_webhook_events",
+    filters: { id: cleanReceiptId },
+    payload: {
+      status: "processing",
+      last_error: null,
+    },
+  });
+
+  return syncLeelooWebhookEventWithReceipt(payload as LeelooWebhookEvent, {
+    receiptId: cleanReceiptId,
+    dedupeKey,
+    duplicate: false,
+  });
 }
