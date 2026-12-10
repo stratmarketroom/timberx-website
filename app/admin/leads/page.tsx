@@ -282,17 +282,12 @@ function StatusControl({ lead, returnTo }: { lead: AdminLead; returnTo: string }
           Зберегти
         </button>
       </form>
-      <form action={setLeadArchivedAction}>
-        <input type="hidden" name="publicId" value={lead.publicId} />
-        <input type="hidden" name="returnTo" value={returnTo} />
-        <input type="hidden" name="archived" value="true" />
-        <button
-          type="submit"
-          className="h-10 w-full rounded-[8px] border border-[#D8CFC2] bg-white px-3 text-sm font-bold text-[#5F5A54] transition hover:border-[#F2994A]/55 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
-        >
-          В архів
-        </button>
-      </form>
+      <Link
+        href={`/admin/leads/${encodeURIComponent(lead.publicId)}?archive=open#archive-lead`}
+        className="inline-flex h-10 w-full items-center justify-center rounded-[8px] border border-[#D8CFC2] bg-white px-3 text-sm font-bold text-[#5F5A54] transition hover:border-[#F2994A]/55 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+      >
+        В архів
+      </Link>
     </div>
   );
 }

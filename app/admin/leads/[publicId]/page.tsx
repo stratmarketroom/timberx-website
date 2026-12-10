@@ -5,6 +5,7 @@ import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { CopyLinkButton } from "@/components/admin/copy-link-button";
 import { getProductDirectionLabel } from "@/lib/product-catalog";
 import {
+  archiveReasonLabels,
   getAdminLeadDetails,
   type AdminContact,
   type AdminLeadDetails,
@@ -39,6 +40,8 @@ type PageProps = {
 
 type LeadDetailMessages = {
   saved?: string;
+  archiveError?: string;
+  archiveOpen?: boolean;
   uploadError?: string;
   integrationError?: string;
   shareError?: string;
@@ -269,12 +272,35 @@ function savedMessage(value: string | undefined) {
     case "telegram-linked":
       return "Telegram-повідомлення прив'язано до цієї заявки.";
     case "archived":
-      return "Заявку переміщено в архів. Дані та історію збережено.";
+      return "Заявку переміщено в архів. Дані, історію та результат синхронізації з Leeloo збережено.";
+    case "archived_no_chat":
+      return "Заявку переміщено в архів. Чат Leeloo не прив’язаний, тому змінювати угоду в Leeloo не потрібно.";
+    case "archived_sync_failed":
+      return "Заявку переміщено в архів, але статус Leeloo не вдалося оновити. Помилку записано в історію для повторної синхронізації.";
     case "restored":
       return "Заявку повернено в роботу.";
     default:
       return null;
   }
+}
+
+function archiveErrorMessage(value: string | undefined) {
+  switch (value) {
+    case "won":
+      return "Для виграної заявки доступні лише причини «Завершена угода» або «Тимчасово прибрано». Щоб позначити її втраченою, спочатку свідомо змініть статус заявки.";
+    case "reason":
+      return "Оберіть коректну причину архівації.";
+    default:
+      return null;
+  }
+}
+
+function archiveReasonLabel(value: string | null) {
+  if (!value || !(value in archiveReasonLabels)) {
+    return null;
+  }
+
+  return archiveReasonLabels[value as keyof typeof archiveReasonLabels];
 }
 
 function UnresolvedLeelooMessages({ lead }: { lead: AdminLeadDetails }) {
@@ -1321,6 +1347,12 @@ function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
                 Використано вже прив’язаний чат Leeloo. Інші заявки цього клієнта залишаються окремими угодами.
               </p>
             ) : null}
+            {(event.type === "lead_archived" || event.type === "lead_restored") && typeof event.metadata.reason === "string" ? (
+              <p className="mt-3 text-sm font-semibold leading-6 text-[#6F675E]">
+                Причина: {archiveReasonLabel(event.metadata.reason) ?? event.metadata.reason}
+                {typeof event.metadata.note === "string" && event.metadata.note ? ` · ${event.metadata.note}` : ""}
+              </p>
+            ) : null}
           </article>
         ))}
       </div>
@@ -1344,7 +1376,7 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
             <PriorityBadge priority={lead.priority} />
             {lead.isArchived ? (
               <span className="inline-flex min-h-8 items-center rounded-[8px] border border-[#D8CFC2] bg-[#F4EFE8] px-2.5 text-xs font-bold text-[#5F5A54]">
-                В архіві
+                В архіві{archiveReasonLabel(lead.archiveReason) ? `: ${archiveReasonLabel(lead.archiveReason)}` : ""}
               </span>
             ) : null}
             {lead.unreadMessageCount > 0 ? (
@@ -1358,16 +1390,25 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <form action={setLeadArchivedAction}>
-            <input type="hidden" name="publicId" value={lead.publicId} />
-            <input type="hidden" name="archived" value={lead.isArchived ? "false" : "true"} />
-            <button
-              type="submit"
-              className="h-12 rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-base font-bold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+          {lead.isArchived ? (
+            <form action={setLeadArchivedAction}>
+              <input type="hidden" name="publicId" value={lead.publicId} />
+              <input type="hidden" name="archived" value="false" />
+              <button
+                type="submit"
+                className="h-12 rounded-[9px] border border-[#F2994A]/45 bg-[#FFF0DF] px-5 text-base font-bold text-[#A95815] transition hover:bg-[#F2994A] hover:text-[#25170B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+              >
+                Повернути в роботу
+              </button>
+            </form>
+          ) : (
+            <Link
+              href={`/admin/leads/${encodeURIComponent(lead.publicId)}?archive=open#archive-lead`}
+              className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-base font-bold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
             >
-              {lead.isArchived ? "Повернути в роботу" : "В архів"}
-            </button>
-          </form>
+              В архів
+            </Link>
+          )}
           {lead.leelooChat ? (
             <form
               action={`/admin/leads/${encodeURIComponent(lead.publicId)}/leeloo`}
@@ -1397,6 +1438,110 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
         </div>
       </div>
     </header>
+  );
+}
+
+function ArchiveConfirmationPanel({
+  lead,
+  error,
+}: {
+  lead: AdminLeadDetails;
+  error?: string;
+}) {
+  const clientName = lead.client.company ?? lead.client.name ?? "Клієнт без імені";
+  const errorMessage = archiveErrorMessage(error);
+  const isWon = lead.status === "won";
+  const statusChangingReasons = [
+    ["lost", "Втрачена", "CRM: Втрачена. Leeloo: Втрачена."],
+    ["spam", "Спам", "CRM: Спам. Leeloo: Втрачена."],
+    ["duplicate", "Дубль", "CRM: Втрачена. Leeloo: Втрачена."],
+    ["test", "Тестова заявка", "CRM: Втрачена. Leeloo: Втрачена."],
+    ["non_target", "Нецільова заявка", "CRM: Втрачена. Leeloo: Втрачена."],
+    ["wrong_contact", "Помилковий контакт", "CRM: Втрачена. Leeloo: Втрачена."],
+  ] as const;
+
+  return (
+    <section
+      id="archive-lead"
+      className="mt-5 scroll-mt-5 rounded-[12px] border border-[#E6A15F] bg-[#FFF8EF] p-5 shadow-[0_12px_30px_rgba(70,43,20,0.08)]"
+    >
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#A95815]">Підтвердження менеджера</p>
+          <h2 className="mt-2 text-2xl font-bold text-[#25201A]">Перемістити {lead.publicId} в архів?</h2>
+          <p className="mt-2 text-base leading-7 text-[#6F675E]">
+            Клієнт: <strong className="text-[#25201A]">{clientName}</strong>. Поточний статус CRM: {labelFromMap(statusLabels, lead.status)}.
+          </p>
+        </div>
+        <Link
+          href={`/admin/leads/${encodeURIComponent(lead.publicId)}`}
+          className="inline-flex h-10 items-center justify-center rounded-[8px] border border-[#D8CFC2] bg-white px-4 text-sm font-bold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
+        >
+          Скасувати
+        </Link>
+      </div>
+
+      {errorMessage ? (
+        <p className="mt-4 rounded-[9px] border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-700">
+          {errorMessage}
+        </p>
+      ) : null}
+
+      <form action={setLeadArchivedAction} className="mt-5 grid gap-4">
+        <input type="hidden" name="publicId" value={lead.publicId} />
+        <input type="hidden" name="archived" value="true" />
+        <label className="block">
+          <span className="text-sm font-bold text-[#25201A]">Причина архівації</span>
+          <select
+            name="reason"
+            required
+            defaultValue=""
+            className="mt-2 h-12 w-full rounded-[9px] border border-[#CFC4B6] bg-white px-3 text-base font-semibold text-[#25201A] outline-none transition focus:border-[#F2994A]"
+          >
+            <option value="" disabled>Оберіть причину</option>
+            {isWon ? <option value="completed">Завершена угода: статус Виграна не зміниться</option> : null}
+            <option value="temporary">Тимчасово прибрано: статус не зміниться</option>
+            {!isWon
+              ? statusChangingReasons.map(([value, label, consequence]) => (
+                  <option key={value} value={value}>{label}: {consequence}</option>
+                ))
+              : null}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="text-sm font-bold text-[#25201A]">Коментар менеджера, необов’язково</span>
+          <textarea
+            name="note"
+            rows={3}
+            maxLength={500}
+            placeholder="Наприклад, причина втрати або чому заявку прибрано тимчасово"
+            className="mt-2 w-full rounded-[9px] border border-[#CFC4B6] bg-white px-3 py-3 text-base text-[#25201A] outline-none transition placeholder:text-[#9A9288] focus:border-[#F2994A]"
+          />
+        </label>
+
+        <div className="rounded-[9px] border border-[#E3DBD0] bg-white px-4 py-3 text-sm leading-6 text-[#6F675E]">
+          {lead.leelooChat
+            ? "Якщо обрана причина змінює статус, CRM оновить угоду в Leeloo лише після цього підтвердження."
+            : "Чат Leeloo не прив’язаний. Заявка буде заархівована в CRM, а зміна в Leeloo не виконуватиметься."}
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="submit"
+            className="inline-flex h-12 items-center justify-center rounded-[9px] bg-[#A95815] px-5 text-base font-bold text-white transition hover:bg-[#8E4610] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+          >
+            Підтвердити архівацію
+          </button>
+          <Link
+            href={`/admin/leads/${encodeURIComponent(lead.publicId)}`}
+            className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-base font-bold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
+          >
+            Залишити в роботі
+          </Link>
+        </div>
+      </form>
+    </section>
   );
 }
 
@@ -1533,7 +1678,7 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
   );
 }
 
-function LeadDetail({ lead, saved, uploadError, integrationError, shareError, sendError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
+function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integrationError, shareError, sendError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
   const message = savedMessage(saved);
   const errorMessage = uploadErrorMessage(uploadError);
   const leelooErrorMessage = integrationErrorMessage(integrationError);
@@ -1545,10 +1690,14 @@ function LeadDetail({ lead, saved, uploadError, integrationError, shareError, se
       <div className="mx-auto max-w-[96rem]">
         <LeadHeader lead={lead} />
 
+        {archiveOpen && !lead.isArchived ? (
+          <ArchiveConfirmationPanel lead={lead} error={archiveError} />
+        ) : null}
+
         <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.38fr)]">
           <div className="space-y-4">
             {message ? (
-              <section className="rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-700">
+              <section className={`rounded-[10px] px-4 py-3 text-base font-semibold ${saved === "archived_sync_failed" ? "border border-amber-300 bg-amber-50 text-amber-800" : "border border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
                 {message}
               </section>
             ) : null}
@@ -1624,6 +1773,8 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
   const [{ publicId }, rawSearchParams] = await Promise.all([params, searchParams]);
   const authReason = firstValue(rawSearchParams?.auth);
   const saved = firstValue(rawSearchParams?.saved);
+  const archiveError = firstValue(rawSearchParams?.archiveError);
+  const archiveOpen = firstValue(rawSearchParams?.archive) === "open";
   const uploadError = firstValue(rawSearchParams?.uploadError);
   const integrationError = firstValue(rawSearchParams?.integrationError);
   const shareError = firstValue(rawSearchParams?.shareError);
@@ -1653,6 +1804,8 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
     <LeadDetail
       lead={lead}
       saved={saved}
+      archiveError={archiveError}
+      archiveOpen={archiveOpen}
       uploadError={uploadError}
       integrationError={integrationError}
       shareError={shareError}

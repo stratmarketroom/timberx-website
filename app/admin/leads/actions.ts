@@ -105,16 +105,32 @@ export async function setLeadArchivedAction(formData: FormData) {
 
   const cleanPublicId = publicId.trim();
 
-  await setAdminLeadArchived({
-    publicId: cleanPublicId,
-    archived,
-    actorName: await getAdminActorName(),
-  });
+  let result: Awaited<ReturnType<typeof setAdminLeadArchived>>;
+
+  try {
+    result = await setAdminLeadArchived({
+      publicId: cleanPublicId,
+      archived,
+      reason: formData.get("reason"),
+      note: formData.get("note"),
+      actorName: await getAdminActorName(),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const archiveError = message.includes("Won lead") ? "won" : "reason";
+    redirect(`/admin/leads/${cleanPublicId}?archive=open&archiveError=${archiveError}#archive-lead`);
+  }
 
   revalidatePath("/admin/leads");
   revalidatePath(`/admin/leads/${cleanPublicId}`);
 
-  const saved = archived ? "archived" : "restored";
+  const saved = archived
+    ? result.leelooSync && !result.leelooSync.synced
+      ? result.leelooSync.reason === "chat_not_linked"
+        ? "archived_no_chat"
+        : "archived_sync_failed"
+      : "archived"
+    : "restored";
 
   if (typeof returnTo === "string" && returnTo.startsWith("/admin/leads") && !returnTo.includes("://")) {
     const url = new URL(returnTo, "https://timberx.local");

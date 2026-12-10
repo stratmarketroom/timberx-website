@@ -31,6 +31,8 @@ export type AdminLead = {
   updatedAt: string;
   archivedAt: string | null;
   archivedBy: string | null;
+  archiveReason: string | null;
+  archiveNote: string | null;
   isArchived: boolean;
   status: string;
   priority: string;
@@ -479,7 +481,7 @@ async function createLeadPublicId() {
 function createLeadParams(searchParams: AdminLeadSearchParams) {
   const params = new URLSearchParams({
     select:
-      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
     order: "created_at.desc",
     limit: "50",
   });
@@ -983,6 +985,8 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
         updatedAt,
         archivedAt: asString(row.archived_at),
         archivedBy: asString(row.archived_by),
+        archiveReason: asString(row.archive_reason),
+        archiveNote: asString(row.archive_note),
         isArchived: Boolean(asString(row.archived_at)),
         status,
         priority,
@@ -1068,7 +1072,7 @@ export async function getAdminLeadDetails(publicId: string) {
     "leads",
     new URLSearchParams({
       select:
-        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
       public_id: `eq.${publicId}`,
       limit: "1",
     }),
@@ -1279,6 +1283,8 @@ export async function getAdminLeadDetails(publicId: string) {
     updatedAt,
     archivedAt: asString(leadRow.archived_at),
     archivedBy: asString(leadRow.archived_by),
+    archiveReason: asString(leadRow.archive_reason),
+    archiveNote: asString(leadRow.archive_note),
     isArchived: Boolean(asString(leadRow.archived_at)),
     status,
     priority,
@@ -1533,6 +1539,32 @@ const allowedLeadStatuses = new Set([
   "no_response",
   "spam",
 ]);
+
+export const archiveReasonLabels = {
+  lost: "Втрачена",
+  spam: "Спам",
+  duplicate: "Дубль",
+  test: "Тестова заявка",
+  non_target: "Нецільова заявка",
+  wrong_contact: "Помилковий контакт",
+  completed: "Завершена угода",
+  temporary: "Тимчасово прибрано",
+} as const;
+
+export type ArchiveReason = keyof typeof archiveReasonLabels;
+
+const allowedArchiveReasons = new Set<ArchiveReason>(
+  Object.keys(archiveReasonLabels) as ArchiveReason[],
+);
+
+const archiveReasonStatuses: Partial<Record<ArchiveReason, string>> = {
+  lost: "lost",
+  spam: "spam",
+  duplicate: "lost",
+  test: "lost",
+  non_target: "lost",
+  wrong_contact: "lost",
+};
 
 const allowedPriorities = new Set(["hot", "warm", "cold"]);
 
@@ -2014,10 +2046,14 @@ export async function updateAdminLeadStatus({
 export async function setAdminLeadArchived({
   publicId,
   archived,
+  reason,
+  note,
   actorName,
 }: {
   publicId: string;
   archived: boolean;
+  reason?: unknown;
+  note?: unknown;
   actorName?: unknown;
 }) {
   const lead = await getAdminLeadDetails(publicId);
@@ -2027,15 +2063,34 @@ export async function setAdminLeadArchived({
   }
 
   if (lead.isArchived === archived) {
-    return { updated: false };
+    return { updated: false, leelooSync: null };
   }
 
   const changedAt = new Date().toISOString();
   const actor = cleanActorName(actorName);
+  const archiveReason = cleanString(reason, 40) as ArchiveReason | null;
+  const archiveNote = cleanString(note, 500);
+
+  if (archived && (!archiveReason || !allowedArchiveReasons.has(archiveReason))) {
+    throw new Error("Archive reason is required");
+  }
+
+  const nextStatus = archived && archiveReason ? archiveReasonStatuses[archiveReason] ?? null : null;
+
+  if (archiveReason === "completed" && lead.status !== "won") {
+    throw new Error("Completed archive reason requires won lead");
+  }
+
+  if (lead.status === "won" && nextStatus && nextStatus !== lead.status) {
+    throw new Error("Won lead requires a non-status-changing archive reason");
+  }
 
   await updateRows("leads", { id: lead.id }, {
     archived_at: archived ? changedAt : null,
     archived_by: archived ? actor : null,
+    archive_reason: archived ? archiveReason : null,
+    archive_note: archived ? archiveNote : null,
+    ...(nextStatus ? { status: nextStatus } : {}),
   });
 
   await insertAdminEvent({
@@ -2045,10 +2100,19 @@ export async function setAdminLeadArchived({
       archived,
       actor,
       changed_at: changedAt,
+      reason: archived ? archiveReason : lead.archiveReason,
+      note: archived ? archiveNote : lead.archiveNote,
+      status_before: lead.status,
+      status_after: nextStatus ?? lead.status,
+      leeloo_status_change_requested: Boolean(nextStatus),
     },
   });
 
-  return { updated: true };
+  const leelooSync = nextStatus
+    ? await syncAdminLeadDealToLeeloo(lead.publicId)
+    : null;
+
+  return { updated: true, leelooSync };
 }
 
 export async function updateAdminClientFields({
