@@ -26,6 +26,10 @@ const statusLabels: Record<string, string> = {
   in_progress: "В роботі",
   qualified: "Кваліфікована",
   proposal_sent: "КП відправлено",
+  won: "Виграна",
+  lost: "Втрачена",
+  no_response: "Без відповіді",
+  spam: "Спам",
 };
 
 function firstValue(value: string | string[] | undefined) {
@@ -175,7 +179,7 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
 
                   <div className="px-5 py-4">
                     <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#8A8176]">
-                      Відкриті заявки клієнта
+                      Заявки клієнта
                     </p>
                     {item.candidateLeads.length ? (
                       <div className="mt-3 divide-y divide-[#E8DED1] border-y border-[#E8DED1]">
@@ -213,7 +217,7 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
                     ) : (
                       <div className="mt-3 flex flex-col gap-3 border-y border-[#E8DED1] py-4 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-base leading-7 text-[#6F675E]">
-                          У клієнта немає відкритої заявки. Спочатку створіть окрему TX-заявку.
+                          У клієнта немає неархівної заявки. Спочатку створіть окрему TX-заявку.
                         </p>
                         <Link
                           href="/admin/leads/new"

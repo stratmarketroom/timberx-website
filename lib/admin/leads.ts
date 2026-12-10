@@ -1148,7 +1148,7 @@ export async function getUnresolvedLeelooWorkQueue(): Promise<AdminUnresolvedLee
   }
 
   const clientIds = Array.from(new Set(unresolvedRows.map((row) => row.clientId)));
-  const [clientRows, activeLeads] = await Promise.all([
+  const [clientRows, clientLeads] = await Promise.all([
     selectRows(
       "clients",
       new URLSearchParams({
@@ -1198,9 +1198,13 @@ export async function getUnresolvedLeelooWorkQueue(): Promise<AdminUnresolvedLee
       name: null,
       company: null,
     },
-    candidateLeads: activeLeads
-      .filter((lead) => lead.client.id === row.clientId && openStatuses.has(lead.status))
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    candidateLeads: clientLeads
+      .filter((lead) => lead.client.id === row.clientId)
+      .sort(
+        (a, b) =>
+          Number(openStatuses.has(b.status)) - Number(openStatuses.has(a.status)) ||
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      ),
   }));
 }
 
