@@ -547,9 +547,12 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
             </span>
           ) : null}
           {lead.unresolvedMessageCount > 0 ? (
-            <span className="inline-flex min-h-7 items-center rounded-full border border-amber-400 bg-amber-50 px-2.5 text-xs font-bold text-amber-800">
+            <Link
+              href="/admin/leads/linking"
+              className="inline-flex min-h-7 items-center rounded-full border border-amber-400 bg-amber-50 px-2.5 text-xs font-bold text-amber-800 transition hover:border-amber-500 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+            >
               Заявку не визначено: {lead.unresolvedMessageCount}
-            </span>
+            </Link>
           ) : null}
         </div>
         <p className="mt-1 text-base font-semibold text-[#8A8176]">{formatDate(lead.createdAt)}</p>
@@ -708,6 +711,12 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
                 Дашборд
               </Link>
             ) : null}
+            <Link
+              href="/admin/leads/linking"
+              className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-lg font-semibold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+            >
+              Прив’язування
+            </Link>
             <Link
               href="/admin/leads/new"
               className="inline-flex h-12 items-center justify-center rounded-[9px] bg-[#F2994A] px-5 text-lg font-bold text-[#25170B] transition hover:bg-[#de8232]"

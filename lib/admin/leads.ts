@@ -78,6 +78,23 @@ export type AdminLead = {
   } | null;
 };
 
+export type AdminUnresolvedLeelooItem = {
+  id: string;
+  eventType: "INCOME_MESSAGE" | "SUBSCRIBE";
+  text: string | null;
+  createdAt: string;
+  reason: "lead_not_found" | "multiple_open_leads";
+  requestedLeadPublicId: string | null;
+  chatUrl: string | null;
+  client: {
+    id: string;
+    publicId: string | null;
+    name: string | null;
+    company: string | null;
+  };
+  candidateLeads: AdminLead[];
+};
+
 export type AdminLeadEvent = {
   id: string;
   type: string;
@@ -1067,6 +1084,126 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
   });
 }
 
+export async function getUnresolvedLeelooWorkQueue(): Promise<AdminUnresolvedLeelooItem[]> {
+  const webhookRows = await selectRows(
+    "integration_webhook_events",
+    new URLSearchParams({
+      select: "id,client_id,payload,created_at",
+      provider: "eq.leeloo",
+      status: "eq.processed",
+      lead_id: "is.null",
+      order: "created_at.asc",
+      limit: "500",
+    }),
+  );
+  const unresolvedRows = webhookRows
+    .map((row) => {
+      const payload = asRecord(row.payload);
+      const data = asRecord(payload?.data);
+      const resolution = asRecord(payload?.resolution);
+      const id = asString(row.id);
+      const clientId = asString(row.client_id);
+      const eventType = asString(payload?.type)?.toUpperCase();
+      const reason = asString(resolution?.reason);
+      const receiptCreatedAt = asString(row.created_at);
+
+      if (
+        !id ||
+        !clientId ||
+        !receiptCreatedAt ||
+        asString(resolution?.status) !== "needs_manual_link" ||
+        (eventType !== "INCOME_MESSAGE" && eventType !== "SUBSCRIBE") ||
+        (reason !== "lead_not_found" && reason !== "multiple_open_leads")
+      ) {
+        return null;
+      }
+
+      const accountId = asString(data?.account_id);
+      const personId = asString(data?.person_id);
+
+      return {
+        id,
+        clientId,
+        eventType,
+        text: asString(data?.text),
+        createdAt: asString(data?.created_at) ?? receiptCreatedAt,
+        reason,
+        requestedLeadPublicId: asString(resolution?.requested_lead_public_id),
+        chatUrl: accountId && personId ? buildLeelooChatUrl({ accountId, personId }) : null,
+      };
+    })
+    .filter(Boolean) as Array<{
+      id: string;
+      clientId: string;
+      eventType: "INCOME_MESSAGE" | "SUBSCRIBE";
+      text: string | null;
+      createdAt: string;
+      reason: "lead_not_found" | "multiple_open_leads";
+      requestedLeadPublicId: string | null;
+      chatUrl: string | null;
+    }>;
+
+  if (!unresolvedRows.length) {
+    return [];
+  }
+
+  const clientIds = Array.from(new Set(unresolvedRows.map((row) => row.clientId)));
+  const [clientRows, activeLeads] = await Promise.all([
+    selectRows(
+      "clients",
+      new URLSearchParams({
+        select: "id,public_id,name,company",
+        id: inFilter(clientIds),
+      }),
+    ),
+    getAdminLeads({ archive: "active" }),
+  ]);
+  const clientsById = new Map(
+    clientRows
+      .map((row) => {
+        const id = asString(row.id);
+
+        return id
+          ? ([
+              id,
+              {
+                id,
+                publicId: asString(row.public_id),
+                name: asString(row.name),
+                company: asString(row.company),
+              },
+            ] as const)
+          : null;
+      })
+      .filter(Boolean) as Array<
+      readonly [
+        string,
+        { id: string; publicId: string | null; name: string | null; company: string | null },
+      ]
+    >,
+  );
+  const openStatuses = new Set(["new", "in_progress", "qualified", "proposal_sent"]);
+
+  return unresolvedRows.map((row) => ({
+    id: row.id,
+    eventType: row.eventType,
+    text: row.text,
+    createdAt: row.createdAt,
+    reason: row.reason,
+    requestedLeadPublicId: row.requestedLeadPublicId,
+    chatUrl: row.chatUrl,
+    client: clientsById.get(row.clientId) ?? {
+      id: row.clientId,
+      publicId: null,
+      name: null,
+      company: null,
+    },
+    candidateLeads: activeLeads
+      .filter((lead) => lead.client.id === row.clientId && openStatuses.has(lead.status))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+  }));
+}
+
 export async function getAdminLeadDetails(publicId: string) {
   const leadRows = await selectRows(
     "leads",
@@ -1394,22 +1531,35 @@ export async function assignUnresolvedLeelooMessage({
     throw new Error("Webhook event does not require manual linking");
   }
 
-  await insertRows("lead_events", {
-    client_id: lead.client.id,
-    lead_id: lead.id,
-    event_type: eventType === "SUBSCRIBE" ? "leeloo_subscribed" : "message_received",
-    channel: "telegram",
-    metadata: {
-      provider: "leeloo",
-      leeloo_event_type: eventType,
-      leeloo_account_id: asString(data?.account_id),
-      leeloo_person_id: asString(data?.person_id),
-      text: asString(data?.text),
-      webhook_created_at: asString(data?.created_at),
-      manual_link_actor: cleanActorName(actorName),
-      manual_linked_at: new Date().toISOString(),
-    },
-  });
+  const existingLeadEvents = await selectRows(
+    "lead_events",
+    new URLSearchParams({
+      select: "id",
+      lead_id: `eq.${lead.id}`,
+      "metadata->>webhook_event_id": `eq.${eventId}`,
+      limit: "1",
+    }),
+  );
+
+  if (!existingLeadEvents.length) {
+    await insertRows("lead_events", {
+      client_id: lead.client.id,
+      lead_id: lead.id,
+      event_type: eventType === "SUBSCRIBE" ? "leeloo_subscribed" : "message_received",
+      channel: "telegram",
+      metadata: {
+        provider: "leeloo",
+        webhook_event_id: eventId,
+        leeloo_event_type: eventType,
+        leeloo_account_id: asString(data?.account_id),
+        leeloo_person_id: asString(data?.person_id),
+        text: asString(data?.text),
+        webhook_created_at: asString(data?.created_at),
+        manual_link_actor: cleanActorName(actorName),
+        manual_linked_at: new Date().toISOString(),
+      },
+    });
+  }
 
   await updateRows("integration_webhook_events", { id: eventId }, {
     lead_id: lead.id,
