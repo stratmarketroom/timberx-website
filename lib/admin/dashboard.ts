@@ -44,13 +44,6 @@ export type DashboardLeelooSyncFailure = {
   error: string;
 };
 
-export type DashboardLeelooWebhookFailure = {
-  id: string;
-  eventType: string;
-  createdAt: string;
-  error: string;
-};
-
 export type AdminDashboardMetrics = {
   range: DashboardRange;
   rangeLabel: string;
@@ -75,7 +68,6 @@ export type AdminDashboardMetrics = {
     processedEvents: number;
     processingEvents: number;
     manualLinkEvents: number;
-    failedEvents: DashboardLeelooWebhookFailure[];
   };
   traffic: DashboardTrafficMetrics;
 };
@@ -537,24 +529,6 @@ export async function getAdminDashboardMetrics(input?: {
         return createdAt && new Date(createdAt).getTime() >= rangeStart.getTime();
       })
     : webhookRows;
-  const failedWebhookEvents = webhookRows
-    .filter((row) => row.status === "failed")
-    .map((row) => {
-      const id = asString(row.id);
-      const createdAt = asString(row.created_at);
-
-      if (!id || !createdAt) {
-        return null;
-      }
-
-      return {
-        id,
-        eventType: asString(row.event_type) ?? "Невідома подія",
-        createdAt,
-        error: asString(row.last_error) ?? "Невідома помилка webhook",
-      };
-    })
-    .filter((event): event is DashboardLeelooWebhookFailure => Boolean(event));
   const manualLinkEvents = webhookRows.filter((row) => {
     const payload = asRecord(row.payload);
     const resolution = asRecord(payload?.resolution);
@@ -599,7 +573,6 @@ export async function getAdminDashboardMetrics(input?: {
       processedEvents: rangedWebhookRows.filter((row) => row.status === "processed").length,
       processingEvents: webhookRows.filter((row) => row.status === "processing").length,
       manualLinkEvents,
-      failedEvents: failedWebhookEvents,
     },
     traffic,
   };

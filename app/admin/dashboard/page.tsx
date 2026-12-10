@@ -12,7 +12,7 @@ import {
   type DashboardGroupMetric,
   type DashboardMoneyTotals,
 } from "@/lib/admin/dashboard";
-import { refreshDashboardAnalytics, retryFailedLeelooWebhook } from "./actions";
+import { refreshDashboardAnalytics } from "./actions";
 import { loginAdmin, logoutAdmin } from "../leads/actions";
 
 export const dynamic = "force-dynamic";
@@ -330,7 +330,6 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
   const rawSearchParams = (await searchParams) ?? {};
   const authReason = firstValue(rawSearchParams.auth);
   const analyticsStatus = firstValue(rawSearchParams.analytics);
-  const webhookStatus = firstValue(rawSearchParams.webhook);
   const range = firstValue(rawSearchParams.range);
 
   if (!isDirectorConfigured()) {
@@ -468,67 +467,23 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
 
         <section
           className={`mt-5 rounded-[12px] border p-5 ${
-            metrics.leelooInbound.failedEvents.length
-              ? "border-red-500/60 bg-red-950/35"
-              : metrics.leelooInbound.manualLinkEvents
-                ? "border-amber-500/50 bg-amber-950/25"
-                : "border-emerald-500/40 bg-emerald-950/25"
+            metrics.leelooInbound.manualLinkEvents
+              ? "border-amber-500/50 bg-amber-950/25"
+              : "border-emerald-500/40 bg-emerald-950/25"
           }`}
         >
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#B6A89A]">
             Синхронізація Leeloo → CRM
           </p>
           <p className="mt-2 text-2xl font-bold text-[#F8EFE4]">
-            {metrics.leelooInbound.failedEvents.length
-              ? `Помилки webhook: ${metrics.leelooInbound.failedEvents.length}`
-              : metrics.leelooInbound.manualLinkEvents
-                ? `Потребують ручного зв’язування: ${metrics.leelooInbound.manualLinkEvents}`
-                : "Активних помилок не знайдено"}
+            {metrics.leelooInbound.manualLinkEvents
+              ? `Потребують ручного зв’язування: ${metrics.leelooInbound.manualLinkEvents}`
+              : "Синхронізація працює"}
           </p>
           <p className="mt-2 text-sm font-semibold leading-6 text-[#C8BBAE]">
             Оброблено за період: {metrics.leelooInbound.processedEvents}. У процесі: {metrics.leelooInbound.processingEvents}.
             Вхідна синхронізація додає повідомлення й зв’язки, але не перезаписує статуси, напрями або фінанси CRM.
           </p>
-          {webhookStatus ? (
-            <p
-              className={`mt-3 rounded-[9px] border px-3 py-2 text-sm font-semibold ${
-                webhookStatus === "retried"
-                  ? "border-emerald-400/35 bg-emerald-950/30 text-emerald-100"
-                  : "border-red-400/35 bg-red-950/30 text-red-100"
-              }`}
-            >
-              {webhookStatus === "retried"
-                ? "Webhook-подію повторно оброблено."
-                : "Повторна обробка не вдалася; подія залишилася в списку помилок."}
-            </p>
-          ) : null}
-          {metrics.leelooInbound.failedEvents.length ? (
-            <div className="mt-4 grid gap-3">
-              {metrics.leelooInbound.failedEvents.map((event) => (
-                <div key={event.id} className="rounded-[9px] border border-red-400/35 bg-[#17130F] p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-base font-bold text-[#F2994A]">{event.eventType}</p>
-                      <p className="mt-2 text-sm font-semibold leading-6 text-red-200">{event.error}</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-sm font-semibold text-[#B6A89A]">{formatDate(event.createdAt)}</span>
-                      <form action={retryFailedLeelooWebhook}>
-                        <input type="hidden" name="receiptId" value={event.id} />
-                        <input type="hidden" name="range" value={metrics.range} />
-                        <button
-                          type="submit"
-                          className="h-10 rounded-[9px] border border-[#F2994A]/60 bg-[#25170B] px-4 text-sm font-bold text-[#F2994A] transition hover:bg-[#F2994A] hover:text-[#25170B]"
-                        >
-                          Повторити
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
         </section>
 
         <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(22rem,0.65fr)]">
