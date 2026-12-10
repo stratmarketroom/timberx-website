@@ -44,6 +44,13 @@ export type DashboardLeelooSyncFailure = {
   error: string;
 };
 
+export type DashboardLeelooWebhookFailure = {
+  id: string;
+  eventType: string;
+  createdAt: string;
+  error: string;
+};
+
 export type AdminDashboardMetrics = {
   range: DashboardRange;
   rangeLabel: string;
@@ -63,6 +70,12 @@ export type AdminDashboardMetrics = {
   leelooSync: {
     successfulLeads: number;
     failedLeads: DashboardLeelooSyncFailure[];
+  };
+  leelooInbound: {
+    processedEvents: number;
+    processingEvents: number;
+    manualLinkEvents: number;
+    failedEvents: DashboardLeelooWebhookFailure[];
   };
   traffic: DashboardTrafficMetrics;
 };
@@ -510,6 +523,44 @@ export async function getAdminDashboardMetrics(input?: {
   const successfulLeads = [...latestLeelooSyncByLead.values()].filter(
     (event) => event.eventType === "leeloo_deal_synced",
   ).length;
+  const webhookParams = new URLSearchParams({
+    select: "id,event_type,status,last_error,payload,created_at",
+    provider: "eq.leeloo",
+    order: "created_at.desc",
+    limit: "1000",
+  });
+  const webhookRows = await selectRows("integration_webhook_events", webhookParams);
+  const rangedWebhookRows = rangeStart
+    ? webhookRows.filter((row) => {
+        const createdAt = asString(row.created_at);
+
+        return createdAt && new Date(createdAt).getTime() >= rangeStart.getTime();
+      })
+    : webhookRows;
+  const failedWebhookEvents = webhookRows
+    .filter((row) => row.status === "failed")
+    .map((row) => {
+      const id = asString(row.id);
+      const createdAt = asString(row.created_at);
+
+      if (!id || !createdAt) {
+        return null;
+      }
+
+      return {
+        id,
+        eventType: asString(row.event_type) ?? "Невідома подія",
+        createdAt,
+        error: asString(row.last_error) ?? "Невідома помилка webhook",
+      };
+    })
+    .filter((event): event is DashboardLeelooWebhookFailure => Boolean(event));
+  const manualLinkEvents = webhookRows.filter((row) => {
+    const payload = asRecord(row.payload);
+    const resolution = asRecord(payload?.resolution);
+
+    return row.status === "processed" && resolution?.status === "needs_manual_link";
+  }).length;
   const siteLeadCount = leads.filter((lead) => lead.initialChannel !== "admin").length;
   const traffic = await getMarketingAnalyticsMetrics({ range, siteLeadCount });
   const sourceQuality = channels.map((channel) => {
@@ -543,6 +594,12 @@ export async function getAdminDashboardMetrics(input?: {
     leelooSync: {
       successfulLeads,
       failedLeads,
+    },
+    leelooInbound: {
+      processedEvents: rangedWebhookRows.filter((row) => row.status === "processed").length,
+      processingEvents: webhookRows.filter((row) => row.status === "processing").length,
+      manualLinkEvents,
+      failedEvents: failedWebhookEvents,
     },
     traffic,
   };

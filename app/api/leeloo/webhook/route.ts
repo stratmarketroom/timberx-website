@@ -110,12 +110,29 @@ export async function POST(request: Request) {
 
   try {
     const results = [];
+    let hasFailures = false;
 
     for (const event of events) {
-      results.push(await syncLeelooWebhookEvent(event));
+      try {
+        results.push(await syncLeelooWebhookEvent(event));
+      } catch (error) {
+        hasFailures = true;
+        console.error("Leeloo webhook event sync failed", {
+          type: typeof event.type === "string" ? event.type : "unknown",
+          error,
+        });
+        results.push({
+          ok: false,
+          type: typeof event.type === "string" ? event.type : null,
+          error: "Leeloo event could not be synchronized",
+        });
+      }
     }
 
-    return Response.json({ ok: true, results });
+    return Response.json(
+      { ok: !hasFailures, results },
+      { status: hasFailures ? 500 : 200 },
+    );
   } catch (error) {
     console.error("Leeloo webhook sync failed", error);
     return Response.json(

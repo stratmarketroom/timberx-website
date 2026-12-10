@@ -600,3 +600,35 @@ export async function syncLeelooWebhookEvent(event: LeelooWebhookEvent) {
     throw error;
   }
 }
+
+export async function retryLeelooWebhookEvent(receiptId: unknown) {
+  const cleanReceiptId = cleanString(receiptId, 100);
+
+  if (!cleanReceiptId) {
+    throw new Error("Leeloo webhook receipt id is required");
+  }
+
+  const rows = await selectSupabaseRows({
+    table: "integration_webhook_events",
+    select: "id,provider,status,payload",
+    filters: { id: cleanReceiptId },
+    limit: 1,
+  });
+  const row = rows[0];
+
+  if (!row || row.provider !== "leeloo") {
+    throw new Error("Leeloo webhook receipt was not found");
+  }
+
+  if (row.status !== "failed") {
+    throw new Error("Only failed Leeloo webhook receipts can be retried");
+  }
+
+  const payload = row.payload;
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("Leeloo webhook receipt payload is invalid");
+  }
+
+  return syncLeelooWebhookEvent(payload as LeelooWebhookEvent);
+}
