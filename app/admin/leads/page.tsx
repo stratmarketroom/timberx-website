@@ -146,6 +146,8 @@ function createReturnTo({
   status,
   priority,
   channel,
+  clientType,
+  relationshipStatus,
   q,
   view,
   archive,
@@ -153,6 +155,8 @@ function createReturnTo({
   status?: string;
   priority?: string;
   channel?: string;
+  clientType?: string;
+  relationshipStatus?: string;
   q?: string;
   view?: string;
   archive?: "active" | "archived";
@@ -169,6 +173,14 @@ function createReturnTo({
 
   if (channel) {
     params.set("channel", channel);
+  }
+
+  if (clientType) {
+    params.set("clientType", clientType);
+  }
+
+  if (relationshipStatus) {
+    params.set("relationshipStatus", relationshipStatus);
   }
 
   if (q) {
@@ -397,6 +409,8 @@ function Filters({
   status,
   priority,
   channel,
+  clientType,
+  relationshipStatus,
   q,
   view,
   archive,
@@ -404,23 +418,27 @@ function Filters({
   status?: string;
   priority?: string;
   channel?: string;
+  clientType?: string;
+  relationshipStatus?: string;
   q?: string;
   view?: string;
   archive?: "active" | "archived";
 }) {
   return (
-    <form className="grid gap-3 rounded-[10px] border border-[#E1D7C8] bg-white p-4 lg:grid-cols-[1fr_190px_190px_190px_auto]">
+    <form className="grid gap-3 rounded-[10px] border border-[#E1D7C8] bg-white p-4 md:grid-cols-2 xl:grid-cols-[minmax(260px,1fr)_repeat(5,minmax(150px,190px))_auto]">
       <input type="hidden" name="view" value={view ?? "list"} />
       {archive === "archived" ? <input type="hidden" name="archive" value="archived" /> : null}
       <input
         name="q"
         defaultValue={q ?? ""}
         placeholder="Пошук: TX, телефон, email, клієнт"
+        aria-label="Пошук заявок"
         className="h-14 rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-lg font-semibold text-[#25201A] outline-none placeholder:text-[#9A9288] focus:border-[#F2994A]/70"
       />
       <select
         name="status"
         defaultValue={status ?? ""}
+        aria-label="Статус заявки"
         className="h-14 rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-lg font-semibold text-[#25201A] outline-none focus:border-[#F2994A]/70"
       >
         <option value="">Усі статуси</option>
@@ -433,6 +451,7 @@ function Filters({
       <select
         name="priority"
         defaultValue={priority ?? ""}
+        aria-label="Пріоритет заявки"
         className="h-14 rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-lg font-semibold text-[#25201A] outline-none focus:border-[#F2994A]/70"
       >
         <option value="">Усі пріоритети</option>
@@ -445,6 +464,7 @@ function Filters({
       <select
         name="channel"
         defaultValue={channel ?? ""}
+        aria-label="Канал звернення"
         className="h-14 rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-lg font-semibold text-[#25201A] outline-none focus:border-[#F2994A]/70"
       >
         <option value="">Усі канали</option>
@@ -454,11 +474,37 @@ function Filters({
           </option>
         ))}
       </select>
+      <select
+        name="clientType"
+        defaultValue={clientType ?? ""}
+        aria-label="Тип клієнта"
+        className="h-14 rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-lg font-semibold text-[#25201A] outline-none focus:border-[#F2994A]/70"
+      >
+        <option value="">Усі типи клієнтів</option>
+        {Object.entries(clientTypeLabels).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select
+        name="relationshipStatus"
+        defaultValue={relationshipStatus ?? ""}
+        aria-label="Статус відносин"
+        className="h-14 rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-lg font-semibold text-[#25201A] outline-none focus:border-[#F2994A]/70"
+      >
+        <option value="">Усі статуси відносин</option>
+        {Object.entries(relationshipStatusLabels).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
       <button
         type="submit"
         className="h-14 rounded-[9px] bg-[#F2994A] px-6 text-lg font-bold text-[#25170B] transition hover:bg-[#de8232]"
       >
-        Знайти
+        Застосувати
       </button>
     </form>
   );
@@ -670,16 +716,35 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const status = firstValue(rawSearchParams.status);
   const priority = firstValue(rawSearchParams.priority);
   const channel = firstValue(rawSearchParams.channel);
+  const clientType = firstValue(rawSearchParams.clientType);
+  const relationshipStatus = firstValue(rawSearchParams.relationshipStatus);
   const q = firstValue(rawSearchParams.q);
   const saved = firstValue(rawSearchParams.saved);
   const archive = firstValue(rawSearchParams.archive) === "archived" ? "archived" : "active";
   const view = archive === "active" && firstValue(rawSearchParams.view) === "kanban" ? "kanban" : "list";
-  const returnTo = createReturnTo({ status, priority, channel, q, view, archive });
+  const returnTo = createReturnTo({
+    status,
+    priority,
+    channel,
+    clientType,
+    relationshipStatus,
+    q,
+    view,
+    archive,
+  });
   let leads: AdminLead[] = [];
   let errorMessage: string | null = null;
 
   try {
-    leads = await getAdminLeads({ status, priority, channel, q, archive });
+    leads = await getAdminLeads({
+      status,
+      priority,
+      channel,
+      clientType,
+      relationshipStatus,
+      q,
+      archive,
+    });
   } catch (error) {
     errorMessage = error instanceof Error ? error.message : "Не вдалося отримати заявки.";
   }
@@ -753,7 +818,16 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
             <ScopeSwitcher archive={archive} />
             {archive === "active" ? <ViewSwitcher view={view} returnTo={returnTo} /> : null}
           </div>
-          <Filters status={status} priority={priority} channel={channel} q={q} view={view} archive={archive} />
+          <Filters
+            status={status}
+            priority={priority}
+            channel={channel}
+            clientType={clientType}
+            relationshipStatus={relationshipStatus}
+            q={q}
+            view={view}
+            archive={archive}
+          />
           {errorMessage ? (
             <section className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">
               {errorMessage}

@@ -35,6 +35,13 @@ type ReconciliationLead = {
   updatedAt: string;
 };
 
+type ClientClassification = {
+  clientType: string;
+  clientTypeOther: string | null;
+  relationshipStatus: string;
+  relationshipStatusOther: string | null;
+};
+
 type DealLink = {
   leadId: string;
   dealId: string;
@@ -66,6 +73,27 @@ const statusLabels: Record<string, string> = {
   lost: "Втрачена",
   no_response: "Без відповіді",
   spam: "Спам",
+};
+
+const clientTypeLabels: Record<string, string> = {
+  developer: "Девелопер",
+  builder: "Забудовник",
+  general_contractor: "Генпідрядник",
+  community: "Громада",
+  architect: "Архітектор",
+  private_client: "Приватний клієнт",
+  business: "Бізнес",
+  other: "Інше",
+  unknown: "Не визначено",
+};
+
+const relationshipStatusLabels: Record<string, string> = {
+  regular: "Звичайний",
+  returning: "Постійний клієнт",
+  partner: "Партнер",
+  dealer: "Дилер",
+  vip: "VIP",
+  other: "Інше",
 };
 
 function asString(value: unknown) {
@@ -248,6 +276,23 @@ async function loadClientLeads(clientId: string) {
   return rows.map(normalizeLead).filter(Boolean) as ReconciliationLead[];
 }
 
+async function loadClientClassification(clientId: string): Promise<ClientClassification> {
+  const rows = await selectSupabaseRows({
+    table: "clients",
+    select: "client_type,client_type_other,relationship_status,relationship_status_other",
+    filters: { id: clientId },
+    limit: 1,
+  });
+  const row = rows[0] ?? {};
+
+  return {
+    clientType: asString(row.client_type) ?? "unknown",
+    clientTypeOther: asString(row.client_type_other),
+    relationshipStatus: asString(row.relationship_status) ?? "regular",
+    relationshipStatusOther: asString(row.relationship_status_other),
+  };
+}
+
 async function loadClientLinks(clientId: string) {
   const rows = await selectSupabaseRows({
     table: "leeloo_deal_links",
@@ -304,7 +349,20 @@ function getDirectionLabel(lead: ReconciliationLead) {
     : "Інше";
 }
 
-function buildClientContext(leads: ReconciliationLead[]) {
+function formatClassificationValue(
+  value: string,
+  other: string | null,
+  labels: Record<string, string>,
+) {
+  return value === "other" && other
+    ? `Інше: ${other}`
+    : labels[value] ?? value;
+}
+
+function buildClientContext(
+  leads: ReconciliationLead[],
+  classification: ClientClassification,
+) {
   const ordered = [...leads].sort((a, b) => {
     const openDelta = Number(openStatuses.has(b.status)) - Number(openStatuses.has(a.status));
     return openDelta || b.updatedAt.localeCompare(a.updatedAt) || a.publicId.localeCompare(b.publicId);
@@ -317,6 +375,16 @@ function buildClientContext(leads: ReconciliationLead[]) {
       : "немає відкритої заявки";
   const visibleState = {
     active: activeLabel,
+    clientType: formatClassificationValue(
+      classification.clientType,
+      classification.clientTypeOther,
+      clientTypeLabels,
+    ),
+    relationshipStatus: formatClassificationValue(
+      classification.relationshipStatus,
+      classification.relationshipStatusOther,
+      relationshipStatusLabels,
+    ),
     leads: ordered.map((lead) => ({
       publicId: lead.publicId,
       direction: getDirectionLabel(lead),
@@ -328,6 +396,8 @@ function buildClientContext(leads: ReconciliationLead[]) {
     .digest("hex");
   const lines = [
     "TimberX CRM — TX-заявки клієнта",
+    `Тип клієнта: ${visibleState.clientType}`,
+    `Статус відносин: ${visibleState.relationshipStatus}`,
     `Активна: ${activeLabel}`,
     "",
     ...visibleState.leads.flatMap((lead) => [
@@ -353,7 +423,8 @@ export async function syncLeelooClientContext({
     return { pushed: false, reason: "no_leads" } as const;
   }
 
-  const context = buildClientContext(currentLeads);
+  const classification = await loadClientClassification(clientId);
+  const context = buildClientContext(currentLeads, classification);
   const existing = await selectSupabaseRows({
     table: "leeloo_client_contexts",
     select: "signature",
@@ -380,6 +451,39 @@ export async function syncLeelooClientContext({
   });
 
   return { pushed: true, reason: "changed" } as const;
+}
+
+export async function syncLeelooClientContextsForClient({
+  clientId,
+}: {
+  clientId: string;
+}) {
+  const channels = await selectSupabaseRows({
+    table: "leeloo_communication_channels",
+    select: "person_id",
+    filters: { client_id: clientId },
+    order: "is_primary.desc,updated_at.desc",
+    limit: 100,
+  });
+  const personIds = Array.from(
+    new Set(channels.flatMap((row) => {
+      const personId = asString(row.person_id);
+      return personId ? [personId] : [];
+    })),
+  );
+  let pushed = 0;
+  let unchanged = 0;
+
+  for (const personId of personIds) {
+    const result = await syncLeelooClientContext({ clientId, personId });
+    if (result.pushed) {
+      pushed += 1;
+    } else {
+      unchanged += 1;
+    }
+  }
+
+  return { people: personIds.length, pushed, unchanged };
 }
 
 export async function recordCrmDealSync({

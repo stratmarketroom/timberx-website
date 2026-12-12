@@ -1401,6 +1401,10 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Прив'язано чат Leeloo";
     case "leeloo_deal_synced":
       return "Угоду синхронізовано з Leeloo";
+    case "leeloo_client_context_synced":
+      return "Дані клієнта синхронізовано з Leeloo";
+    case "leeloo_context_sync_failed":
+      return "Помилка синхронізації даних клієнта з Leeloo";
     case "leeloo_deal_sync_failed":
       return "Помилка синхронізації угоди з Leeloo";
     case "file_share_created":

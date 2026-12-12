@@ -14,6 +14,7 @@ import { syncLeelooChatHistory } from "@/lib/integrations/leeloo-chat-sync";
 import {
   recordCrmDealSync,
   syncLeelooClientContext,
+  syncLeelooClientContextsForClient,
 } from "@/lib/integrations/leeloo-reconciliation";
 import { canonicalizeProductDirection, productDirectionOptions } from "@/lib/product-catalog";
 import { absoluteUrl } from "@/lib/seo-config";
@@ -502,7 +503,7 @@ async function createLeadPublicId() {
 function createLeadParams(searchParams: AdminLeadSearchParams) {
   const params = new URLSearchParams({
     select:
-      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients!inner(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
     order: "created_at.desc",
     limit: "50",
   });
@@ -519,6 +520,14 @@ function createLeadParams(searchParams: AdminLeadSearchParams) {
 
   if (searchParams.channel) {
     params.set("initial_channel", `eq.${searchParams.channel}`);
+  }
+
+  if (searchParams.clientType) {
+    params.set("clients.client_type", `eq.${searchParams.clientType}`);
+  }
+
+  if (searchParams.relationshipStatus) {
+    params.set("clients.relationship_status", `eq.${searchParams.relationshipStatus}`);
   }
 
   return params;
@@ -813,6 +822,8 @@ export type AdminLeadSearchParams = {
   status?: string;
   priority?: string;
   channel?: string;
+  clientType?: string;
+  relationshipStatus?: string;
   q?: string;
   archive?: "active" | "archived";
 };
@@ -1059,20 +1070,36 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
     })
     .filter(Boolean) as AdminLead[];
 
+  const classificationFilteredLeads = leads.filter((lead) => {
+    if (searchParams.clientType && lead.client.clientType !== searchParams.clientType) {
+      return false;
+    }
+
+    if (
+      searchParams.relationshipStatus &&
+      lead.client.relationshipStatus !== searchParams.relationshipStatus
+    ) {
+      return false;
+    }
+
+    return true;
+  });
   const query = searchParams.q?.trim().toLowerCase();
 
   if (!query) {
-    return leads;
+    return classificationFilteredLeads;
   }
 
-  return leads.filter((lead) => {
+  return classificationFilteredLeads.filter((lead) => {
     const haystack = [
       lead.publicId,
       lead.client.name,
       lead.client.company,
       lead.client.clientType,
+      clientTypeSearchLabels[lead.client.clientType ?? ""],
       lead.client.clientTypeOther,
       lead.client.relationshipStatus,
+      relationshipStatusSearchLabels[lead.client.relationshipStatus],
       lead.client.relationshipStatusOther,
       lead.productInterest,
       lead.productInterestOther,
@@ -1747,6 +1774,27 @@ const allowedRelationshipStatuses = new Set([
   "other",
 ]);
 
+const clientTypeSearchLabels: Record<string, string> = {
+  developer: "девелопер",
+  builder: "забудовник",
+  general_contractor: "генпідрядник генеральний підрядник",
+  community: "громада",
+  architect: "архітектор",
+  private_client: "приватний клієнт",
+  business: "бізнес",
+  other: "інше",
+  unknown: "не визначено",
+};
+
+const relationshipStatusSearchLabels: Record<string, string> = {
+  regular: "звичайний",
+  returning: "постійний постійний клієнт",
+  partner: "партнер",
+  dealer: "дилер",
+  vip: "vip",
+  other: "інше",
+};
+
 const allowedManualSourceKinds = new Set([
   "call",
   "meeting",
@@ -2388,6 +2436,52 @@ export async function updateAdminClientFields({
       actor: cleanActorName(actorName),
     },
   });
+
+  const classificationFields = new Set([
+    "client_type",
+    "client_type_other",
+    "relationship_status",
+    "relationship_status_other",
+  ]);
+
+  if (
+    isLeelooConfigured() &&
+    fields.some((field) => classificationFields.has(field))
+  ) {
+    try {
+      const contextSync = await syncLeelooClientContextsForClient({
+        clientId: lead.client.id,
+      });
+
+      if (contextSync.pushed > 0) {
+        await insertAdminEvent({
+          lead,
+          eventType: "leeloo_client_context_synced",
+          metadata: {
+            direction: "crm_to_leeloo",
+            pushed: contextSync.pushed,
+            unchanged: contextSync.unchanged,
+            people: contextSync.people,
+          },
+        });
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error
+        ? error.message.slice(0, 1000)
+        : "Unknown error";
+
+      console.error("Leeloo client classification context sync failed", error);
+      await insertAdminEvent({
+        lead,
+        eventType: "leeloo_context_sync_failed",
+        metadata: {
+          error: errorMessage,
+          direction: "crm_to_leeloo",
+          reason: "client_classification_changed",
+        },
+      });
+    }
+  }
 
   return { updated: true };
 }
