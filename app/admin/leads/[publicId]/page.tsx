@@ -916,12 +916,20 @@ function QuizPanel({ lead }: { lead: AdminLeadDetails }) {
   );
 }
 
-function UploadFileForm({ publicId }: { publicId: string }) {
+function UploadFileForm({
+  publicId,
+  defaultCategory = "other",
+  submitLabel = "Додати файл",
+}: {
+  publicId: string;
+  defaultCategory?: string;
+  submitLabel?: string;
+}) {
   return (
     <form action={uploadFileAction} className="mt-4 grid gap-3 border-t border-[#EEE6DC] pt-4">
       <input type="hidden" name="publicId" value={publicId} />
       <FormField label="Категорія файлу">
-        <select name="fileCategory" defaultValue="other" className={selectClass}>
+        <select name="fileCategory" defaultValue={defaultCategory} className={selectClass}>
           {Object.entries(fileCategoryLabels).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -943,27 +951,200 @@ function UploadFileForm({ publicId }: { publicId: string }) {
       </FormField>
       <div className="flex justify-end">
         <button type="submit" className={submitClass}>
-          Додати файл
+          {submitLabel}
         </button>
       </div>
     </form>
   );
 }
 
-function ProposalSendGuide() {
+function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
+  const proposalFiles = lead.files
+    .filter((file) => file.fileCategory === "proposal")
+    .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+  const selectedFile =
+    proposalFiles.find((file) => file.share?.delivery?.status !== "sent") ?? proposalFiles[0] ?? null;
+  const shareIsActive = selectedFile?.share?.status === "active" || selectedFile?.share?.status === "opened";
+  const delivery = shareIsActive ? selectedFile?.share?.delivery : null;
+  const isSent = delivery?.status === "sent";
+  const isQueued = delivery?.status === "queued";
+  const currentStep = !selectedFile ? 1 : !shareIsActive ? 2 : !lead.leelooChat ? 3 : isSent || isQueued ? 5 : 4;
+  const clientName = lead.client.name || lead.client.company || lead.publicId;
+  const steps = ["Файл КП", "Захищене посилання", "Чат Leeloo", "Текст", "Результат"];
+
   return (
-    <div className="mb-4 rounded-[9px] border border-[#F2994A]/35 bg-[#FFF8EF] px-4 py-4">
-      <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#A95815]">Як надіслати КП</p>
-      <ol className="mt-3 grid gap-2 text-sm font-semibold leading-6 text-[#5F5A54] sm:grid-cols-2">
-        <li>1. Додайте файл із категорією «КП».</li>
-        <li>2. Створіть захищене посилання.</li>
-        <li>3. Перевірте, що чат Leeloo прив’язаний.</li>
-        <li>4. Підтвердьте текст і надішліть.</li>
+    <section id="proposal-send" className="mb-5 scroll-mt-5 rounded-[10px] border border-[#F2994A]/45 bg-[#FFF8EF] px-4 py-5 sm:px-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#A95815]">Надсилання КП</p>
+          <h3 className="mt-1 text-xl font-bold text-[#25201A]">
+            {isSent ? "КП надіслано" : `Крок ${currentStep} із 5`}
+          </h3>
+          <p className="mt-1 max-w-[65ch] text-sm leading-6 text-[#6F675E]">
+            CRM проведе від файлу до підтвердження та після успішної доставки змінить статус заявки.
+          </p>
+        </div>
+        {isSent ? (
+          <span className="inline-flex min-h-9 items-center self-start rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 text-sm font-bold text-emerald-800">
+            Надіслано
+          </span>
+        ) : null}
+      </div>
+
+      <ol className="mt-5 grid gap-2 sm:grid-cols-5" aria-label="Етапи надсилання КП">
+        {steps.map((step, index) => {
+          const stepNumber = index + 1;
+          const isComplete = isSent || stepNumber < currentStep;
+          const isCurrent = !isSent && stepNumber === currentStep;
+
+          return (
+            <li
+              key={step}
+              className={`flex min-h-11 items-center gap-2 rounded-[8px] border px-3 py-2 text-xs font-bold ${
+                isCurrent
+                  ? "border-[#F2994A] bg-white text-[#8B4B13]"
+                  : isComplete
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-[#E3DBD0] bg-[#FBFAF7] text-[#8A8176]"
+              }`}
+              aria-current={isCurrent ? "step" : undefined}
+            >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current text-[11px]">
+                {isComplete ? "✓" : stepNumber}
+              </span>
+              {step}
+            </li>
+          );
+        })}
       </ol>
-      <p className="mt-3 text-sm leading-6 text-[#8A8176]">
-        Після успішного надсилання CRM покаже час і канал доставки та переведе заявку в «КП відправлено».
-      </p>
-    </div>
+
+      <div className="mt-5 border-t border-[#E8D8C5] pt-5">
+        {!selectedFile ? (
+          <div>
+            <h4 className="text-base font-bold text-[#25201A]">Додайте файл комерційної пропозиції</h4>
+            <p className="mt-1 text-sm leading-6 text-[#6F675E]">
+              Категорію «КП» уже вибрано. Після завантаження повернемо вас до наступного кроку.
+            </p>
+            <UploadFileForm publicId={lead.publicId} defaultCategory="proposal" submitLabel="Завантажити КП" />
+          </div>
+        ) : !shareIsActive ? (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Обраний файл</p>
+            <p className="mt-1 text-base font-bold text-[#25201A]">{selectedFile.fileName}</p>
+            <p className="mt-1 text-sm text-[#6F675E]">КП · {formatFileSize(selectedFile.fileSize)}</p>
+            <form action={createFileShareAction} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <input type="hidden" name="publicId" value={lead.publicId} />
+              <input type="hidden" name="fileId" value={selectedFile.id} />
+              <label className="min-w-48 flex-1 sm:max-w-64">
+                <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Строк дії посилання</span>
+                <select
+                  name="expiresInDays"
+                  defaultValue="7"
+                  className="mt-1 h-11 w-full rounded-[8px] border border-[#D8CFC2] bg-white px-3 text-sm font-semibold text-[#25201A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+                >
+                  <option value="1">1 день</option>
+                  <option value="3">3 дні</option>
+                  <option value="7">7 днів</option>
+                  <option value="14">14 днів</option>
+                  <option value="30">30 днів</option>
+                </select>
+              </label>
+              <button type="submit" className="h-11 rounded-[8px] bg-[#F2994A] px-5 text-sm font-bold text-[#25170B] transition hover:bg-[#E88935] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
+                Створити посилання
+              </button>
+            </form>
+          </div>
+        ) : !lead.leelooChat ? (
+          <div>
+            <h4 className="text-base font-bold text-[#25201A]">Прив’яжіть чат Leeloo</h4>
+            <p className="mt-1 max-w-[65ch] text-sm leading-6 text-[#6F675E]">
+              Файл і захищене посилання готові. Для надсилання потрібен конкретний чат цього клієнта.
+            </p>
+            <a
+              href="#communication"
+              className="mt-4 inline-flex h-11 items-center justify-center rounded-[8px] border border-[#F2994A]/55 bg-white px-4 text-sm font-bold text-[#A95815] transition hover:bg-[#FFF0DF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+            >
+              Перейти до комунікації
+            </a>
+          </div>
+        ) : isSent ? (
+          <div>
+            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Одержувач</dt>
+                <dd className="mt-1 text-sm font-bold text-[#25201A]">{clientName}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Канал</dt>
+                <dd className="mt-1 text-sm font-bold text-[#25201A]">Leeloo, {lead.leelooChat.channelType || "підключений чат"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Надіслано</dt>
+                <dd className="mt-1 text-sm font-bold text-[#25201A]">
+                  {delivery?.sentAt ? formatDate(delivery.sentAt) : "Час уточнюється"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Статус заявки</dt>
+                <dd className="mt-1 text-sm font-bold text-emerald-800">КП відправлено</dd>
+              </div>
+            </dl>
+            <div className="mt-4 rounded-[8px] border border-[#E3DBD0] bg-white px-3 py-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Надіслане повідомлення</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#5F5A54]">{delivery?.messageText}</p>
+            </div>
+            <p className="mt-4 text-sm leading-6 text-[#6F675E]">
+              Для нової версії у формі «Додати файл» нижче виберіть категорію «КП».
+            </p>
+          </div>
+        ) : isQueued ? (
+          <div className="rounded-[8px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-800" role="status">
+            Повідомлення готується до надсилання. Повторно натискати не потрібно.
+          </div>
+        ) : (
+          <form action={sendFileShareAction} className="grid gap-4">
+            <input type="hidden" name="publicId" value={lead.publicId} />
+            <input type="hidden" name="shareId" value={selectedFile.share?.id} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Одержувач</p>
+                <p className="mt-1 text-sm font-bold text-[#25201A]">{clientName}</p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Канал</p>
+                <p className="mt-1 text-sm font-bold text-[#25201A]">Leeloo, {lead.leelooChat.channelType || "підключений чат"}</p>
+              </div>
+            </div>
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Повідомлення клієнту</span>
+              <textarea
+                name="messageText"
+                required
+                rows={7}
+                defaultValue={
+                  delivery?.messageText ||
+                  `Добрий день! Надсилаємо комерційну пропозицію TimberX.\n\nДокумент: ${selectedFile.share?.publicUrl}\n\nПосилання дійсне до ${formatDate(selectedFile.share!.expiresAt)}.`
+                }
+                className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+              />
+            </label>
+            {delivery?.status === "failed" ? (
+              <p className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-3 text-sm font-semibold text-red-700" role="alert">
+                Leeloo не підтвердив попереднє надсилання. Перевірте текст і повторіть, CRM не створить дубль.
+              </p>
+            ) : null}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="max-w-[58ch] text-xs leading-5 text-[#8A8176]">
+                Надсилання відбудеться лише після підтвердження. Посилання вже додано до тексту.
+              </p>
+              <button type="submit" className="h-11 rounded-[8px] bg-[#F2994A] px-5 text-sm font-bold text-[#25170B] transition hover:bg-[#E88935] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
+                Підтвердити й надіслати
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -973,16 +1154,21 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
   if (!files.length) {
     return (
       <>
-        <ProposalSendGuide />
+        <ProposalSendWizard lead={lead} />
         <p className="text-lg text-[#6F675E]">Файлів поки немає.</p>
-        <UploadFileForm publicId={publicId} />
+        <details className="mt-4 rounded-[9px] border border-[#E3DBD0] bg-[#FBFAF7] px-4 py-3">
+          <summary className="cursor-pointer text-sm font-bold text-[#5F5A54] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
+            Додати інший тип файлу
+          </summary>
+          <UploadFileForm publicId={publicId} />
+        </details>
       </>
     );
   }
 
   return (
     <>
-      <ProposalSendGuide />
+      <ProposalSendWizard lead={lead} />
       <div className="space-y-3">
         {files.map((file) => (
           <div key={file.id} className="rounded-[9px] border border-[#E3DBD0] bg-[#FBFAF7] px-4 py-4">
@@ -1054,7 +1240,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                       <p className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-3 text-sm font-semibold text-amber-800">
                         Повідомлення готується до надсилання. Повторно натискати не потрібно.
                       </p>
-                    ) : lead.leelooChat ? (
+                    ) : lead.leelooChat && file.fileCategory !== "proposal" ? (
                       <details className="mt-4 rounded-[9px] border border-[#F2994A]/35 bg-[#FFF8EF] p-3">
                         <summary className="cursor-pointer text-sm font-bold text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
                           {file.share.delivery?.status === "failed"
@@ -1126,6 +1312,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                 Внутрішній файл не можна надсилати клієнту.
               </p>
             ) : ["proposal", "contract", "invoice"].includes(file.fileCategory) &&
+              file.fileCategory !== "proposal" &&
               (!file.share || file.share.status === "expired" || file.share.status === "revoked") ? (
               <form action={createFileShareAction} className="mt-4 flex flex-wrap items-end gap-2 rounded-[9px] border border-[#F2994A]/30 bg-[#FFF8EF] p-3">
                 <input type="hidden" name="publicId" value={publicId} />
@@ -1390,6 +1577,14 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {!lead.isArchived ? (
+            <a
+              href="#proposal-send"
+              className="inline-flex h-12 items-center justify-center rounded-[9px] bg-[#F2994A] px-5 text-base font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+            >
+              Надіслати КП
+            </a>
+          ) : null}
           {lead.isArchived ? (
             <form action={setLeadArchivedAction}>
               <input type="hidden" name="publicId" value={lead.publicId} />
@@ -1417,7 +1612,7 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
             >
               <button
                 type="submit"
-                className="inline-flex h-12 items-center justify-center rounded-[9px] bg-[#F2994A] px-5 text-base font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+                className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#F2994A]/55 bg-white px-5 text-base font-bold text-[#A95815] transition hover:bg-[#FFF0DF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
               >
                 Перейти в чат
               </button>
@@ -1742,9 +1937,11 @@ function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integ
           </div>
 
           <aside className="space-y-4">
-            <Panel title="Комунікація">
-              <LeelooChatPanel lead={lead} />
-            </Panel>
+            <section id="communication" className="scroll-mt-5">
+              <Panel title="Комунікація">
+                <LeelooChatPanel lead={lead} />
+              </Panel>
+            </section>
 
             <Panel title="Клієнт">
               <ClientEditForm lead={lead} />

@@ -38,12 +38,13 @@ async function requireAdmin() {
 function redirectBack(publicId: string, saved: string) {
   revalidatePath("/admin/leads");
   revalidatePath(`/admin/leads/${publicId}`);
-  redirect(`/admin/leads/${publicId}?saved=${saved}`);
+  const hash = ["file", "share", "file_sent"].includes(saved) ? "#proposal-send" : "";
+  redirect(`/admin/leads/${publicId}?saved=${saved}${hash}`);
 }
 
 function redirectWithUploadError(publicId: string, errorCode: string) {
   revalidatePath(`/admin/leads/${publicId}`);
-  redirect(`/admin/leads/${publicId}?uploadError=${errorCode}`);
+  redirect(`/admin/leads/${publicId}?uploadError=${errorCode}#proposal-send`);
 }
 
 function redirectWithIntegrationError(publicId: string, errorCode: string) {
@@ -53,12 +54,12 @@ function redirectWithIntegrationError(publicId: string, errorCode: string) {
 
 function redirectWithShareError(publicId: string, errorCode: string) {
   revalidatePath(`/admin/leads/${publicId}`);
-  redirect(`/admin/leads/${publicId}?shareError=${errorCode}`);
+  redirect(`/admin/leads/${publicId}?shareError=${errorCode}#proposal-send`);
 }
 
 function redirectWithSendError(publicId: string, errorCode: string) {
   revalidatePath(`/admin/leads/${publicId}`);
-  redirect(`/admin/leads/${publicId}?sendError=${errorCode}`);
+  redirect(`/admin/leads/${publicId}?sendError=${errorCode}#proposal-send`);
 }
 
 function getSendErrorCode(error: unknown) {
