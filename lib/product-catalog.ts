@@ -28,6 +28,15 @@ export const productModelsByDirection: Record<ProductDirection, readonly string[
   "Інше": [],
 };
 
+const productDirectionAliases: Record<ProductDirection, readonly string[]> = {
+  "Покрівельні ферми з МЗП": ["Ферми МЗП"],
+  "Клеєний брус і конструкції": ["Клеєні конструкції"],
+  "Мономодулі": [],
+  "Модульні будинки": [],
+  "Каркасні будинки": [],
+  "Інше": [],
+};
+
 export const productModelOptions = Array.from(
   new Set([...Object.values(productModelsByDirection).flat(), "Інше"]),
 );
@@ -37,6 +46,14 @@ export function getProductModelOptions(direction: unknown) {
   const models = normalizedDirection ? productModelsByDirection[normalizedDirection] : [];
 
   return [...models, "Інше"];
+}
+
+export function getProductDirectionFilterValues(direction: unknown) {
+  const normalizedDirection = normalizeProductDirection(direction);
+
+  return normalizedDirection
+    ? [normalizedDirection, ...productDirectionAliases[normalizedDirection]]
+    : [];
 }
 
 function cleanValue(value: unknown) {

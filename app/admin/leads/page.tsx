@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { getAdminLeads, type AdminContact, type AdminLead } from "@/lib/admin/leads";
-import { getProductDirectionLabel } from "@/lib/product-catalog";
+import { getProductDirectionLabel, productDirectionOptions } from "@/lib/product-catalog";
 import { LeadsKanbanBoard } from "./kanban-board";
 import { loginAdmin, logoutAdmin, setLeadArchivedAction, updateLeadStatusFromList } from "./actions";
 
@@ -146,6 +146,7 @@ function createReturnTo({
   status,
   priority,
   channel,
+  direction,
   clientType,
   relationshipStatus,
   q,
@@ -155,6 +156,7 @@ function createReturnTo({
   status?: string;
   priority?: string;
   channel?: string;
+  direction?: string;
   clientType?: string;
   relationshipStatus?: string;
   q?: string;
@@ -173,6 +175,10 @@ function createReturnTo({
 
   if (channel) {
     params.set("channel", channel);
+  }
+
+  if (direction) {
+    params.set("direction", direction);
   }
 
   if (clientType) {
@@ -409,6 +415,7 @@ function Filters({
   status,
   priority,
   channel,
+  direction,
   clientType,
   relationshipStatus,
   q,
@@ -418,6 +425,7 @@ function Filters({
   status?: string;
   priority?: string;
   channel?: string;
+  direction?: string;
   clientType?: string;
   relationshipStatus?: string;
   q?: string;
@@ -425,7 +433,7 @@ function Filters({
   archive?: "active" | "archived";
 }) {
   return (
-    <form className="grid gap-3 rounded-[10px] border border-[#E1D7C8] bg-white p-4 md:grid-cols-2 xl:grid-cols-[minmax(260px,1fr)_repeat(5,minmax(150px,190px))_auto]">
+    <form className="grid gap-3 rounded-[10px] border border-[#E1D7C8] bg-white p-4 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-[minmax(240px,1fr)_repeat(6,minmax(130px,1fr))_auto]">
       <input type="hidden" name="view" value={view ?? "list"} />
       {archive === "archived" ? <input type="hidden" name="archive" value="archived" /> : null}
       <input
@@ -484,6 +492,19 @@ function Filters({
         {Object.entries(clientTypeLabels).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
+          </option>
+        ))}
+      </select>
+      <select
+        name="direction"
+        defaultValue={direction ?? ""}
+        aria-label="Напрям"
+        className="h-14 rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-4 text-lg font-semibold text-[#25201A] outline-none focus:border-[#F2994A]/70"
+      >
+        <option value="">Усі напрями</option>
+        {productDirectionOptions.map((option) => (
+          <option key={option} value={option}>
+            {option}
           </option>
         ))}
       </select>
@@ -716,6 +737,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const status = firstValue(rawSearchParams.status);
   const priority = firstValue(rawSearchParams.priority);
   const channel = firstValue(rawSearchParams.channel);
+  const direction = firstValue(rawSearchParams.direction);
   const clientType = firstValue(rawSearchParams.clientType);
   const relationshipStatus = firstValue(rawSearchParams.relationshipStatus);
   const q = firstValue(rawSearchParams.q);
@@ -726,6 +748,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
     status,
     priority,
     channel,
+    direction,
     clientType,
     relationshipStatus,
     q,
@@ -740,6 +763,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
       status,
       priority,
       channel,
+      direction,
       clientType,
       relationshipStatus,
       q,
@@ -822,6 +846,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
             status={status}
             priority={priority}
             channel={channel}
+            direction={direction}
             clientType={clientType}
             relationshipStatus={relationshipStatus}
             q={q}

@@ -16,7 +16,11 @@ import {
   syncLeelooClientContext,
   syncLeelooClientContextsForClient,
 } from "@/lib/integrations/leeloo-reconciliation";
-import { canonicalizeProductDirection, productDirectionOptions } from "@/lib/product-catalog";
+import {
+  canonicalizeProductDirection,
+  getProductDirectionFilterValues,
+  productDirectionOptions,
+} from "@/lib/product-catalog";
 import { absoluteUrl } from "@/lib/seo-config";
 
 type SupabaseRow = Record<string, unknown>;
@@ -522,6 +526,19 @@ function createLeadParams(searchParams: AdminLeadSearchParams) {
     params.set("initial_channel", `eq.${searchParams.channel}`);
   }
 
+  if (searchParams.direction) {
+    const directionValues = getProductDirectionFilterValues(searchParams.direction);
+
+    if (directionValues.length === 1) {
+      params.set("product_interest", `eq.${directionValues[0]}`);
+    } else if (directionValues.length > 1) {
+      params.set(
+        "product_interest",
+        `in.(${directionValues.map((value) => `"${value}"`).join(",")})`,
+      );
+    }
+  }
+
   if (searchParams.clientType) {
     params.set("clients.client_type", `eq.${searchParams.clientType}`);
   }
@@ -822,6 +839,7 @@ export type AdminLeadSearchParams = {
   status?: string;
   priority?: string;
   channel?: string;
+  direction?: string;
   clientType?: string;
   relationshipStatus?: string;
   q?: string;
