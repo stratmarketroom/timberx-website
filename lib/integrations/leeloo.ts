@@ -61,6 +61,12 @@ export type LeelooDeal = {
   deal_created_at?: string;
 };
 
+export type LeelooPersonComment = {
+  id?: string;
+  text?: string;
+  created_at?: string;
+};
+
 function requireServerEnv(name: "LEELOO_API_TOKEN") {
   const value = process.env[name]?.trim();
 
@@ -224,6 +230,21 @@ export async function updateLeelooDeal({
     `/deals/${encodeURIComponent(dealId)}`,
     { method: "PUT", body: JSON.stringify(body) },
     "Leeloo deal update",
+  );
+}
+
+export async function addLeelooPersonComment(personId: string, comment: string) {
+  const normalizedPersonId = personId.trim();
+  const normalizedComment = comment.trim();
+
+  if (!normalizedPersonId || !normalizedComment) {
+    throw new Error("Leeloo person comment requires personId and comment");
+  }
+
+  return requestLeelooApi<LeelooPersonComment>(
+    `/people/${encodeURIComponent(normalizedPersonId)}/add-comment`,
+    { method: "PUT", body: JSON.stringify({ comment: normalizedComment }) },
+    "Leeloo person comment creation",
   );
 }
 

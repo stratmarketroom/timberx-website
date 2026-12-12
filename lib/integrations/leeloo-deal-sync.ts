@@ -6,27 +6,10 @@ import {
   getLeelooSalesPlanStatuses,
   updateLeelooDeal,
 } from "./leeloo";
-import { normalizeProductDirection } from "@/lib/product-catalog";
-
-const salesPlans = {
-  "Покрівельні ферми з МЗП": "6b152789adaddbe3019fc254",
-  "Клеєний брус і конструкції": "6b1527a90edf7d191a091f65",
-  Мономодулі: "6b1527ee3c0c1a6f60023a8d",
-  "Модульні будинки": "6b1525ca0edf7d191a0841ff",
-  "Каркасні будинки": "6b1527d40edf7d191a093860",
-  Інше: "6b1527f8adaddbe3019ff261",
-} as const;
-
-const statusNames: Record<string, string> = {
-  new: "Нова",
-  in_progress: "В роботі",
-  qualified: "Кваліфікована",
-  proposal_sent: "КП відправлено",
-  won: "Виграна",
-  lost: "Втрачена",
-  no_response: "Без відповіді",
-  spam: "Втрачена",
-};
+import {
+  resolveLeelooSalesPlan,
+  resolveLeelooStatusName,
+} from "./leeloo-deal-mapping";
 
 export type LeelooDealSyncInput = {
   publicId: string;
@@ -55,11 +38,6 @@ export type LeelooDealSyncResult = {
   };
 };
 
-function resolveSalesPlan(productInterest: string | null) {
-  const direction = normalizeProductDirection(productInterest) ?? "Інше";
-  return { name: direction, id: salesPlans[direction] };
-}
-
 function resolveDealValue(input: LeelooDealSyncInput) {
   if (input.status === "won" && input.wonAmount !== null) {
     return { value: input.wonAmount, currency: input.wonCurrency ?? "UAH" };
@@ -83,8 +61,8 @@ function findStatusByName(
 }
 
 export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<LeelooDealSyncResult> {
-  const plan = resolveSalesPlan(input.productInterest);
-  const targetStatusName = statusNames[input.status];
+  const plan = resolveLeelooSalesPlan(input.productInterest);
+  const targetStatusName = resolveLeelooStatusName(input.status);
 
   if (!targetStatusName) {
     throw new Error(`CRM status is not mapped to Leeloo: ${input.status}`);

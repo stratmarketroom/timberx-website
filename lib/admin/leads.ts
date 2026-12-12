@@ -11,6 +11,10 @@ import {
 } from "@/lib/integrations/leeloo";
 import { syncLeelooDeal } from "@/lib/integrations/leeloo-deal-sync";
 import { syncLeelooChatHistory } from "@/lib/integrations/leeloo-chat-sync";
+import {
+  recordCrmDealSync,
+  syncLeelooClientContext,
+} from "@/lib/integrations/leeloo-reconciliation";
 import { canonicalizeProductDirection, productDirectionOptions } from "@/lib/product-catalog";
 import { absoluteUrl } from "@/lib/seo-config";
 
@@ -1872,6 +1876,34 @@ async function syncAdminLeadDealToLeeloo(publicId: string) {
         direction: "crm_to_leeloo",
       },
     });
+
+    try {
+      await recordCrmDealSync({
+        leadId: lead.id,
+        clientId: lead.client.id,
+        personId: lead.leelooChat.personId,
+        result,
+      });
+      await syncLeelooClientContext({
+        clientId: lead.client.id,
+        personId: lead.leelooChat.personId,
+      });
+    } catch (contextError) {
+      const contextErrorMessage = contextError instanceof Error
+        ? contextError.message.slice(0, 1000)
+        : "Unknown error";
+
+      console.error("Leeloo deal link or client context sync failed", contextError);
+      await insertAdminEvent({
+        lead,
+        eventType: "leeloo_context_sync_failed",
+        metadata: {
+          error: contextErrorMessage,
+          direction: "crm_to_leeloo",
+          deal_id: result.dealId,
+        },
+      });
+    }
 
     return { synced: true, result } as const;
   } catch (error) {
