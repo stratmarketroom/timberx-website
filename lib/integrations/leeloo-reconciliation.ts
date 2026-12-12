@@ -191,7 +191,8 @@ function buildReversePatch(
   }
 
   const effectiveStatus = crmStatus ?? lead.status;
-  const value = asNumber(deal.value);
+  const parsedValue = asNumber(deal.value);
+  const value = parsedValue !== null && parsedValue > 0 ? parsedValue : null;
   const currency = normalizeCurrency(deal.currency);
 
   if (value !== null && effectiveStatus === "won") {
