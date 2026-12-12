@@ -704,12 +704,20 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
               {actorName} · {adminRole === "director" ? "Директор" : "Менеджер"}
             </div>
             {adminRole === "director" ? (
-              <Link
-                href="/admin/dashboard"
-                className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-lg font-semibold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
-              >
-                Дашборд
-              </Link>
+              <>
+                <Link
+                  href="/admin/dashboard"
+                  className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-lg font-semibold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]"
+                >
+                  Дашборд
+                </Link>
+                <Link
+                  href="/admin/clients/duplicates"
+                  className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-lg font-semibold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+                >
+                  Дублікати клієнтів
+                </Link>
+              </>
             ) : null}
             <Link
               href="/admin/leads/linking"

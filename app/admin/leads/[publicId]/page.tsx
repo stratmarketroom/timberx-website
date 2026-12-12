@@ -1389,6 +1389,8 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Оновлено клієнта";
     case "lead_client_reassigned":
       return "Заявку приєднано до наявного клієнта";
+    case "client_merged":
+      return "Картки клієнта об’єднано";
     case "contact_added":
       return "Додано контакт";
     case "file_uploaded":
