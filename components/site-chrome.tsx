@@ -1,3 +1,4 @@
+import { audiences } from "../lib/audiences";
 import Image from "next/image";
 import Link from "next/link";
 import { AnalyticsLink } from "./analytics-link";
@@ -18,12 +19,7 @@ const productMenuItems = [
   { label: "Каркасно-панельні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
-const solutionMenuItems = [
-  { label: "Будівельним компаніям", href: "/modulni-budynky/dlya-developeriv/" },
-  { label: "Заводам і виробництвам", href: "/kleyeni-konstruktsii/" },
-  { label: "Будівельним бригадам", href: "/derevyani-fermy-mzp/" },
-  { label: "Громадам і B2G", href: "/modulni-budynky/dlya-gromad/" },
-];
+const solutionMenuItems = audiences.map(({ title, href }) => ({ label: title, href }));
 
 const footerProductPages = [
   { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
@@ -31,13 +27,6 @@ const footerProductPages = [
   { label: "Каркасно-панельні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
-const footerSolutionPages = [
-  { label: "Будівельним компаніям", href: "/modulni-budynky/dlya-developeriv/" },
-  { label: "Заводам і виробництвам", href: "/kleyeni-konstruktsii/" },
-  { label: "Будівельним бригадам", href: "/derevyani-fermy-mzp/" },
-  { label: "Громадам і B2G", href: "/modulni-budynky/dlya-gromad/" },
-];
-
 const footerServicePages = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Кейси", href: "/cases/" },
@@ -106,7 +95,7 @@ export function SiteHeader() {
                 </span>
               </summary>
 
-              <div className="absolute right-0 top-[calc(100%+0.85rem)] z-30 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-[20px] border border-white/12 bg-[rgba(18,19,21,0.94)] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.42)] backdrop-blur-xl">
+              <div className="absolute right-0 top-[calc(100%+0.85rem)] z-30 max-h-[calc(100dvh-8rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-[20px] border border-white/12 bg-[rgba(18,19,21,0.94)] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.42)] backdrop-blur-xl">
                 <nav className="flex flex-col gap-2">
                   {navItems.map((item) => (
                     <Link
@@ -204,7 +193,7 @@ export function SiteFooter({ highlightBrand = false }: { highlightBrand?: boolea
               Рішення
             </p>
             <div className="flex flex-col gap-2">
-              {footerSolutionPages.map((item) => (
+              {solutionMenuItems.map((item) => (
                 <Link
                   key={item.label}
                   href={item.href}

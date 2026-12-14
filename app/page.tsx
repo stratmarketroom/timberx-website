@@ -3,7 +3,8 @@ import Link from "next/link";
 import { AnalyticsLink } from "../components/analytics-link";
 import { LineIcon } from "../components/home-visuals";
 import type { IconName } from "../components/home-visuals";
-import { MessengerQuickLinks } from "../components/lead-system/messenger-quick-links";
+import { SiteHeader } from "../components/site-chrome";
+import { audiences } from "../lib/audiences";
 import { StandardQuizCta } from "../components/standard-quiz-cta";
 import { StructuredData } from "../components/structured-data";
 import {
@@ -16,40 +17,12 @@ const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
 const cardHeadingClass = `${headingClass} text-[1.7rem] leading-[1.04] text-white sm:text-[2rem]`;
 
-const navItems = [
-  { label: "Продукти", href: "#products" },
-  { label: "Проєкти", href: "/proekty/" },
-  { label: "Рішення", href: "#solutions" },
-  { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "/technologies/" },
-  { label: "Контакти", href: "/contacts/" },
-];
 const productMenuItems = [
   { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
   { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Каркасно-панельні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
-const solutionMenuItems = [
-  { label: "Будівельним компаніям", href: "/modulni-budynky/dlya-developeriv/" },
-  { label: "Заводам і виробництвам", href: "/kleyeni-konstruktsii/" },
-  { label: "Будівельним бригадам", href: "/derevyani-fermy-mzp/" },
-  { label: "Громадам і B2G", href: "/modulni-budynky/dlya-gromad/" },
-];
-
-const footerProductPages = [
-  { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
-  { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
-  { label: "Каркасно-панельні будинки", href: "/karkasno-panelni-budynky/" },
-  { label: "Модульні будинки", href: "/modulni-budynky/" },
-];
-const footerSolutionPages = [
-  { label: "Будівельним компаніям", href: "/modulni-budynky/dlya-developeriv/" },
-  { label: "Заводам і виробництвам", href: "/kleyeni-konstruktsii/" },
-  { label: "Будівельним бригадам", href: "/derevyani-fermy-mzp/" },
-  { label: "Громадам і B2G", href: "/modulni-budynky/dlya-gromad/" },
-];
-
 const footerServicePages = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Кейси", href: "/cases/" },
@@ -72,66 +45,6 @@ const solutionPoints: Array<{ icon: IconName; title: string; description: string
     icon: "beam",
     title: "Масштабованість",
     description: "Серійне виробництво для девелоперських і B2G проєктів",
-  },
-];
-
-const audiences: Array<{
-  title: string;
-  description: string;
-  facts: string[];
-  href: string;
-  icon: IconName;
-  imageSrc: string;
-  imageClassName: string;
-  overlayClassName: string;
-}> = [
-  {
-    title: "Будівельні компанії, девелопери та генпідрядники",
-    description:
-      "Готові інженерні конструкції для окремих об’єктів, серійного будівництва та довгострокової кооперації.",
-    facts: ["Ферми, брус і модулі", "Окремі та серійні об’єкти", "Прогнозовані строки"],
-    href: "/modulni-budynky/dlya-developeriv/",
-    icon: "projects",
-    imageSrc: "/images/audiences/audience-developers.jpg",
-    imageClassName: "object-[50%_50%]",
-    overlayClassName:
-      "bg-[linear-gradient(90deg,rgba(17,18,20,0.88)_0%,rgba(17,18,20,0.74)_28%,rgba(17,18,20,0.28)_62%,rgba(17,18,20,0.18)_100%)]",
-  },
-  {
-    title: "Заводи та виробничі підприємства",
-    description:
-      "Виробнича кооперація, обробка матеріалу й виготовлення деталей або готових конструкцій.",
-    facts: ["ЧПУ-обробка", "Матеріал наш або замовника", "Разові та серійні замовлення"],
-    href: "/kleyeni-konstruktsii/",
-    icon: "factory",
-    imageSrc: "/images/audiences/audience-general-contractors.jpg",
-    imageClassName: "object-[56%_42%]",
-    overlayClassName:
-      "bg-[linear-gradient(90deg,rgba(17,18,20,0.9)_0%,rgba(17,18,20,0.78)_30%,rgba(17,18,20,0.36)_64%,rgba(17,18,20,0.24)_100%)]",
-  },
-  {
-    title: "Будівельні та покрівельні бригади",
-    description:
-      "Марковані комплекти, підготовлені до швидкого та передбачуваного складання на об’єкті.",
-    facts: ["Модель і розрахунок", "Схеми та маркування", "Ферми за 7–14 днів"],
-    href: "/derevyani-fermy-mzp/",
-    icon: "contractor",
-    imageSrc: "/images/audiences/audience-builders.jpg",
-    imageClassName: "object-[56%_48%]",
-    overlayClassName:
-      "bg-[linear-gradient(90deg,rgba(17,18,20,0.94)_0%,rgba(17,18,20,0.82)_34%,rgba(17,18,20,0.34)_66%,rgba(17,18,20,0.2)_100%)]",
-  },
-  {
-    title: "Громади та проєкти відбудови",
-    description:
-      "Покрівельні, модульні та каркасні рішення для громад, комунальних установ і пошкоджених об’єктів.",
-    facts: ["Відновлення покрівель", "Модульні об’єкти", "Каркасні домокомплекти"],
-    href: "/modulni-budynky/dlya-gromad/",
-    icon: "community",
-    imageSrc: "/images/audiences/audience-communities.jpg",
-    imageClassName: "object-[52%_52%]",
-    overlayClassName:
-      "bg-[linear-gradient(90deg,rgba(17,18,20,0.9)_0%,rgba(17,18,20,0.76)_28%,rgba(17,18,20,0.3)_62%,rgba(17,18,20,0.18)_100%)]",
   },
 ];
 
@@ -304,90 +217,7 @@ export default function Home() {
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(18,19,21,0.9)_0%,rgba(18,19,21,0.78)_28%,rgba(18,19,21,0.32)_58%,rgba(18,19,21,0.02)_100%)]" />
         </div>
 
-        <header className="relative z-20 pt-4 md:pt-5">
-          <div className="w-full px-4 md:px-6 lg:px-6">
-            <div className="mx-auto max-w-[88rem]">
-              <div className="flex items-center justify-between gap-4 rounded-[20px] border border-white/12 bg-[rgba(18,19,21,0.94)] px-3 py-3.5 shadow-[0_28px_80px_rgba(0,0,0,0.38)] backdrop-blur-xl sm:px-4 sm:py-4 lg:gap-5 lg:px-5">
-                <Link href="/" className="flex min-w-0 items-center">
-                  <Image
-                    src="/images/logo/logo-manual-updated.png"
-                    alt="TimberX"
-                    width={2000}
-                    height={2000}
-                    sizes="(max-width: 640px) 112px, (max-width: 1024px) 128px, 176px"
-                    className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[4.4rem]"
-                  />
-                </Link>
-
-                <nav className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/6 p-2.5 text-[15px] text-white/86 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] lg:flex">
-                  {navItems.map((item) => (
-                    <div key={item.label} className="group relative">
-                      <Link
-                        href={item.href}
-                        className="inline-flex rounded-full border border-transparent px-5 py-2.5 font-medium transition duration-200 hover:-translate-y-0.5 hover:border-[#F2994A]/35 hover:bg-white/10 hover:text-[#F2994A]"
-                      >
-                        {item.label}
-                      </Link>
-                      {item.label === "Продукти" || item.label === "Рішення" ? (
-                        <div className="pointer-events-none absolute left-0 top-full z-30 min-w-[18rem] translate-y-1 pt-3 opacity-0 transition duration-200 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100">
-                          <div className="rounded-[14px] border border-white/12 bg-[rgba(18,19,21,0.96)] p-2 shadow-[0_24px_64px_rgba(0,0,0,0.38)] backdrop-blur-xl">
-                          <div className="flex flex-col gap-1">
-                            {(item.label === "Продукти" ? productMenuItems : solutionMenuItems).map(
-                              (subItem) => (
-                                <Link
-                                  key={subItem.label}
-                                  href={subItem.href}
-                                  className="rounded-[10px] border border-transparent px-3 py-2 text-sm text-white/86 transition hover:border-[#F2994A]/28 hover:bg-white/6 hover:text-[#F2994A]"
-                                >
-                                  {subItem.label}
-                                </Link>
-                              ),
-                            )}
-                          </div>
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  ))}
-                </nav>
-
-                <MessengerQuickLinks className="hidden sm:flex" />
-
-                <details className="relative lg:hidden">
-                  <summary className="flex h-12 w-12 cursor-pointer list-none items-center justify-center rounded-[14px] border border-white/12 bg-white/6 text-white/90 shadow-[0_18px_40px_rgba(0,0,0,0.22)] transition hover:border-[#F2994A]/32 hover:text-[#F2994A] [&::-webkit-details-marker]:hidden">
-                    <span className="sr-only">Відкрити меню</span>
-                    <span className="flex flex-col gap-1.5">
-                      <span className="h-0.5 w-5 rounded-full bg-current" />
-                      <span className="h-0.5 w-5 rounded-full bg-current" />
-                      <span className="h-0.5 w-5 rounded-full bg-current" />
-                    </span>
-                  </summary>
-
-                  <div className="absolute right-0 top-[calc(100%+0.85rem)] z-30 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-[20px] border border-white/12 bg-[rgba(18,19,21,0.94)] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.42)] backdrop-blur-xl">
-                    <nav className="flex flex-col gap-2">
-                      {navItems.map((item) => (
-                        <Link
-                          key={item.label}
-                          href={item.href}
-                          className="rounded-[12px] border border-transparent px-4 py-3 text-sm font-medium text-white/88 transition hover:border-[#F2994A]/28 hover:bg-white/6 hover:text-[#F2994A]"
-                        >
-                          {item.label}
-                        </Link>
-                      ))}
-                    </nav>
-
-                    <div className="mt-4 border-t border-white/10 pt-4">
-                      <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
-                        Швидкий зв&apos;язок
-                      </p>
-                      <MessengerQuickLinks layout="mobile" className="mt-3 grid" />
-                    </div>
-                  </div>
-                </details>
-              </div>
-            </div>
-          </div>
-        </header>
+        <SiteHeader />
 
         <section className="relative z-10 flex min-h-[100svh] items-center md:min-h-[100vh]">
           <div className="w-full px-4 pb-14 pt-10 md:px-6 md:pb-20 md:pt-14 lg:px-6 lg:pb-24 lg:pt-16">
@@ -445,7 +275,7 @@ export default function Home() {
 
       <div className="w-full px-4 py-16 md:px-6 md:py-24 lg:px-6">
         <div className="mx-auto flex max-w-[88rem] flex-col gap-20 md:gap-24">
-        <section id="solutions" className="space-y-10">
+        <section className="space-y-10">
           <div className="relative overflow-hidden rounded-[30px] border border-[#F2994A]/16 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(28,30,33,0.97))] p-8 shadow-[0_34px_90px_rgba(0,0,0,0.24)] md:p-10 lg:p-12">
             <div
               aria-hidden="true"
@@ -495,7 +325,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="space-y-10 pt-4 md:pt-6">
+        <section id="solutions" className="space-y-10 pt-4 md:pt-6">
           <div className="max-w-[58rem]">
             <SectionHeading title="Рішення за типом замовника" />
           </div>
@@ -920,7 +750,7 @@ export default function Home() {
                   Продукти
                 </p>
                 <div className="flex flex-col gap-2">
-                  {footerProductPages.map((item) => (
+                  {productMenuItems.map((item) => (
                     <Link
                       key={item.label}
                       href={item.href}
@@ -937,13 +767,13 @@ export default function Home() {
                   Рішення
                 </p>
                 <div className="flex flex-col gap-2">
-                  {footerSolutionPages.map((item) => (
+                  {audiences.map((item) => (
                     <Link
-                      key={item.label}
+                      key={item.title}
                       href={item.href}
                       className="text-[1.03rem] leading-8 font-medium text-white/84 transition hover:text-[#F2994A]"
                     >
-                      {item.label}
+                      {item.title}
                     </Link>
                   ))}
                 </div>

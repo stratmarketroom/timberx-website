@@ -90,27 +90,7 @@ export const seoPages: SeoPage[] = [
       "Продуктова сторінка для клеєних конструкцій TimberX і складних інженерних проєктів.",
     section: "core",
     cluster: "Клеєні конструкції",
-    status: "noindex",
-    priority: 2,
-  },
-  {
-    path: "/sanitarni-moduli/",
-    title: "Санітарно-технічні модулі",
-    description:
-      "Продуктова сторінка для санітарно-технічних модулів TimberX для житлових і соціальних об'єктів.",
-    section: "core",
-    cluster: "Санітарно-технічні модулі",
-    status: "noindex",
-    priority: 2,
-  },
-  {
-    path: "/fakhverkovi-budynky/",
-    title: "Фахверкові будинки",
-    description:
-      "Продуктова сторінка для фахверкових будинків TimberX.",
-    section: "core",
-    cluster: "Фахверкові будинки",
-    status: "noindex",
+    status: "indexable",
     priority: 2,
   },
   {
@@ -170,16 +150,6 @@ export const seoPages: SeoPage[] = [
       "Сегментна сторінка для житлових комплексів, де потрібні ферми з металозубчатими пластинами TimberX.",
     section: "segment",
     cluster: "Ферми з металозубчатими пластинами / ЖК",
-    status: "draft/placeholder",
-    priority: 4,
-  },
-  {
-    path: "/sanitarni-moduli/dlya-gromad/",
-    title: "Санітарно-технічні модулі для громад",
-    description:
-      "Сегментна сторінка для громад, які потребують швидкого запуску санітарної інфраструктури.",
-    section: "segment",
-    cluster: "Санітарно-технічні модулі / Громади",
     status: "draft/placeholder",
     priority: 4,
   },
@@ -369,24 +339,6 @@ export const seoPages: SeoPage[] = [
     priority: 5,
   },
   {
-    path: "/sanitarni-moduli/faq/",
-    title: "FAQ про санітарно-технічні модулі",
-    description: "Часті запитання про санітарно-технічні модулі TimberX.",
-    section: "faq",
-    cluster: "Санітарно-технічні модулі / FAQ",
-    status: "draft/placeholder",
-    priority: 5,
-  },
-  {
-    path: "/fakhverkovi-budynky/faq/",
-    title: "FAQ про фахверкові будинки",
-    description: "Часті запитання про фахверкові будинки TimberX.",
-    section: "faq",
-    cluster: "Фахверкові будинки / FAQ",
-    status: "draft/placeholder",
-    priority: 5,
-  },
-  {
     path: "/modulni-budynky/dlya-vpo/",
     title: "Модульні будинки для ВПО",
     description:
@@ -421,16 +373,6 @@ export const seoPages: SeoPage[] = [
     description: "Контентний гайд для кластеру клеєних конструкцій TimberX.",
     section: "guide",
     cluster: "Клеєні конструкції / Guide",
-    status: "draft/placeholder",
-    priority: 5,
-  },
-  {
-    path: "/about/",
-    title: "Про компанію TimberX",
-    description:
-      "Сторінка про компанію TimberX, виробництво, підхід і команду.",
-    section: "service",
-    cluster: "Службові сторінки",
     status: "draft/placeholder",
     priority: 5,
   },
