@@ -50,6 +50,7 @@ export type AdminLead = {
   initialChannel: string;
   productInterest: string | null;
   productInterestOther: string | null;
+  projectTitle: string | null;
   projectType: string | null;
   scale: string | null;
   location: string | null;
@@ -507,7 +508,7 @@ async function createLeadPublicId() {
 function createLeadParams(searchParams: AdminLeadSearchParams) {
   const params = new URLSearchParams({
     select:
-      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients!inner(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+      "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_title,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients!inner(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
     order: "created_at.desc",
     limit: "50",
   });
@@ -1045,6 +1046,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
         initialChannel: asString(row.initial_channel) ?? "site",
         productInterest: asString(row.product_interest),
         productInterestOther: asString(row.product_interest_other),
+        projectTitle: asString(row.project_title),
         projectType: asString(row.project_type),
         scale: asString(row.scale),
         location: asString(row.location),
@@ -1121,6 +1123,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       lead.client.relationshipStatusOther,
       lead.productInterest,
       lead.productInterestOther,
+      lead.projectTitle,
       lead.projectType,
       lead.location,
       ...lead.contacts.map((contact) => contact.value),
@@ -1262,7 +1265,7 @@ export async function getAdminLeadDetails(publicId: string) {
     "leads",
     new URLSearchParams({
       select:
-        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_title,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
       public_id: `eq.${publicId}`,
       limit: "1",
     }),
@@ -1483,6 +1486,7 @@ export async function getAdminLeadDetails(publicId: string) {
     initialChannel: asString(leadRow.initial_channel) ?? "site",
     productInterest: asString(leadRow.product_interest),
     productInterestOther: asString(leadRow.product_interest_other),
+    projectTitle: asString(leadRow.project_title),
     projectType: asString(leadRow.project_type),
     scale: asString(leadRow.scale),
     location: asString(leadRow.location),
@@ -2090,6 +2094,7 @@ export async function updateAdminLeadWorkingFields({
   publicId,
   productInterest,
   productInterestOther,
+  projectTitle,
   projectType,
   projectTypeOther,
   scale,
@@ -2109,6 +2114,7 @@ export async function updateAdminLeadWorkingFields({
   publicId: string;
   productInterest: unknown;
   productInterestOther: unknown;
+  projectTitle: unknown;
   projectType: unknown;
   projectTypeOther: unknown;
   scale: unknown;
@@ -2142,6 +2148,7 @@ export async function updateAdminLeadWorkingFields({
   const nextWonAmount = cleanMoneyAmount(wonAmount);
   const nextWonCurrency = nextWonAmount === null ? null : cleanCurrency(wonCurrency) ?? "UAH";
   const nextProductInterest = canonicalizeProductDirection(cleanString(productInterest, 220));
+  const nextProjectTitle = cleanString(projectTitle, 220);
 
   if (!nextProductInterest) {
     throw new Error("Product interest is required");
@@ -2177,6 +2184,7 @@ export async function updateAdminLeadWorkingFields({
   const before = {
     product_interest: lead.productInterest,
     product_interest_other: lead.productInterestOther,
+    project_title: lead.projectTitle,
     project_type: lead.projectType,
     scale: lead.scale,
     location: lead.location,
@@ -2193,6 +2201,7 @@ export async function updateAdminLeadWorkingFields({
   const after = {
     product_interest: nextProductInterest,
     product_interest_other: nextProductInterestOther,
+    project_title: nextProjectTitle,
     project_type: resolvedProjectType,
     scale: cleanString(scale, 220),
     location: cleanString(location, 220),
@@ -2232,6 +2241,7 @@ export async function updateAdminLeadWorkingFields({
   const leelooRelevantFields = new Set([
     "product_interest",
     "product_interest_other",
+    "project_title",
     "status",
     "proposal_amount",
     "proposal_currency",
@@ -2796,6 +2806,7 @@ export async function createManualAdminLead({
   sourceKindOther,
   productInterest,
   productInterestOther,
+  projectTitle,
   projectType,
   projectTypeOther,
   scale,
@@ -2825,6 +2836,7 @@ export async function createManualAdminLead({
   sourceKindOther: unknown;
   productInterest: unknown;
   productInterestOther: unknown;
+  projectTitle: unknown;
   projectType: unknown;
   projectTypeOther: unknown;
   scale: unknown;
@@ -2851,6 +2863,7 @@ export async function createManualAdminLead({
   const cleanStatus = cleanString(status, 80);
   const cleanPriority = cleanString(priority, 40) ?? "warm";
   const cleanProductInterest = canonicalizeProductDirection(cleanString(productInterest, 220));
+  const cleanProjectTitle = cleanString(projectTitle, 220);
   const cleanSourceKind = cleanString(sourceKind, 80);
   const cleanProposalAmount = cleanMoneyAmount(proposalAmount);
   const cleanProposalCurrency = cleanProposalAmount === null ? null : cleanCurrency(proposalCurrency) ?? "UAH";
@@ -3033,6 +3046,7 @@ export async function createManualAdminLead({
     initial_channel: "admin",
     product_interest: cleanProductInterest,
     product_interest_other: cleanProductInterestOther,
+    project_title: cleanProjectTitle,
     project_type: resolvedProjectType,
     scale: cleanString(scale, 220),
     location: cleanString(location, 220),
@@ -3064,6 +3078,7 @@ export async function createManualAdminLead({
     metadata: {
       source_kind: cleanSourceKind,
       source_kind_other: cleanSourceKindOther,
+      project_title: cleanProjectTitle,
       note: cleanString(note, 2400),
       created_by: "admin",
       client_was_created: !existingClient,

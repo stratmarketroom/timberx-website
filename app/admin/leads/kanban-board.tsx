@@ -71,7 +71,7 @@ function KanbanCard({ lead }: { lead: AdminLead }) {
     >
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/admin/leads/${lead.publicId}`} className="break-words text-base font-bold text-[#A95815] hover:text-[#F2994A]">
-          {lead.publicId}
+          {lead.publicId}{lead.projectTitle ? ` · ${lead.projectTitle}` : ""}
         </Link>
         {lead.unreadMessageCount > 0 ? (
           <span className="inline-flex min-h-6 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-2 text-xs font-bold text-[#8B4B13]">

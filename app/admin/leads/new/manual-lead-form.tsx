@@ -233,6 +233,16 @@ export function ManualLeadForm() {
           <h2 className="text-base font-bold uppercase tracking-[0.14em] text-[#8A8176]">Заявка</h2>
         </div>
         <div className="grid gap-4 p-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <FormField label="Коротка назва проєкту" note="Необов’язкова внутрішня назва для швидкого розрізнення угод одного клієнта.">
+              <input
+                name="projectTitle"
+                maxLength={220}
+                placeholder="Наприклад: Ферми для складу в Києві"
+                className={inputClass}
+              />
+            </FormField>
+          </div>
           <FormField label="Поточний статус">
             <select name="status" required defaultValue="" className={selectClass}>
               <option value="">Оберіть статус</option>

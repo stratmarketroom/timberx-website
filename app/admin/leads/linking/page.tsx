@@ -52,9 +52,10 @@ function clientLabel(client: { name: string | null; company: string | null }) {
 
 function leadDescription(lead: AdminLead) {
   const direction = getProductDirectionLabel(lead.productInterest);
-  const project = lead.projectType ?? lead.quiz?.projectTitle;
+  const project = lead.projectType;
+  const details = project ? `${direction}, ${project}` : direction;
 
-  return project ? `${direction}, ${project}` : direction;
+  return lead.projectTitle ? `${lead.projectTitle} — ${details}` : details;
 }
 
 function errorMessage(value: string | undefined) {

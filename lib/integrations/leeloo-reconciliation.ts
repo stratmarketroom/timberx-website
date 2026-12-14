@@ -28,6 +28,7 @@ type ReconciliationLead = {
   status: string;
   productInterest: string | null;
   productInterestOther: string | null;
+  projectTitle: string | null;
   proposalAmount: number | null;
   proposalCurrency: string | null;
   wonAmount: number | null;
@@ -136,6 +137,7 @@ function normalizeLead(row: Row): ReconciliationLead | null {
     status,
     productInterest: asString(row.product_interest),
     productInterestOther: asString(row.product_interest_other),
+    projectTitle: asString(row.project_title),
     proposalAmount: asNumber(row.proposal_amount),
     proposalCurrency: normalizeCurrency(row.proposal_currency),
     wonAmount: asNumber(row.won_amount),
@@ -254,6 +256,7 @@ function applyPatchToLead(lead: ReconciliationLead, patch: Record<string, unknow
     status: patch.status ?? lead.status,
     product_interest: patch.product_interest ?? lead.productInterest,
     product_interest_other: lead.productInterestOther,
+    project_title: lead.projectTitle,
     proposal_amount: patch.proposal_amount ?? lead.proposalAmount,
     proposal_currency: patch.proposal_currency ?? lead.proposalCurrency,
     won_amount: patch.won_amount ?? lead.wonAmount,
@@ -266,7 +269,7 @@ async function loadClientLeads(clientId: string) {
   const rows = await selectSupabaseRows({
     table: "leads",
     select:
-      "id,public_id,client_id,status,product_interest,product_interest_other,proposal_amount,proposal_currency,won_amount,won_currency,updated_at",
+      "id,public_id,client_id,status,product_interest,product_interest_other,project_title,proposal_amount,proposal_currency,won_amount,won_currency,updated_at",
     filters: { client_id: clientId },
     rawFilters: { archived_at: "is.null" },
     order: "updated_at.desc",
@@ -387,6 +390,7 @@ function buildClientContext(
     ),
     leads: ordered.map((lead) => ({
       publicId: lead.publicId,
+      projectTitle: lead.projectTitle,
       direction: getDirectionLabel(lead),
       status: statusLabels[lead.status] ?? lead.status,
     })),
@@ -401,7 +405,7 @@ function buildClientContext(
     `Активна: ${activeLabel}`,
     "",
     ...visibleState.leads.flatMap((lead) => [
-      `${lead.publicId} · ${lead.direction} · ${lead.status}`,
+      `${lead.publicId}${lead.projectTitle ? ` · ${lead.projectTitle}` : ""} · ${lead.direction} · ${lead.status}`,
       absoluteUrl(`/admin/leads/${lead.publicId}/`),
     ]),
   ];
@@ -500,7 +504,7 @@ export async function recordCrmDealSync({
   const leadRows = await selectSupabaseRows({
     table: "leads",
     select:
-      "id,public_id,client_id,status,product_interest,product_interest_other,proposal_amount,proposal_currency,won_amount,won_currency,updated_at",
+      "id,public_id,client_id,status,product_interest,product_interest_other,project_title,proposal_amount,proposal_currency,won_amount,won_currency,updated_at",
     filters: { id: leadId },
     limit: 1,
   });

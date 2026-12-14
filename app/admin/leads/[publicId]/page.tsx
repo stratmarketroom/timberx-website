@@ -679,6 +679,17 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
     <form action={updateLeadAction} className="grid gap-4">
       <input type="hidden" name="publicId" value={lead.publicId} />
       <div className="grid gap-3 md:grid-cols-2">
+        <div className="md:col-span-2">
+          <FormField label="Коротка назва проєкту" note="Внутрішня назва, за якою легко відрізнити цю угоду від інших заявок клієнта.">
+            <input
+              name="projectTitle"
+              defaultValue={lead.projectTitle ?? ""}
+              maxLength={220}
+              placeholder="Наприклад: Ферми для складу в Києві"
+              className={inputClass}
+            />
+          </FormField>
+        </div>
         <FormField label="Статус">
           <select name="status" defaultValue={lead.status} className={selectClass}>
             {Object.entries(statusLabels).map(([value, label]) => (
@@ -700,7 +711,7 @@ function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
         <LeadProductFields
           productInterest={lead.productInterest}
           productInterestOther={lead.productInterestOther}
-          projectType={lead.projectType ?? lead.quiz?.projectTitle ?? null}
+          projectType={lead.projectType}
         />
         <FormField label="Масштаб / кількість">
           <input name="scale" defaultValue={lead.scale ?? ""} className={inputClass} />
@@ -898,7 +909,8 @@ function QuizPanel({ lead }: { lead: AdminLeadDetails }) {
         ? `Інше: ${lead.productInterestOther}`
         : getProductDirectionLabel(lead.productInterest),
     ],
-    ["Продукт / модель", lead.projectType ?? lead.quiz?.projectTitle],
+    ["Коротка назва проєкту", lead.projectTitle ?? lead.quiz?.projectTitle],
+    ["Продукт / модель", lead.projectType],
     ["Slug проєкту", lead.quiz?.projectSlug],
     ["Категорія", lead.quiz?.projectCategory],
     ["Аудиторія", lead.quiz?.audienceType],
@@ -1123,7 +1135,7 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
                 rows={7}
                 defaultValue={
                   delivery?.messageText ||
-                  `Добрий день! Надсилаємо комерційну пропозицію TimberX.\n\nДокумент: ${selectedFile.share?.publicUrl}\n\nПосилання дійсне до ${formatDate(selectedFile.share!.expiresAt)}.`
+                  `Добрий день! Надсилаємо комерційну пропозицію TimberX${lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : ""}.\n\nДокумент: ${selectedFile.share?.publicUrl}\n\nПосилання дійсне до ${formatDate(selectedFile.share!.expiresAt)}.`
                 }
                 className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
               />
@@ -1274,7 +1286,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                               rows={7}
                               defaultValue={
                                 file.share.delivery?.messageText ||
-                                `Добрий день! Надсилаємо ${labelFromMap(fileCategoryLabels, file.fileCategory).toLowerCase()} TimberX.\n\nДокумент: ${file.share.publicUrl}\n\nПосилання дійсне до ${formatDate(file.share.expiresAt)}.`
+                                `Добрий день! Надсилаємо ${labelFromMap(fileCategoryLabels, file.fileCategory).toLowerCase()} TimberX${lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : ""}.\n\nДокумент: ${file.share.publicUrl}\n\nПосилання дійсне до ${formatDate(file.share.expiresAt)}.`
                               }
                               className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
                             />
@@ -1564,7 +1576,9 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
             ← {lead.isArchived ? "До архіву" : "До списку заявок"}
           </Link>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <h1 className="text-4xl font-bold tracking-normal text-[#25201A]">{lead.publicId}</h1>
+            <h1 className="text-4xl font-bold tracking-normal text-[#25201A]">
+              {lead.publicId}{lead.projectTitle ? ` · ${lead.projectTitle}` : ""}
+            </h1>
             <StatusBadge status={lead.status} />
             <PriorityBadge priority={lead.priority} />
             {lead.isArchived ? (

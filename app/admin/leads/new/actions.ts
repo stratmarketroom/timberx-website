@@ -40,6 +40,7 @@ export async function createManualLeadAction(formData: FormData) {
     sourceKindOther: formData.get("sourceKindOther"),
     productInterest: formData.get("productInterest"),
     productInterestOther: formData.get("productInterestOther"),
+    projectTitle: formData.get("projectTitle"),
     projectType: formData.get("projectType"),
     projectTypeOther: formData.get("projectTypeOther"),
     scale: formData.get("scale"),

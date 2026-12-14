@@ -599,14 +599,14 @@ function ViewSwitcher({ view, returnTo }: { view: string; returnTo: string }) {
 function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
   const primaryContact = getPrimaryContact(lead.contacts);
   const clientName = lead.client.company ?? lead.client.name ?? "Клієнт без імені";
-  const project = lead.projectType ?? lead.quiz?.projectTitle ?? "Не уточнено";
+  const project = lead.projectType ?? "Не уточнено";
 
   return (
     <article className="grid gap-5 border-t border-[#E8DED1] px-5 py-6 transition hover:bg-[#FFF8EF] xl:grid-cols-[170px_minmax(150px,0.55fr)_minmax(230px,0.9fr)_minmax(280px,1.1fr)_minmax(230px,0.9fr)_minmax(210px,0.7fr)]">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/admin/leads/${lead.publicId}`} className="break-words text-lg font-bold text-[#A95815] hover:text-[#F2994A]">
-            {lead.publicId}
+            {lead.publicId}{lead.projectTitle ? ` · ${lead.projectTitle}` : ""}
           </Link>
           {lead.unreadMessageCount > 0 ? (
             <span className="inline-flex min-h-7 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-2.5 text-xs font-bold text-[#8B4B13]">

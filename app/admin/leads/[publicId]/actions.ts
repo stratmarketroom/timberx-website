@@ -149,6 +149,7 @@ export async function updateLeadAction(formData: FormData) {
     publicId,
     productInterest: formData.get("productInterest"),
     productInterestOther: formData.get("productInterestOther"),
+    projectTitle: formData.get("projectTitle"),
     projectType: formData.get("projectType"),
     projectTypeOther: formData.get("projectTypeOther"),
     scale: formData.get("scale"),
