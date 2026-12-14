@@ -21,7 +21,7 @@ const navItems = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Рішення", href: "#solutions" },
   { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "#technology" },
+  { label: "Виробництво", href: "/technologies/" },
   { label: "Контакти", href: "/contacts/" },
 ];
 const productMenuItems = [
@@ -53,7 +53,7 @@ const footerSolutionPages = [
 const footerServicePages = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "#technology" },
+  { label: "Виробництво", href: "/technologies/" },
   { label: "Контакти", href: "/contacts/" },
 ];
 
@@ -219,8 +219,8 @@ const heroTrust: Array<{ icon: IconName; value: string; label: string }> = [
   },
   {
     icon: "factory",
-    value: "до 4000\u00a0м²",
-    label: "ферм і бруса на місяць",
+    value: "до 4\u00a0000\u00a0м²",
+    label: "ферм, каркасних та модульних будинків на місяць",
   },
   {
     icon: "globe",
@@ -415,7 +415,7 @@ export default function Home() {
                   Надіслати дані на прорахунок
                 </Link>
                 <Link
-                  href="#technology"
+                  href="/technologies/"
                   className="inline-flex w-full items-center justify-center rounded-[10px] border border-white/18 bg-[rgba(255,255,255,0.04)] px-6 py-4 text-center text-base font-semibold text-white transition hover:border-white/36 hover:bg-white/8 sm:w-auto"
                 >
                   Переглянути виробництво
@@ -678,7 +678,7 @@ export default function Home() {
                       Власне виробництво TimberX дає прогнозовані строки, заводську якість і контроль усіх етапів без залежності від ручного будівництва.
                     </p>
                     <p className="mt-3 text-base leading-7 text-white/78">
-                      Виготовляємо до 4000{"\u00a0"}м² ферм і бруса на місяць із точністю 1–2 мм та повним контролем якості.
+                      Загальна виробнича потужність TimberX для ферм, каркасних та модульних будинків — до 4 000 м² на місяць.
                     </p>
                     <p className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-white/78 transition group-hover:text-[#F2994A]">
                       Обговорити виробничу задачу

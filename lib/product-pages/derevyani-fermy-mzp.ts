@@ -203,7 +203,6 @@ export const derevyaniFermyMzpPage: ProductPageData = {
     ],
   },
   scale: [
-    { value: "до 4000\u00a0м²", label: "виробнича потужність ферм і бруса на місяць" },
     { value: "Приватні -> індустріальні парки", label: "масштаб об'єктів" },
     { value: "Україна та Європа", label: "географія поставок" },
   ],

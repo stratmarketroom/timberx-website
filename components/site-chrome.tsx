@@ -9,7 +9,7 @@ const navItems = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Рішення", href: "/#solutions" },
   { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "/#technology" },
+  { label: "Виробництво", href: "/technologies/" },
   { label: "Контакти", href: "/contacts/" },
 ];
 const productMenuItems = [
@@ -41,7 +41,7 @@ const footerSolutionPages = [
 const footerServicePages = [
   { label: "Проєкти", href: "/proekty/" },
   { label: "Кейси", href: "/cases/" },
-  { label: "Виробництво", href: "/#technology" },
+  { label: "Виробництво", href: "/technologies/" },
   { label: "Контакти", href: "/contacts/" },
 ];
 
@@ -151,7 +151,16 @@ export function SiteHeader() {
   );
 }
 
-export function SiteFooter() {
+export function TimberXBrand() {
+  return (
+    <span className="whitespace-nowrap normal-case tracking-normal">
+      Timber<span className="font-bold text-[#F2994A]">X</span>
+    </span>
+  );
+}
+
+export function SiteFooter({ highlightBrand = false }: { highlightBrand?: boolean }) {
+  const brand = highlightBrand ? <TimberXBrand /> : "TimberX";
   return (
     <footer className="border-t border-white/8 bg-[#181b1d] pt-10 pb-12 text-white">
       <div className="grid gap-10 lg:grid-cols-[minmax(220px,0.78fr)_minmax(700px,1.22fr)_minmax(420px,1.08fr)] lg:items-start">
@@ -167,7 +176,7 @@ export function SiteFooter() {
             />
           </Link>
           <p className="max-w-[17.5rem] text-[1.03rem] leading-8 text-white/80">
-            TimberX - інженерно-дерев&apos;яні конструкції, панельно-модульні
+            {brand} - інженерно-дерев&apos;яні конструкції, панельно-модульні
             будинки заводського виготовлення для B2B і B2G
           </p>
         </div>
@@ -266,7 +275,7 @@ export function SiteFooter() {
       </div>
 
       <div className="mt-10 flex flex-col gap-3 border-t border-white/8 pt-6 text-sm text-white/45 sm:flex-row sm:items-center sm:justify-between">
-        <p>© 2026 TimberX. Всі права захищені.</p>
+        <p>© 2026 {brand}. Всі права захищені.</p>
         <div className="flex flex-col items-start gap-2 text-left sm:items-end sm:text-right">
           <p>
             Сайт розроблений{" "}

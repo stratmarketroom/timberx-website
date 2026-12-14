@@ -256,7 +256,7 @@ export default function FramePanelHomesPage() {
             <WorkshopGallery photos={production} />
             <div>
               <p className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl">до 4 000 м² на місяць</p>
-              <p className="mt-2 text-sm leading-6 text-[#51493e]">Загальна потужність виробництва каркасних і модульних будинків TimberX</p>
+              <p className="mt-2 text-sm leading-6 text-[#51493e]">Загальна потужність виробництва ферм, каркасних та модульних будинків TimberX</p>
               <ol className="mt-5 border-t border-black/15">
                 {workshopSteps.map(([title, copy], i) => (
                   <li key={title} className="flex items-baseline gap-3 border-b border-black/15 py-4 last:border-0 last:pb-0">

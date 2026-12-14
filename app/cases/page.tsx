@@ -158,7 +158,7 @@ const trustItems = [
   {
     icon: "factory" as IconName,
     title: "Виробнича потужність",
-    value: "до 4000\u00a0м² ферм і бруса на місяць",
+    value: "до 4\u00a0000\u00a0м² ферм, каркасних та модульних будинків на місяць",
   },
 ] as const;
 

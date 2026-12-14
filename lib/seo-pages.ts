@@ -438,10 +438,10 @@ export const seoPages: SeoPage[] = [
     path: "/technologies/",
     title: "Виробництво та технології TimberX",
     description:
-      "Сторінка про виробництво, технології й контроль якості TimberX.",
+      "Виробничі потужності TimberX у Білій Церкві, обладнання, контроль якості та візит на завод.",
     section: "service",
     cluster: "Службові сторінки",
-    status: "draft/placeholder",
+    status: "indexable",
     priority: 5,
   },
   {
