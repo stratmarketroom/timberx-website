@@ -30,6 +30,8 @@ export function ProjectRealizationShowcase({
   photos,
   sequence,
   videos,
+  eyebrow = "Етапи збірки",
+  children,
   title = "Від дизайн-проєкту до готового модуля",
   text = "Показуємо не лише концепт, а й реалізований модуль: фасад, інженерні рішення, номерні блоки, фактичний вигляд після виготовлення та процес доставки.",
   imageQuality,
@@ -38,6 +40,8 @@ export function ProjectRealizationShowcase({
   photos: RealizationPhoto[];
   sequence?: RealizationSequence;
   videos: RealizationVideo[];
+  eyebrow?: string;
+  children?: React.ReactNode;
   title?: string;
   text?: string;
   imageQuality?: number;
@@ -95,7 +99,7 @@ export function ProjectRealizationShowcase({
         <div className="mb-8 grid gap-5 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#c8742b]">
-              Етапи збірки
+              {eyebrow}
             </p>
             <h2 className="mt-3 max-w-4xl font-['Montserrat',_Arial,_sans-serif] text-3xl font-bold leading-tight text-[#1b1d1f] sm:text-4xl">
               {title}
@@ -272,6 +276,7 @@ export function ProjectRealizationShowcase({
             </div>
           ) : null}
         </div>
+        {children}
       </section>
 
       {activePhoto ? (

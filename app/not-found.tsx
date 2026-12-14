@@ -15,7 +15,7 @@ const productLinks = [
   { label: "Модульні будинки", href: "/modulni-budynky/" },
   { label: "Клеєні конструкції", href: "/kleyeni-konstruktsii/" },
   { label: "Ферми з МЗП", href: "/derevyani-fermy-mzp/" },
-  { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
+  { label: "Каркасно-панельні будинки", href: "/karkasno-panelni-budynky/" },
 ];
 
 const quickLinks = [

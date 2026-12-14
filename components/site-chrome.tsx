@@ -15,7 +15,7 @@ const navItems = [
 const productMenuItems = [
   { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
   { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
-  { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
+  { label: "Каркасно-панельні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
 const solutionMenuItems = [
@@ -28,7 +28,7 @@ const solutionMenuItems = [
 const footerProductPages = [
   { label: "Ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/" },
   { label: "Клеєний брус і конструкції", href: "/kleyeni-konstruktsii/" },
-  { label: "Каркасно-модульні будинки", href: "/karkasno-panelni-budynky/" },
+  { label: "Каркасно-панельні будинки", href: "/karkasno-panelni-budynky/" },
   { label: "Модульні будинки", href: "/modulni-budynky/" },
 ];
 const footerSolutionPages = [

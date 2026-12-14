@@ -8,8 +8,9 @@ import { LineIcon } from "@/components/home-visuals";
 import type { IconName } from "@/components/home-visuals";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StandardQuizCta } from "@/components/standard-quiz-cta";
+import { EstimateQuizModal } from "@/components/lead-system/estimate-quiz";
 import { TypicalProjectsShowcase } from "@/components/typical-projects";
-import type { ProductFaqItem, ProductGalleryImage, ProductPageData } from "@/lib/product-pages/types";
+import type { ProductGalleryImage, ProductPageData } from "@/lib/product-pages/types";
 import { modularTypicalProjects } from "@/lib/typical-projects";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
@@ -150,7 +151,10 @@ function SectionShell({
   );
 }
 
-function HeroSection({ page }: { page: ProductPageData }) {
+type ProductIntro = Pick<ProductPageData, "slug" | "hero">;
+
+function HeroSection({ page }: { page: ProductIntro }) {
+  const isFrame = page.slug === "karkasno-panelni-budynky";
   const [eyebrowPrefix, eyebrowSuffix = ""] = page.hero.eyebrow.split("TimberX");
 
   return (
@@ -164,7 +168,7 @@ function HeroSection({ page }: { page: ProductPageData }) {
           className="object-cover object-[62%_center]"
           sizes="100vw"
         />
-        <div className="absolute inset-0 bg-[#1B1D1F]/50" />
+        <div className={isFrame ? "absolute inset-0 bg-black/45 lg:bg-black/15" : "absolute inset-0 bg-[#1B1D1F]/50"} />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(18,19,21,0.92)_0%,rgba(18,19,21,0.8)_28%,rgba(18,19,21,0.34)_58%,rgba(18,19,21,0.08)_100%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(17,18,20,0.12),rgba(17,18,20,0.18)_36%,rgba(17,18,20,0.52)_100%)]" />
       </div>
@@ -173,8 +177,8 @@ function HeroSection({ page }: { page: ProductPageData }) {
         <SiteHeader />
       </div>
 
-      <div className="relative z-10 flex items-start lg:min-h-[100vh] lg:items-center">
-        <div className="w-full px-4 pb-8 pt-4 md:px-6 md:pb-12 md:pt-8 lg:px-6 lg:pb-24 lg:pt-16">
+      <div className={isFrame ? "relative z-10 flex min-h-[calc(100svh-7rem)] items-center has-[[role=dialog]]:z-[80]" : "relative z-10 flex items-start lg:min-h-[100vh] lg:items-center"}>
+        <div className={isFrame ? "w-full px-4 pb-8 pt-4 md:px-6 lg:py-10" : "w-full px-4 pb-8 pt-4 md:px-6 md:pb-12 md:pt-8 lg:px-6 lg:pb-24 lg:pt-16"}>
           <div className="mx-auto max-w-[88rem]">
             <div className="max-w-none">
               <nav
@@ -185,7 +189,7 @@ function HeroSection({ page }: { page: ProductPageData }) {
                   Головна
                 </Link>
                 <span>/</span>
-                <span className="text-white">{page.hero.title}</span>
+                <span className="text-white">{isFrame ? "Каркасні будинки" : page.hero.title}</span>
               </nav>
               <p className="mb-5 inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-full border border-white/12 bg-white/6 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/78 shadow-[0_16px_30px_rgba(0,0,0,0.18)] backdrop-blur-sm sm:text-[11px] sm:tracking-[0.28em]">
                 <span>{eyebrowPrefix}</span>
@@ -196,21 +200,31 @@ function HeroSection({ page }: { page: ProductPageData }) {
                 <span>{eyebrowSuffix}</span>
               </p>
               <h1
-                className={`${headingClass} max-w-[20ch] text-[2.25rem] leading-[1.03] text-white sm:text-5xl md:max-w-none md:text-[3.9rem] lg:text-[4.35rem] xl:text-[4.7rem]`}
+                className={isFrame ? `${headingClass} max-w-[26ch] text-[clamp(1.9rem,4vw,4.2rem)] leading-[1.07] tracking-tight text-balance` : `${headingClass} max-w-[20ch] text-[2.25rem] leading-[1.03] text-white sm:text-5xl md:max-w-none md:text-[3.9rem] lg:text-[4.35rem] xl:text-[4.7rem]`}
               >
                 {page.hero.title}
               </h1>
               <div className="mt-7 max-w-[43rem] space-y-4 text-base leading-8 text-white/72 md:text-[1.15rem]">
-                <p>{page.hero.description}</p>
+                <p className={isFrame ? "whitespace-pre-line leading-6 text-white/95 md:leading-7" : undefined}>{page.hero.description}</p>
               </div>
 
               <div className="mt-10 grid w-full max-w-[46rem] gap-4 sm:grid-cols-2">
-                <Link
-                  href={page.hero.primaryCta.href}
-                  className="inline-flex w-full items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-4 text-base font-semibold text-[#1B1D1F] shadow-[0_18px_36px_rgba(242,153,74,0.28)] transition hover:-translate-y-0.5 hover:bg-[#de8232] hover:shadow-[0_22px_44px_rgba(242,153,74,0.34)]"
-                >
-                  {page.hero.primaryCta.label}
-                </Link>
+                {isFrame ? (
+                  <div className="[&>button]:h-full [&>button]:w-full [&>button]:rounded-[10px] [&>button]:shadow-[0_18px_36px_rgba(242,153,74,0.28)] [&>button:hover]:-translate-y-0.5">
+                    <EstimateQuizModal
+                      buttonLabel={page.hero.primaryCta.label}
+                      productInterest="Каркасні будинки"
+                      sourceCta="frame_hero_estimate"
+                    />
+                  </div>
+                ) : (
+                  <Link
+                    href={page.hero.primaryCta.href}
+                    className="inline-flex w-full items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-4 text-base font-semibold text-[#1B1D1F] shadow-[0_18px_36px_rgba(242,153,74,0.28)] transition hover:-translate-y-0.5 hover:bg-[#de8232] hover:shadow-[0_22px_44px_rgba(242,153,74,0.34)]"
+                  >
+                    {page.hero.primaryCta.label}
+                  </Link>
+                )}
                 <Link
                   href={page.hero.secondaryCta.href}
                   className="inline-flex w-full items-center justify-center rounded-[10px] border border-white/18 bg-[rgba(255,255,255,0.04)] px-6 py-4 text-center text-base font-semibold text-white transition hover:border-white/36 hover:bg-white/8"
@@ -219,6 +233,16 @@ function HeroSection({ page }: { page: ProductPageData }) {
                 </Link>
               </div>
 
+              {isFrame ? (
+                <dl className="mt-8 grid max-w-[46rem] grid-cols-3 gap-3 border-t border-white/25 pt-5">
+                  {page.hero.metrics.map(({ label, value }) => (
+                    <div className="flex flex-col-reverse justify-end gap-1" key={label}>
+                      <dt className="text-xs text-white/85 sm:text-sm">{label}</dt>
+                      <dd className="whitespace-nowrap text-[clamp(0.875rem,4.4vw,1.125rem)] font-bold text-[#ffab61] sm:text-2xl">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
               <div className="mt-8 grid w-full max-w-[46rem] grid-cols-3 gap-x-2 gap-y-3 border-t border-white/10 pt-7 text-[0.72rem] text-white/78 sm:mt-12 sm:gap-x-8 sm:pt-8 sm:text-base">
                 {page.hero.badges.map((badge) => (
                   <div key={badge} className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
@@ -230,6 +254,7 @@ function HeroSection({ page }: { page: ProductPageData }) {
                   </div>
                 ))}
               </div>
+              )}
             </div>
           </div>
         </div>
@@ -424,7 +449,7 @@ function GallerySection({
   );
 }
 
-function FaqSection({ items }: { items: ProductFaqItem[] }) {
+export function FaqSection({ items }: { items: Array<{ question: string; answer: React.ReactNode }> }) {
   return (
     <section id="faq" className="space-y-8">
       <div className="max-w-3xl">
@@ -469,7 +494,6 @@ function FaqSection({ items }: { items: ProductFaqItem[] }) {
 export function ProductPage({ page }: { page: ProductPageData }) {
   const [currentCase, setCurrentCase] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
-  const [activeSectionHref, setActiveSectionHref] = useState("#problem");
   const topLevelSectionGapClass = "gap-10 lg:gap-12";
   const isModularHomesPage = page.slug === "modulni-budynky";
   const productSectionNav = useMemo(
@@ -846,38 +870,6 @@ export function ProductPage({ page }: { page: ProductPageData }) {
         },
       ];
 
-  useEffect(() => {
-    const trackedSections = productSectionNav
-      .map((item) => item.href.replace("#", ""))
-      .filter((id) => id !== "applications")
-      .map((id) => document.getElementById(id))
-      .filter((node): node is HTMLElement => Boolean(node));
-
-    if (!trackedSections.length) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visibleEntry = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-
-        if (visibleEntry?.target?.id) {
-          setActiveSectionHref(`#${visibleEntry.target.id}`);
-        }
-      },
-      {
-        root: null,
-        rootMargin: "-34% 0px -54% 0px",
-        threshold: [0.15, 0.35, 0.6, 0.9],
-      },
-    );
-
-    trackedSections.forEach((section) => observer.observe(section));
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [productSectionNav]);
-
   const handleCaseSwipe = (touchEndX: number) => {
     if (touchStartX === null) return;
 
@@ -895,97 +887,7 @@ export function ProductPage({ page }: { page: ProductPageData }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#1b1d1f] text-white">
-      <style jsx global>{`
-        @keyframes caseMetricReveal {
-          from {
-            opacity: 0;
-            transform: translateY(12px);
-          }
-
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @keyframes specHotspotReveal {
-          from {
-            opacity: 0;
-            transform: translateX(14px);
-          }
-
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-      `}</style>
-      <HeroSection page={page} />
-      <main className="mx-auto w-full max-w-[88rem] px-4 pb-12 md:px-6 md:pb-16 lg:px-6 lg:pb-20">
-        <nav className="sticky top-3 z-20 overflow-x-auto rounded-full border border-white/10 bg-[#17191b]/90 pl-2.5 pr-8 py-3 backdrop-blur lg:hidden">
-          <ul className="flex min-w-max items-center gap-1.5">
-            {productSectionNav.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={activeSectionHref === item.href ? "page" : undefined}
-                  className={`${bodyClass} inline-flex rounded-full border px-3 py-2 text-sm transition ${
-                    activeSectionHref === item.href
-                      ? "border-[#f2994a]/70 bg-[#f2994a]/14 text-white shadow-[0_0_0_1px_rgba(242,153,74,0.2)_inset]"
-                      : "border-transparent text-[#d0d0d0] hover:border-[#f2994a]/35 hover:bg-white/6 hover:text-white"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
-            <div className="absolute inset-y-0 right-0 w-10 bg-[linear-gradient(90deg,rgba(23,25,27,0),rgba(23,25,27,0.92)_60%)]" />
-            <span className="relative inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/18 bg-[#17191b]/90 text-white/72">
-              <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" aria-hidden="true">
-                <path d="M7 4.5L12.5 10L7 15.5" stroke="currentColor" strokeWidth="1.3" />
-              </svg>
-            </span>
-          </div>
-        </nav>
-
-        <div
-          className={`mt-10 grid ${topLevelSectionGapClass} lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:items-start`}
-        >
-          <aside className="hidden lg:block">
-            <div className="sticky top-24 rounded-[1.75rem] border border-white/10 bg-[#17191b]/92 p-4 backdrop-blur">
-              <p className="px-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#f2994a]">
-                Навігація
-              </p>
-              <nav className="mt-4">
-                <ul className="space-y-1.5">
-                  {productSectionNav.map((item) => (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={activeSectionHref === item.href ? "page" : undefined}
-                        className={`${bodyClass} flex items-center rounded-[0.95rem] border px-3 py-3 text-sm transition ${
-                          activeSectionHref === item.href
-                            ? "border-[#f2994a]/40 bg-[#f2994a]/12 text-white shadow-[0_0_0_1px_rgba(242,153,74,0.16)_inset]"
-                            : "border-transparent text-[#d0d0d0] hover:border-[#f2994a]/25 hover:bg-white/6 hover:text-white"
-                        }`}
-                      >
-                        <span
-                          className={`mr-3 h-1.5 w-1.5 rounded-full ${
-                            activeSectionHref === item.href ? "bg-[#f2994a]" : "bg-[#f2994a]/70"
-                          }`}
-                        />
-                        <span>{item.label}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            </div>
-          </aside>
-
+    <ProductLayout page={page} productSectionNav={productSectionNav}>
           <div className={`flex min-w-0 flex-col ${topLevelSectionGapClass} lg:pt-5`}>
         <section id="problem" className="space-y-12">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
@@ -1772,10 +1674,148 @@ export function ProductPage({ page }: { page: ProductPageData }) {
           </>
         )}
           </div>
+    </ProductLayout>
+  );
+}
+
+export function ProductLayout({ page, productSectionNav, children }: {
+  page: ProductIntro;
+  productSectionNav: Array<{ label: string; href: string }>;
+  children: React.ReactNode;
+}) {
+  const isFrame = page.slug === "karkasno-panelni-budynky";
+  const [activeSectionHref, setActiveSectionHref] = useState(productSectionNav[0]?.href);
+  const topLevelSectionGapClass = "gap-10 lg:gap-12";
+
+  useEffect(() => {
+    const trackedSections = productSectionNav
+      .map((item) => item.href.replace("#", ""))
+      .filter((id) => isFrame || id !== "applications")
+      .map((id) => document.getElementById(id))
+      .filter((node): node is HTMLElement => Boolean(node));
+
+    if (!trackedSections.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visibleEntry = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+
+        if (visibleEntry?.target?.id) {
+          setActiveSectionHref(`#${visibleEntry.target.id}`);
+        }
+      },
+      {
+        root: null,
+        rootMargin: "-34% 0px -54% 0px",
+        threshold: isFrame ? 0 : [0.15, 0.35, 0.6, 0.9],
+      },
+    );
+
+    trackedSections.forEach((section) => observer.observe(section));
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [productSectionNav, isFrame]);
+
+  return (
+    <div className="min-h-screen bg-[#1b1d1f] text-white">
+      <style jsx global>{`
+        @keyframes caseMetricReveal {
+          from {
+            opacity: 0;
+            transform: translateY(12px);
+          }
+
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes specHotspotReveal {
+          from {
+            opacity: 0;
+            transform: translateX(14px);
+          }
+
+          to {
+            opacity: 1;
+            transform: translateX(0);
+          }
+        }
+      `}</style>
+      <HeroSection page={page} />
+      <main className="mx-auto w-full max-w-[88rem] px-4 pb-12 md:px-6 md:pb-16 lg:px-6 lg:pb-20">
+        <nav className="sticky top-3 z-20 overflow-x-auto rounded-full border border-white/10 bg-[#17191b]/90 pl-2.5 pr-8 py-3 backdrop-blur lg:hidden">
+          <ul className="flex min-w-max items-center gap-1.5">
+            {productSectionNav.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={activeSectionHref === item.href ? "page" : undefined}
+                  className={`${bodyClass} inline-flex rounded-full border px-3 py-2 text-sm transition ${
+                    activeSectionHref === item.href
+                      ? "border-[#f2994a]/70 bg-[#f2994a]/14 text-white shadow-[0_0_0_1px_rgba(242,153,74,0.2)_inset]"
+                      : "border-transparent text-[#d0d0d0] hover:border-[#f2994a]/35 hover:bg-white/6 hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+            <div className="absolute inset-y-0 right-0 w-10 bg-[linear-gradient(90deg,rgba(23,25,27,0),rgba(23,25,27,0.92)_60%)]" />
+            <span className="relative inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/18 bg-[#17191b]/90 text-white/72">
+              <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" aria-hidden="true">
+                <path d="M7 4.5L12.5 10L7 15.5" stroke="currentColor" strokeWidth="1.3" />
+              </svg>
+            </span>
+          </div>
+        </nav>
+
+        <div
+          className={`mt-10 grid ${topLevelSectionGapClass} lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:items-start`}
+        >
+          <aside className={isFrame ? "sticky top-5 hidden max-h-[calc(100svh-2.5rem)] overflow-y-auto lg:block" : "hidden lg:block"}>
+            <div className="sticky top-24 rounded-[1.75rem] border border-white/10 bg-[#17191b]/92 p-4 backdrop-blur">
+              <p className="px-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#f2994a]">
+                Навігація
+              </p>
+              <nav className="mt-4">
+                <ul className="space-y-1.5">
+                  {productSectionNav.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={activeSectionHref === item.href ? "page" : undefined}
+                        className={`${bodyClass} flex items-center rounded-[0.95rem] border px-3 py-3 text-sm transition ${
+                          activeSectionHref === item.href
+                            ? "border-[#f2994a]/40 bg-[#f2994a]/12 text-white shadow-[0_0_0_1px_rgba(242,153,74,0.16)_inset]"
+                            : "border-transparent text-[#d0d0d0] hover:border-[#f2994a]/25 hover:bg-white/6 hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className={`mr-3 h-1.5 w-1.5 rounded-full ${
+                            activeSectionHref === item.href ? "bg-[#f2994a]" : "bg-[#f2994a]/70"
+                          }`}
+                        />
+                        <span>{item.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </div>
+          </aside>
+
+          {children}
         </div>
 
       </main>
-      <div className="mx-auto w-full max-w-[88rem] px-4 md:px-6 lg:px-6">
+      <div className={`mx-auto w-full max-w-[88rem] px-4 md:px-6 lg:px-6 ${isFrame ? "lg:[&>footer>div:first-child]:grid-cols-[1fr_2.55fr_1.35fr] lg:[&>footer>div:first-child]:gap-5" : ""}`}>
         <SiteFooter />
       </div>
     </div>
