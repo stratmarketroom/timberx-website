@@ -219,7 +219,7 @@ export default function CasesPage() {
           buildCollectionPageSchema({
             name: "Кейси TimberX",
             description:
-              "Єдина сторінка кейсів TimberX з досвідом B2B та B2G реалізацій.",
+              "Реалізовані проєкти TimberX для бізнесу та громад.",
             path: "/cases/",
             items: schemaCases,
           }),

@@ -399,7 +399,7 @@ export function EstimateQuizModal({
         >
           <button
             type="button"
-            aria-label="Закрити квіз"
+            aria-label="Закрити форму розрахунку"
             onClick={() => setIsOpen(false)}
             className="fixed inset-0 cursor-default"
           />

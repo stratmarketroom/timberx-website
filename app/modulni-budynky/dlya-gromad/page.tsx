@@ -123,7 +123,6 @@ const internalLinks = [
   { label: "Модульні будинки TimberX", href: "/modulni-budynky/" },
   { label: "Кейси реалізації", href: "/cases/" },
   { label: "FAQ по модульних будинках", href: "/modulni-budynky/faq/" },
-  { label: "Санітарно-технічні модулі для громад", href: "/sanitarni-moduli/dlya-gromad/" },
 ];
 
 const faqItems = [
@@ -526,8 +525,8 @@ export function SolutionSegmentPage({ copy }: { copy: SolutionSegmentPageCopy })
                 </p>
               </div>
               <Link
-                href="/technologies"
-                aria-label="Перейти на сторінку Виробництво"
+                href="/#technology"
+                aria-label="Переглянути виробництво TimberX"
                 className="group relative flex min-h-[12.2rem] items-center overflow-hidden rounded-[14px] border border-[#F2994A]/36 bg-[#202124] px-6 py-5 shadow-[0_18px_42px_rgba(27,29,31,0.22),0_0_28px_rgba(242,153,74,0.08)] transition duration-300 hover:-translate-y-1.5 hover:border-[#F2994A]/74 hover:shadow-[0_30px_64px_rgba(27,29,31,0.32),0_0_42px_rgba(242,153,74,0.18)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F2994A] lg:justify-self-end lg:px-7"
               >
                 <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(242,153,74,0.16),rgba(255,255,255,0.035)_48%,rgba(242,153,74,0.1))] transition duration-300 group-hover:opacity-100" />

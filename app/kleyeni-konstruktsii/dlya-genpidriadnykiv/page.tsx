@@ -10,7 +10,7 @@ const pageCopy: SolutionSegmentPageCopy = {
   heroTitle: "Клеєні конструкції для генпідрядників",
   metadataTitle: "Клеєні конструкції для генпідрядників | TimberX",
   metadataDescription:
-    "Сторінка рішення TimberX для генпідрядників на базі клеєних конструкцій.",
+    "Клеєні дерев’яні конструкції для генпідрядників. Передайте креслення або специфікацію для розрахунку вартості й строків виготовлення.",
   canonical: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/",
 };
 

@@ -141,8 +141,8 @@ export default function ProjectsCatalogPage() {
               </div>
               <div className="mt-6 rounded-[1.25rem] border border-[#f2994a]/24 bg-[#f2994a]/8 p-4">
                 <p className={`${bodyClass} text-sm leading-6 text-[#f4dfcf]`}>
-                  Каталог зроблений як спільна точка входу для всіх типових
-                  проєктів TimberX, незалежно від технології.
+                  Порівняйте площі та планування будинків і модулів.
+                  Відкрийте проєкт, щоб переглянути його характеристики й замовити розрахунок.
                 </p>
               </div>
             </div>

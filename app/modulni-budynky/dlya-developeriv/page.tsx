@@ -10,7 +10,7 @@ const pageCopy: SolutionSegmentPageCopy = {
   heroTitle: "Модульні будинки для девелоперів",
   metadataTitle: "Модульні будинки для девелоперів | TimberX",
   metadataDescription:
-    "Сторінка рішення TimberX для девелоперів на базі модульних будинків.",
+    "Модульні будинки TimberX для серійної забудови. Порівняйте комплектації та отримайте розрахунок вартості партії.",
   canonical: "/modulni-budynky/dlya-developeriv/",
 };
 

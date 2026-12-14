@@ -80,10 +80,9 @@ export const derevyaniFermyMzpPage: ProductPageData = {
       },
   ],
   relatedLinks: [
-    { label: "Для забудовників", href: "/modulni-budynky/dlya-zhk/" },
+    { label: "Застосування ферм", href: "/derevyani-fermy-mzp/#applications" },
     { label: "Для генпідрядників", href: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/" },
-    { label: "Для забудовників", href: "/derevyani-fermy-mzp/dlya-zhk/" },
-    { label: "FAQ: ферми з металозубчатими пластинами", href: "/derevyani-fermy-mzp/faq/" },
+    { label: "Питання про ферми", href: "/derevyani-fermy-mzp/#faq" },
   ],
   applications: [
     {
@@ -139,7 +138,7 @@ export const derevyaniFermyMzpPage: ProductPageData = {
   gallery: {
     title: "Реалізації та виробництво",
     description:
-      "Окремий фотоблок для рекламного трафіку: не всі знімки є кейсами, але вони підтверджують виробничу спроможність, якість вузлів і реальний монтаж.",
+      "Подивіться, як виготовляють дерев’яні ферми, як з’єднують їхні елементи та як виглядають готові конструкції на об’єктах.",
     images: [
       {
         src: "/images/fermy-mzp/production-truss-frame-1.png",

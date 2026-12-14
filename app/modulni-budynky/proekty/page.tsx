@@ -137,8 +137,8 @@ export default function ModularProjectsCatalogPage() {
               </div>
               <div className="mt-6 rounded-[1.25rem] border border-[#f2994a]/24 bg-[#f2994a]/8 p-4">
                 <p className={`${bodyClass} text-sm leading-6 text-[#f4dfcf]`}>
-                  Цей каталог побудований так, щоб пізніше додати інші модульні
-                  формати без зміни логіки сторінки.
+                  Оберіть модуль за призначенням і площею. У кожному проєкті
+                  можна переглянути планування та запитати вартість потрібної кількості модулів.
                 </p>
               </div>
             </div>

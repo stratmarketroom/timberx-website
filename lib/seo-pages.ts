@@ -525,10 +525,6 @@ export const indexableSeoPages = seoPages.filter(
   (page) => page.status === "indexable",
 );
 
-export const placeholderSeoPages = seoPages.filter(
-  (page) => page.status === "draft/placeholder",
-);
-
 export const nonIndexableSeoPages = seoPages.filter(
   (page) => page.status !== "indexable",
 );
