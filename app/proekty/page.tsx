@@ -95,9 +95,9 @@ export default function ProjectsCatalogPage() {
             className="object-cover object-[58%_center]"
             sizes="100vw"
           />
-          <div className="absolute inset-0 bg-[#1B1D1F]/56" />
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(18,19,21,0.94)_0%,rgba(18,19,21,0.82)_30%,rgba(18,19,21,0.4)_64%,rgba(18,19,21,0.14)_100%)]" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(17,18,20,0.08),rgba(17,18,20,0.22)_48%,rgba(17,18,20,0.72)_100%)]" />
+          <div className="absolute inset-0 bg-[#1B1D1F]/24" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(18,19,21,0.82)_0%,rgba(18,19,21,0.62)_32%,rgba(18,19,21,0.18)_66%,rgba(18,19,21,0.03)_100%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(17,18,20,0.02),rgba(17,18,20,0.08)_48%,rgba(17,18,20,0.48)_100%)]" />
         </div>
 
         <div className="relative z-20">
