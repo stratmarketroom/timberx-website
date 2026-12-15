@@ -64,6 +64,18 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
       canonical,
     },
     robots: getSeoRobots(canonical),
+    openGraph: {
+      title: `${project.title} | Проєкт TimberX`,
+      description: project.summary,
+      url: canonical,
+      images: [{ url: project.heroImage, alt: project.heroImageAlt }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${project.title} | Проєкт TimberX`,
+      description: project.summary,
+      images: [project.heroImage],
+    },
   };
 }
 
@@ -90,6 +102,11 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
   const relatedProjects = generalTypicalProjects
     .filter((item) => item.slug !== project.slug)
     .slice(0, 3);
+  const deliverySectionTitle =
+    project.deliverySectionTitle ?? "Домокомплект для швидкої серійної реалізації";
+  const deliverySectionDescription =
+    project.deliverySectionDescription ??
+    "Проєкт можна використовувати як базовий формат для громад, відбудови, житла для ВПО, котеджних містечок або серійного девелоперського продукту.";
 
   return (
     <>
@@ -229,22 +246,38 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
                     <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#c8742b]">
-                          3D-візуалізація планування
+                          {project.slug === "karkasno-panelnyi-budynok-77m"
+                            ? "Перспективні види планування"
+                            : "3D-візуалізація планування"}
                         </p>
                       </div>
                     </div>
-                    <div className="flex snap-x gap-4 overflow-x-auto pb-2">
+                    <div
+                      className={
+                        project.plan.visualizations.length === 2
+                          ? "grid gap-4 sm:grid-cols-2"
+                          : "flex snap-x gap-4 overflow-x-auto pb-2"
+                      }
+                    >
                       {project.plan.visualizations.map((image) => (
                         <figure
                           key={image.src}
-                          className="group relative h-44 min-w-[17rem] snap-start overflow-hidden rounded-[1.15rem] border border-[#e2d7c7] bg-[#f7f1e8] sm:h-52 sm:min-w-[22rem]"
+                          className={`group relative h-44 overflow-hidden rounded-[1.15rem] border border-[#e2d7c7] bg-[#f7f1e8] sm:h-52 ${
+                            project.plan.visualizations?.length === 2
+                              ? "min-w-0"
+                              : "min-w-[17rem] snap-start sm:min-w-[22rem]"
+                          }`}
                         >
                           <ZoomableImage
                             src={image.src}
                             alt={image.alt}
                             fill
                             className="absolute inset-0"
-                            imageClassName="object-cover transition duration-500 group-hover:scale-[1.03]"
+                            imageClassName={
+                              project.slug === "karkasno-panelnyi-budynok-77m"
+                                ? "object-contain transition duration-500 group-hover:scale-[1.03]"
+                                : "object-cover transition duration-500 group-hover:scale-[1.03]"
+                            }
                             sizes="(min-width: 1024px) 360px, 78vw"
                           />
                           <figcaption className="absolute inset-x-3 bottom-3 rounded-full bg-white/88 px-3 py-2 text-xs font-semibold text-[#2f2b27] shadow-[0_10px_28px_rgba(41,36,30,0.12)] backdrop-blur">
@@ -343,22 +376,53 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
                     </div>
                   ))}
                 </div>
+                {project.category === "frame" ? (
+                  <Link
+                    href="/karkasno-panelni-budynky/#specs"
+                    className="mt-6 inline-flex w-full items-center justify-center whitespace-nowrap rounded-[10px] bg-[#F2994A] px-7 py-4 text-center text-lg font-semibold text-[#1B1D1F] shadow-[0_18px_36px_rgba(242,153,74,0.28)] transition hover:-translate-y-0.5 hover:bg-[#de8232] sm:w-auto"
+                  >
+                    Технологія і складання →
+                  </Link>
+                ) : null}
               </div>
 
               {modelGallery.length ? (
-                <div className="py-2">
+                <div
+                  className={`py-2 ${
+                    project.slug === "karkasno-panelnyi-budynok-77m"
+                      ? "lg:flex lg:h-full lg:min-h-0 lg:flex-col"
+                      : ""
+                  }`}
+                >
                   <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#c8742b]">
                     Модель і конструктив
                   </p>
-                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  <div
+                    className={`mt-6 grid gap-4 ${
+                      project.slug === "karkasno-panelnyi-budynok-77m"
+                        ? "grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-rows-3"
+                        : "sm:grid-cols-2"
+                    }`}
+                  >
                     {modelGallery.slice(0, 8).map((image) => (
-                      <div key={image.src} className="relative aspect-[16/10] overflow-hidden rounded-[1rem] border border-[#d8cdbc] bg-white shadow-[0_12px_28px_rgba(41,36,30,0.07)]">
+                      <div
+                        key={image.src}
+                        className={`relative overflow-hidden rounded-[1rem] border border-[#d8cdbc] bg-white shadow-[0_12px_28px_rgba(41,36,30,0.07)] ${
+                          project.slug === "karkasno-panelnyi-budynok-77m"
+                            ? "aspect-[16/10] lg:aspect-auto lg:min-h-0"
+                            : "aspect-[16/10]"
+                        }`}
+                      >
                         <ZoomableImage
                           src={image.src}
                           alt={image.alt}
                           fill
                           className="absolute inset-0"
-                          imageClassName="object-cover"
+                          imageClassName={
+                            project.slug === "karkasno-panelnyi-budynok-77m"
+                              ? "object-contain p-2"
+                              : "object-cover"
+                          }
                           sizes="(min-width: 1024px) 22vw, 50vw"
                         />
                       </div>
@@ -369,7 +433,7 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
             </div>
           </section>
 
-          {project.wallAssembly ? (
+          {project.wallAssembly && project.category !== "frame" ? (
             <section className="rounded-[2rem] border border-[#d8cdbc] bg-white/66 p-5 shadow-[0_24px_70px_rgba(41,36,30,0.08)] sm:p-7 lg:p-9">
               <div className="mb-9 grid gap-5 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:items-end">
                 <div>
@@ -417,13 +481,15 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
             </section>
           ) : null}
 
-          <ProjectRealizationShowcase
-            photos={realizationGallery}
-            sequence={project.realizationSequence}
-            videos={realizationVideos}
-            title={project.realizationTitle}
-            text={project.realizationText}
-          />
+          {project.category !== "frame" ? (
+            <ProjectRealizationShowcase
+              photos={realizationGallery}
+              sequence={project.realizationSequence}
+              videos={realizationVideos}
+              title={project.realizationTitle}
+              text={project.realizationText}
+            />
+          ) : null}
 
           <section className="border-y border-[#d8cdbc] py-10">
             <div className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-start">
@@ -432,12 +498,10 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
                   Виробництво та поставка
                 </p>
                 <h2 className={`${headingClass} mt-3 text-3xl leading-tight text-[#1b1d1f] sm:text-4xl`}>
-                  Домокомплект для швидкої серійної реалізації
+                  {deliverySectionTitle}
                 </h2>
                 <p className={`${bodyClass} mt-5 max-w-2xl text-xl leading-9 text-[#5d554d]`}>
-                  Проєкт можна використовувати як базовий формат для громад,
-                  відбудови, житла для ВПО, котеджних містечок або серійного
-                  девелоперського продукту.
+                  {deliverySectionDescription}
                 </p>
               </div>
               <div className="pt-8 lg:pt-[1.9rem]">
@@ -497,7 +561,9 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
                     Розрахунок проєкту
                   </p>
                   <h2 className={`${headingClass} max-w-[40rem] text-3xl leading-tight text-white md:text-4xl`}>
-                    Отримайте попередній прорахунок «{project.title}»
+                    {project.slug === "karkasno-panelnyi-budynok-77m"
+                      ? "Отримайте попередній прорахунок будинку 77 м²"
+                      : `Отримайте попередній прорахунок «${project.title}»`}
                   </h2>
                   <p className={`${bodyClass} mt-6 max-w-[42rem] text-lg leading-8 text-white/76`}>
                     Уточнимо комплектацію домокомплекту, покрівлю, логістику,

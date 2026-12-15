@@ -10,7 +10,7 @@ const bodyClass = "font-['Inter',_Arial,_sans-serif]";
 
 const categoryLabels: Record<TypicalProject["category"], string> = {
   modular: "Модульні будинки",
-  frame: "Каркасні будинки",
+  frame: "Каркасно-панельні будинки",
   fachwerk: "Фахверкові будинки",
 };
 

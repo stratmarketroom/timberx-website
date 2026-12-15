@@ -10,7 +10,7 @@ import { ProjectRealizationShowcase } from "@/components/project-realization-sho
 import { findTypicalProject } from "@/lib/typical-projects";
 import { getSeoRobots } from "@/lib/seo-pages";
 import {
-  intro, navigation, specs, projectViews, applications, assemblyRoles, benefits, quoteItems, steps,
+  intro, navigation, specs, applications, assemblyRoles, benefits, quoteItems, steps,
   guarantees, homes, building, workshopSteps, production, questions,
 } from "./content";
 
@@ -26,14 +26,16 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description, images: [intro.hero.imageSrc] },
 };
 
-const project = findTypicalProject("panelno-modulnyi-budynok-93m")!;
-const sequence = project.realizationSequence;
+const project77 = findTypicalProject("karkasno-panelnyi-budynok-77m")!;
+const project93 = findTypicalProject("panelno-modulnyi-budynok-93m")!;
+const sequence = project93.realizationSequence;
 const assemblyPreview = sequence && {
   ...sequence,
   title: "Приклад складання",
   frames: sequence.frames.filter((_, index) => [3, 6, 7, 8, 17, 18].includes(index)),
 };
-const projectPath = "/proekty/panelno-modulnyi-budynok-93m/";
+const project77Path = "/proekty/karkasno-panelnyi-budynok-77m/";
+const project93Path = "/proekty/panelno-modulnyi-budynok-93m/";
 const direction = "Каркасні будинки";
 const card = "rounded-[1.5rem] border border-white/10 bg-[#24272a] p-5 sm:p-7";
 const link = "inline-flex items-center gap-2 font-semibold text-[#f9a65e] hover:underline";
@@ -97,9 +99,9 @@ export default function FramePanelHomesPage() {
           <Heading label="Проєкти каркасних будинків">Оберіть готовий проєкт або запропонуйте власний</Heading>
           <p className="max-w-3xl text-lg text-white/80">Порівняйте будинки за площею та кількістю спалень. Склад домокомплекту для обох моделей однаковий.</p>
           <div className="grid items-start gap-4 md:grid-cols-2">
-            <Link href={projectPath} className="group flex flex-col overflow-hidden rounded-[1.5rem] border border-white/15 bg-[#24272a]">
+            <Link href={project93Path} className="group flex flex-col overflow-hidden rounded-[1.5rem] border border-white/15 bg-[#24272a]">
               <div className="relative aspect-[8/5]">
-                <Image src={project.heroImage} alt={project.heroImageAlt} fill sizes="(min-width: 768px) 480px, 94vw"
+                <Image src={project93.heroImage} alt={project93.heroImageAlt} fill sizes="(min-width: 768px) 480px, 94vw"
                   className="object-cover transition-transform duration-500 group-hover:scale-105" />
               </div>
               <div className="flex flex-1 flex-col items-start gap-2 p-5 sm:p-6">
@@ -108,28 +110,21 @@ export default function FramePanelHomesPage() {
                 <span className={link + " mt-auto pt-2"}>Переглянути проєкт →</span>
               </div>
             </Link>
-            <article className="group overflow-hidden rounded-[1.5rem] border border-white/15 bg-[#24272a]">
-              <ZoomableImage src="/images/projects/panel-77/terrace-garden.webp" alt="Візуалізація каркасного будинку 77 м² з боку тераси"
-                fill sizes="(min-width: 768px) 480px, 94vw" className="relative block aspect-[8/5] w-full cursor-zoom-in overflow-hidden bg-white" imageClassName="object-cover transition-transform duration-500 group-hover:scale-105" />
-              <div className="flex flex-col items-start gap-2 p-5 sm:p-6">
-                <h3 className="text-2xl font-bold">Каркасний будинок 77</h3>
-                <p>77 м² · 2 спальні</p>
-                <details className="w-full">
-                  <summary className="cursor-pointer font-semibold text-[#f9a65e]">Переглянути візуалізації</summary>
-                  <p className="my-3 text-sm text-white/80">У проєкті для Житомира терасу й навіс для авто об’єднано під одним дахом із будинком.</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {projectViews.map(([view, alt]) => (
-                      <ZoomableImage key={view} src={`/images/projects/panel-77/${view}.webp`} alt={alt} fill
-                        sizes="160px" className="relative block aspect-[8/5] w-full cursor-zoom-in overflow-hidden rounded-lg bg-white" imageClassName="object-contain" />
-                    ))}
-                  </div>
-                </details>
-                <div className="mt-2 [&>button]:w-auto [&>button]:bg-transparent [&>button]:p-0 [&>button]:text-[#f9a65e] [&>button:hover]:underline">
-                  <EstimateQuizModal productInterest={direction} projectTitle="Каркасний будинок 77 м²"
-                    projectCategory="frame" sourceCta="frame_77_estimate" buttonLabel="Отримати розрахунок →" />
-                </div>
+            <Link href={project77Path} className="group order-first flex flex-col overflow-hidden rounded-[1.5rem] border border-white/15 bg-[#24272a]">
+              <div className="relative aspect-[8/5] overflow-hidden bg-white">
+                <Image src={project77.heroImage} alt={project77.heroImageAlt}
+                  fill sizes="(min-width: 768px) 480px, 94vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                <span className="absolute left-4 top-4 rounded-full border border-white/20 bg-[#1b1d1f]/78 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur">
+                  Візуалізація
+                </span>
               </div>
-            </article>
+              <div className="flex flex-1 flex-col items-start gap-2 p-5 sm:p-6">
+                <h3 className="text-2xl font-bold">Каркасно-панельний будинок 77 м²</h3>
+                <p>77 м² · 2 спальні</p>
+                <p className="text-sm leading-6 text-white/75">Дві спальні, кухня-вітальня, тераса й навіс для авто під спільним дахом.</p>
+                <span className={link + " mt-auto pt-2"}>Переглянути проєкт →</span>
+              </div>
+            </Link>
             <article className={card + " flex items-start gap-4 md:col-span-2"}>
               <div className="space-y-3">
                 <h3 className="text-2xl font-bold">Індивідуальний проєкт</h3>
@@ -151,7 +146,7 @@ export default function FramePanelHomesPage() {
               <details className="rounded-xl bg-white/70 p-4 text-sm leading-6">
                 <summary className="cursor-pointer font-bold">Що позначено на схемі стіни</summary>
                 <ol className="mt-3 list-decimal space-y-1 pl-6 marker:font-bold">
-                  {project.wallAssembly?.layers.map(({ number, text }) => <li key={number} value={Number(number)}>{text}</li>)}
+                  {project93.wallAssembly?.layers.map(({ number, text }) => <li key={number} value={Number(number)}>{text}</li>)}
                 </ol>
                 <p className="mt-3">Фундамент показано для пояснення вузла опирання стіни. Його облаштовує замовник або підрядник.</p>
               </details>
