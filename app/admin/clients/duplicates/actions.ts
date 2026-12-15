@@ -41,11 +41,9 @@ export async function mergeClientsAction(formData: FormData) {
 
   const sourceClientId = targetClientId === leftClientId ? rightClientId : leftClientId;
   const actor = await getAdminActorName();
-  let targetClientPublicId: string;
 
   try {
-    const result = await mergeAdminClients({ targetClientId, sourceClientId, actor });
-    targetClientPublicId = result.target_client_public_id;
+    await mergeAdminClients({ targetClientId, sourceClientId, actor });
     revalidatePath("/admin/leads");
     revalidatePath("/admin/clients/duplicates");
   } catch (error) {
@@ -55,7 +53,5 @@ export async function mergeClientsAction(formData: FormData) {
     );
   }
 
-  redirect(
-    `/admin/clients/duplicates?saved=merged&client=${encodeURIComponent(targetClientPublicId)}`,
-  );
+  redirect("/admin/clients/duplicates?saved=merged");
 }
