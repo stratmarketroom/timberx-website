@@ -9,6 +9,7 @@ import { ZoomableImage } from "@/components/zoomable-image";
 import { ProjectRealizationShowcase } from "@/components/project-realization-showcase";
 import { findTypicalProject } from "@/lib/typical-projects";
 import { getSeoRobots } from "@/lib/seo-pages";
+import { frameHomesLeelooSiteEntryUrl } from "@/lib/lead-system/attribution";
 import {
   intro, navigation, specs, applications, assemblyRoles, benefits, quoteItems, steps,
   guarantees, homes, building, workshopSteps, production, questions,
@@ -212,7 +213,7 @@ export default function FramePanelHomesPage() {
                 <strong className="mb-3 block text-4xl font-bold text-[#ffab61] xl:text-5xl">24 години</strong>
                 За цей час підготуємо пропозицію для типового проєкту на 77 або 93 м².
               </p>
-              <EstimateQuizModal productInterest={direction} sourceCta="frame_price" buttonLabel="Отримати комерційну пропозицію" />
+              <EstimateQuizModal productInterest={direction} sourceCta="frame_price" buttonLabel="Отримати комерційну пропозицію" leelooEntryUrl={frameHomesLeelooSiteEntryUrl} />
             </div>
           </div>
           <p className="border-t border-white/15 pt-4 text-sm leading-5 text-white/75">Фундамент, монтаж і підключення мереж оплачуєте окремо за кошторисом вашого підрядника.</p>
@@ -334,7 +335,7 @@ export default function FramePanelHomesPage() {
             Плануємо першу чергу з шести будинків у Київській області. Потрібні чотири комплекти по 77 м² і два по 93 м². Першу поставку плануємо у травні. Просимо окремо вказати вартість покрівельного покриття й доставки.
           </blockquote>
           <div className="flex flex-wrap items-center gap-5">
-            <EstimateQuizModal productInterest={direction} sourceCta="frame_estimate" buttonLabel="Отримати розрахунок домокомплекту" />
+            <EstimateQuizModal productInterest={direction} sourceCta="frame_estimate" buttonLabel="Отримати розрахунок домокомплекту" leelooEntryUrl={frameHomesLeelooSiteEntryUrl} />
             <a className={link} href="tel:+380674121310">Зателефонувати +38 067 412 13 10</a>
           </div>
           <p>Креслення й технічне завдання можна надіслати на <a className={link} href="mailto:office@timberx.com.ua">office@timberx.com.ua</a>.</p>

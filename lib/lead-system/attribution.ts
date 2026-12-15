@@ -12,7 +12,14 @@ export type LeadAttribution = {
 
 const storageKey = "timberx_lead_attribution_v1";
 
-export const leelooSiteEntryUrl = "https://wep.wf/jto6ee?traffic_mark=65ni5e";
+export const leelooSiteEntryUrl = "https://go.timberx.com.ua/jto6ee";
+export const frameHomesLeelooSiteEntryUrl = "https://go.timberx.com.ua/ag6c2b";
+
+export function resolveLeelooSiteEntryUrl(pathname: string) {
+  return pathname.replace(/\/$/, "") === "/karkasno-panelni-budynky"
+    ? frameHomesLeelooSiteEntryUrl
+    : leelooSiteEntryUrl;
+}
 
 function cleanValue(value: string | null, maxLength = 1000) {
   const cleaned = value?.trim();
@@ -80,17 +87,25 @@ export function buildLeelooEntryUrl({
   sourceCta,
   leadPublicId,
   productInterest,
+  entryUrl,
 }: {
   sourceCta: string;
   leadPublicId?: string | null;
   productInterest?: string | null;
+  entryUrl?: string;
 }) {
+  const resolvedEntryUrl = entryUrl ?? (
+    typeof window === "undefined"
+      ? leelooSiteEntryUrl
+      : resolveLeelooSiteEntryUrl(window.location.pathname)
+  );
+
   if (typeof window === "undefined") {
-    return leelooSiteEntryUrl;
+    return resolvedEntryUrl;
   }
 
   const attribution = getLeadAttribution();
-  const url = new URL(leelooSiteEntryUrl);
+  const url = new URL(resolvedEntryUrl);
 
   const params = {
     utm_source: attribution?.utmSource ?? "timberx_site",

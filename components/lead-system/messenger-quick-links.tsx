@@ -19,6 +19,7 @@ type MessengerQuickLinksProps = {
   sourceCtaPrefix?: string;
   layout?: "compact" | "mobile";
   className?: string;
+  telegramEntryUrl?: string;
 };
 
 const messengerLinks: MessengerLink[] = [
@@ -93,8 +94,10 @@ export function MessengerQuickLinks({
   sourceCtaPrefix = "header",
   layout = "compact",
   className = "",
+  telegramEntryUrl,
 }: MessengerQuickLinksProps) {
   const isMobile = layout === "mobile";
+  const resolvedTelegramEntryUrl = telegramEntryUrl ?? leelooSiteEntryUrl;
 
   return (
     <div
@@ -104,7 +107,7 @@ export function MessengerQuickLinks({
       {messengerLinks.map((link) => (
         <a
           key={link.channel}
-          href={link.href}
+          href={link.channel === "telegram" ? resolvedTelegramEntryUrl : link.href}
           target={link.channel === "telegram" ? "_blank" : undefined}
           rel={link.channel === "telegram" ? "noreferrer" : undefined}
           aria-label={`Написати в ${link.label}`}
@@ -113,6 +116,7 @@ export function MessengerQuickLinks({
             if (link.channel === "telegram") {
               event.currentTarget.href = buildLeelooEntryUrl({
                 sourceCta: `${sourceCtaPrefix}_${link.channel}`,
+                entryUrl: telegramEntryUrl,
               });
             }
             trackMessengerClick(link, sourceCtaPrefix);

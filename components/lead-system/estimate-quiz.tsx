@@ -46,6 +46,7 @@ type EstimateQuizContext = {
   projectCategory?: string;
   productInterest?: string;
   sourceCta?: string;
+  leelooEntryUrl?: string;
 };
 
 function OptionGroup({
@@ -94,6 +95,7 @@ export function EstimateQuiz({
   projectCategory,
   productInterest: initialProductInterest,
   sourceCta = "estimate_quiz",
+  leelooEntryUrl,
 }: EstimateQuizContext) {
   const isProjectEstimate = Boolean(projectTitle);
   const [productInterest, setProductInterest] = useState(
@@ -111,8 +113,7 @@ export function EstimateQuiz({
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [leadPublicId, setLeadPublicId] = useState("");
-
-  const telegramHref = leelooSiteEntryUrl;
+  const telegramHref = leelooEntryUrl ?? leelooSiteEntryUrl;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -200,6 +201,7 @@ export function EstimateQuiz({
                 sourceCta: `${sourceCta}_success`,
                 leadPublicId,
                 productInterest,
+                entryUrl: leelooEntryUrl,
               });
               trackAnalyticsEvent("telegram_click", {
                 source_cta: `${sourceCta}_success`,
@@ -357,6 +359,7 @@ export function EstimateQuizModal({
   projectCategory,
   productInterest,
   sourceCta,
+  leelooEntryUrl,
 }: EstimateQuizContext & {
   buttonLabel?: string;
 }) {
@@ -433,6 +436,7 @@ export function EstimateQuizModal({
               projectCategory={projectCategory}
               productInterest={productInterest}
               sourceCta={sourceCta}
+              leelooEntryUrl={leelooEntryUrl}
             />
           </div>
         </div>
