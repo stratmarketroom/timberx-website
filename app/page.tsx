@@ -82,11 +82,13 @@ const products = [
   {
     imageSrc: "/images/products/icon-karkasno-panelni.png",
     number: "04",
-    title: "Каркасні будинки 93 і 77 м²",
+    title: "Каркасні будинки 77 і 93 м²",
     description:
       "Енергоефективні будинки заводської готовності для швидкого та серійного будівництва.",
     href: "/karkasno-panelni-budynky/",
     cta: "Детальніше про каркасні будинки",
+    projectHref: "/proekty/karkasno-panelnyi-budynok-77m/",
+    projectCta: "Переглянути проєкт Сімейний 77",
     span: "lg:col-span-6",
   },
 ];
@@ -446,12 +448,22 @@ export default function Home() {
                   <p className="mt-4 max-w-[42rem] text-base leading-7 text-white/72">
                     {product.description}
                   </p>
-                  <Link
-                    href={product.href}
-                    className="mt-auto inline-flex min-h-11 w-full items-center justify-center rounded-[10px] border border-[#F2994A]/26 bg-[rgba(242,153,74,0.11)] px-4 py-2.5 text-center text-sm font-semibold text-[#F6C08A] transition hover:border-[#F2994A]/48 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
-                  >
-                    {product.cta}
-                  </Link>
+                  <div className="mt-auto space-y-3">
+                    {product.projectHref && product.projectCta ? (
+                      <Link
+                        href={product.projectHref}
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-[#F2994A] transition hover:text-[#ffb067]"
+                      >
+                        {product.projectCta} <span aria-hidden="true">→</span>
+                      </Link>
+                    ) : null}
+                    <Link
+                      href={product.href}
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-[10px] border border-[#F2994A]/26 bg-[rgba(242,153,74,0.11)] px-4 py-2.5 text-center text-sm font-semibold text-[#F6C08A] transition hover:border-[#F2994A]/48 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
+                    >
+                      {product.cta}
+                    </Link>
+                  </div>
                 </article>
               ))}
             </div>
