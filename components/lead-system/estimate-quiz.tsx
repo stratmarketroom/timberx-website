@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl,
   getLeadAttribution,
-  leelooSiteEntryUrl,
+  resolveLeelooSiteEntryUrl,
 } from "@/lib/lead-system/attribution";
 import { normalizeProductDirection, productDirectionOptions } from "@/lib/product-catalog";
 
@@ -97,6 +98,7 @@ export function EstimateQuiz({
   sourceCta = "estimate_quiz",
   leelooEntryUrl,
 }: EstimateQuizContext) {
+  const pathname = usePathname();
   const isProjectEstimate = Boolean(projectTitle);
   const [productInterest, setProductInterest] = useState(
     normalizeProductDirection(initialProductInterest) ?? "",
@@ -113,7 +115,7 @@ export function EstimateQuiz({
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [leadPublicId, setLeadPublicId] = useState("");
-  const telegramHref = leelooEntryUrl ?? leelooSiteEntryUrl;
+  const telegramHref = leelooEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

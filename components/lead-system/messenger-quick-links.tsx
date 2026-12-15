@@ -1,10 +1,12 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl,
   getLeadAttribution,
   leelooSiteEntryUrl,
+  resolveLeelooSiteEntryUrl,
 } from "@/lib/lead-system/attribution";
 
 type MessengerChannel = "telegram" | "viber";
@@ -96,8 +98,9 @@ export function MessengerQuickLinks({
   className = "",
   telegramEntryUrl,
 }: MessengerQuickLinksProps) {
+  const pathname = usePathname();
   const isMobile = layout === "mobile";
-  const resolvedTelegramEntryUrl = telegramEntryUrl ?? leelooSiteEntryUrl;
+  const resolvedTelegramEntryUrl = telegramEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   return (
     <div
