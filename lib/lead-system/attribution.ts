@@ -14,6 +14,7 @@ const storageKey = "timberx_lead_attribution_v1";
 
 export const leelooSiteEntryUrl = "https://go.timberx.com.ua/jto6ee";
 export const frameHomesLeelooSiteEntryUrl = "https://go.timberx.com.ua/ag6c2b";
+export const emailProjectLeelooEntryUrl = "https://go.timberx.com.ua/f5zldy";
 
 export function resolveLeelooSiteEntryUrl(pathname: string) {
   return pathname.replace(/\/$/, "") === "/karkasno-panelni-budynky"

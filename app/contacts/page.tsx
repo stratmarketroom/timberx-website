@@ -7,7 +7,10 @@ import { SocialLinks } from "@/components/social-links";
 import { StructuredData } from "@/components/structured-data";
 import { buildBreadcrumbSchema, buildWebPageSchema } from "@/lib/schema";
 import { getSeoRobots } from "@/lib/seo-pages";
-import { leelooSiteEntryUrl } from "@/lib/lead-system/attribution";
+import {
+  emailProjectLeelooEntryUrl,
+  leelooSiteEntryUrl,
+} from "@/lib/lead-system/attribution";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
@@ -21,7 +24,7 @@ const directContacts = [
   {
     label: "Email",
     value: "office@timberx.com.ua",
-    href: "mailto:office@timberx.com.ua",
+    href: emailProjectLeelooEntryUrl,
   },
 ] as const;
 
@@ -188,6 +191,8 @@ export default function ContactsPage() {
                         href={contact.href}
                         eventName={contact.label === "Email" ? "email_click" : "contact_click"}
                         eventParams={{ placement: "contacts_direct" }}
+                        target={contact.label === "Email" ? "_blank" : undefined}
+                        rel={contact.label === "Email" ? "noreferrer" : undefined}
                         className="font-medium text-[#f4dfcf] transition hover:text-[#f2994a]"
                       >
                         {contact.value}
@@ -208,9 +213,11 @@ export default function ContactsPage() {
                   Зателефонувати
                 </AnalyticsLink>
                 <AnalyticsLink
-                  href="mailto:office@timberx.com.ua"
+                  href={emailProjectLeelooEntryUrl}
                   eventName="email_click"
                   eventParams={{ placement: "contacts_cta" }}
+                  target="_blank"
+                  rel="noreferrer"
                   className="inline-flex items-center justify-center rounded-[10px] border border-white/18 bg-[rgba(255,255,255,0.04)] px-5 py-3 text-center text-base font-semibold text-white transition hover:border-white/36 hover:bg-white/8"
                 >
                   Написати на email
