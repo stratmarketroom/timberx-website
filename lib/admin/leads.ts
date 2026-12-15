@@ -1288,7 +1288,8 @@ export async function getAdminLeadDetails(publicId: string) {
       new URLSearchParams({
         select:
           "id,file_name,file_type,file_size,storage_bucket,storage_path,file_category,source,uploaded_by,created_at",
-        lead_id: `eq.${id}`,
+        client_id: `eq.${clientId}`,
+        or: `(lead_id.eq.${id},lead_id.is.null)`,
         order: "created_at.desc",
       }),
     ),

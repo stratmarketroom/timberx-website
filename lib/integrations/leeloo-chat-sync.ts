@@ -7,6 +7,7 @@ import {
   upsertSupabaseRows,
 } from "@/lib/lead-system/supabase-rest";
 import { getLeelooChatMessages, type LeelooChatMessage } from "./leeloo";
+import { syncLeelooClientAttachments } from "./leeloo-attachments";
 
 const pageSize = 100;
 const maxPagesPerSync = 20;
@@ -159,5 +160,8 @@ export async function syncAdminLeadChatHistory(publicId: string) {
     return { synced: 0, totalCount: 0, truncated: false, syncedAt: null };
   }
 
-  return syncLeelooChatHistory({ clientId, accountId, personId });
+  const chatResult = await syncLeelooChatHistory({ clientId, accountId, personId });
+  const attachmentResult = await syncLeelooClientAttachments(clientId);
+
+  return { ...chatResult, importedAttachments: attachmentResult.imported };
 }

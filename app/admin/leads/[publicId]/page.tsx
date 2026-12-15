@@ -225,6 +225,10 @@ function formatAdminActor(value: string | null | undefined) {
     return "Менеджер";
   }
 
+  if (value === "client") {
+    return "Клієнт";
+  }
+
   return value;
 }
 
@@ -1146,7 +1150,9 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
               <div>
                 <p className="text-lg font-bold text-[#25201A]">{file.fileName}</p>
                 <p className="mt-1 text-base leading-6 text-[#6F675E]">
-                  {labelFromMap(fileCategoryLabels, file.fileCategory)} · {formatFileSize(file.fileSize)}
+                  {file.source === "leeloo"
+                    ? "Документ від клієнта"
+                    : labelFromMap(fileCategoryLabels, file.fileCategory)} · {formatFileSize(file.fileSize)}
                 </p>
               </div>
               <span className="rounded-[7px] border border-[#E3DBD0] bg-white px-2 py-1 text-sm font-semibold text-[#6F675E]">

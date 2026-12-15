@@ -9,6 +9,7 @@ import {
 } from "@/lib/lead-system/supabase-rest";
 import { getLeelooPersonByAccountId, type LeelooPerson } from "./leeloo";
 import { syncLeelooChatHistory } from "./leeloo-chat-sync";
+import { importLeelooAttachment } from "./leeloo-attachments";
 
 type LeelooWebhookData = Record<string, unknown> & {
   account_id?: unknown;
@@ -516,6 +517,19 @@ async function syncLeelooWebhookEventWithReceipt(
         });
       } catch (error) {
         console.error("Leeloo chat history sync after webhook failed", error);
+      }
+    }
+
+    const fileUrl = cleanString(data.file_url, 2000);
+    if (type === "INCOME_MESSAGE" && fileUrl) {
+      try {
+        await importLeelooAttachment({
+          clientId: resolvedClient.clientId,
+          fileUrl,
+          createdAt: cleanString(data.created_at, 100),
+        });
+      } catch (error) {
+        console.error("Leeloo attachment import after webhook failed", error);
       }
     }
 
