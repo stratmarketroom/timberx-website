@@ -1074,9 +1074,9 @@ export const typicalProjects: TypicalProject[] = [
       ],
     },
     specs: [
-      { label: "Внутрішня площа", value: "76,64 м²" },
+      { label: "Площа будинку", value: "77 м²" },
       { label: "Спальні", value: "2" },
-      { label: "Денна зона", value: "24,88 м²" },
+      { label: "Строк виготовлення", value: "45 днів" },
       { label: "Заводська готовність", value: "60%" },
     ],
     areaSpecs: [
@@ -1390,10 +1390,10 @@ export const typicalProjects: TypicalProject[] = [
       ],
     },
     specs: [
-      { label: "Тепла площа", value: "93 м²" },
-      { label: "Габарити", value: "9 × 12,55 м" },
+      { label: "Площа будинку", value: "93 м²" },
       { label: "Спальні", value: "3" },
-      { label: "Монтаж", value: "Шефмонтаж" },
+      { label: "Строк виготовлення", value: "45 днів" },
+      { label: "Заводська готовність", value: "60%" },
     ],
     areaSpecs: [
       { label: "Площа забудови", value: "176 м²" },
