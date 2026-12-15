@@ -230,7 +230,7 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/proekty/karkasno-panelnyi-budynok-77m/",
-    title: "Каркасно-панельний будинок 77 м²",
+    title: "Каркасно-панельний будинок Сімейний 77 м²",
     description:
       "Типовий каркасно-панельний будинок TimberX із двома спальнями, кухнею-вітальнею, терасою та навісом для авто.",
     section: "projects",

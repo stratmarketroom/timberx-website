@@ -119,7 +119,7 @@ export default function FramePanelHomesPage() {
                 </span>
               </div>
               <div className="flex flex-1 flex-col items-start gap-2 p-5 sm:p-6">
-                <h3 className="text-2xl font-bold">Каркасно-панельний будинок 77 м²</h3>
+                <h3 className="text-2xl font-bold">Каркасно-панельний будинок Сімейний 77 м²</h3>
                 <p>77 м² · 2 спальні</p>
                 <p className="text-sm leading-6 text-white/75">Дві спальні, кухня-вітальня, тераса й навіс для авто під спільним дахом.</p>
                 <span className={link + " mt-auto pt-2"}>Переглянути проєкт →</span>

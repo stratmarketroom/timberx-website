@@ -23,7 +23,7 @@ export const productModelsByDirection: Record<ProductDirection, readonly string[
   ],
   "Каркасні будинки": [
     "Каркасний будинок 93 м²",
-    "Каркасний будинок 77 м²",
+    "Каркасно-панельний будинок Сімейний 77 м²",
   ],
   "Інше": [],
 };

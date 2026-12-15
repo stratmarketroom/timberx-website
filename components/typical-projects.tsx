@@ -60,7 +60,7 @@ export function TypicalProjectCard({
           </p>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            {project.scenarios.slice(0, 4).map((scenario) => (
+            {(project.catalogTags ?? project.scenarios).slice(0, 4).map((scenario) => (
               <span
                 key={scenario}
                 className="rounded-full border border-white/10 bg-white/[0.045] px-3 py-1.5 text-xs text-white/78"

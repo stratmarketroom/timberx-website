@@ -16,6 +16,11 @@ import { getTypicalProjectHref, typicalProjects } from "@/lib/typical-projects";
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
 
+const frameProjectOrder = [
+  "karkasno-panelnyi-budynok-77m",
+  "panelno-modulnyi-budynok-93m",
+];
+
 const categories = [
   { label: "модульні будинки", href: "#modular-projects", isAvailable: true },
   { label: "каркасні будинки", href: "#frame-projects", isAvailable: true },
@@ -43,7 +48,15 @@ export default function ProjectsCatalogPage() {
   );
   const frameProjects = visibleProjects.filter(
     (project) => project.category === "frame",
-  );
+  ).sort((first, second) => {
+    const firstIndex = frameProjectOrder.indexOf(first.slug);
+    const secondIndex = frameProjectOrder.indexOf(second.slug);
+
+    return (
+      (firstIndex === -1 ? Number.MAX_SAFE_INTEGER : firstIndex) -
+      (secondIndex === -1 ? Number.MAX_SAFE_INTEGER : secondIndex)
+    );
+  });
   const schemaProjects = visibleProjects
     .filter((project) => project.slug !== "blok-ohorony")
     .map((project) => ({

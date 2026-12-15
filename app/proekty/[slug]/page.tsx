@@ -562,7 +562,7 @@ export default async function GeneralProjectPage({ params }: RouteProps) {
                   </p>
                   <h2 className={`${headingClass} max-w-[40rem] text-3xl leading-tight text-white md:text-4xl`}>
                     {project.slug === "karkasno-panelnyi-budynok-77m"
-                      ? "Отримайте попередній прорахунок будинку 77 м²"
+                      ? "Отримайте попередній прорахунок «Сімейний 77 м²»"
                       : `Отримайте попередній прорахунок «${project.title}»`}
                   </h2>
                   <p className={`${bodyClass} mt-6 max-w-[42rem] text-lg leading-8 text-white/76`}>
