@@ -69,6 +69,10 @@ export type TypicalProject = {
     label: string;
     value: string;
   }>;
+  catalogSpecs?: Array<{
+    label: string;
+    value: string;
+  }>;
   areaSpecs?: Array<{
     label: string;
     value: string;
@@ -220,6 +224,12 @@ export const typicalProjects: TypicalProject[] = [
       { label: "Габарити", value: "9,5 × 5,0\u00a0м" },
       { label: "Тераси", value: "15,78\u00a0м²" },
     ],
+    catalogSpecs: [
+      { label: "Площа", value: "30,41\u00a0м²" },
+      { label: "Планування", value: "Кухня-вітальня" },
+      { label: "Строк виготовлення", value: "30–60 днів" },
+      { label: "Комплектація", value: "Коробка / розширена готовність" },
+    ],
     areaSpecs: [
       { label: "Загальна площа поверху", value: "30,41\u00a0м²" },
       { label: "Житлова площа", value: "16,64\u00a0м²" },
@@ -370,6 +380,12 @@ export const typicalProjects: TypicalProject[] = [
       { label: "Габарити", value: "10,0 × 8,3\u00a0м" },
       { label: "Спальні", value: "3" },
     ],
+    catalogSpecs: [
+      { label: "Площа", value: "53\u00a0м²" },
+      { label: "Планування", value: "3 спальні" },
+      { label: "Строк виготовлення", value: "30–60 днів" },
+      { label: "Комплектація", value: "Коробка / розширена готовність" },
+    ],
     areaSpecs: [
       { label: "Загальна площа приміщень", value: "53\u00a0м²" },
       { label: "Площа терас", value: "25\u00a0м²" },
@@ -519,6 +535,12 @@ export const typicalProjects: TypicalProject[] = [
       { label: "Габарити", value: "8,3 × 7,5\u00a0м" },
       { label: "Спальні", value: "3" },
     ],
+    catalogSpecs: [
+      { label: "Площа", value: "41,78\u00a0м²" },
+      { label: "Планування", value: "3 спальні" },
+      { label: "Строк виготовлення", value: "30–60 днів" },
+      { label: "Комплектація", value: "Коробка / розширена готовність" },
+    ],
     areaSpecs: [
       { label: "Загальна площа поверху", value: "41,78\u00a0м²" },
       { label: "Опалювана площа", value: "35\u00a0м²" },
@@ -655,6 +677,12 @@ export const typicalProjects: TypicalProject[] = [
       { label: "Людей", value: "2-4" },
       { label: "Спальні", value: "2" },
       { label: "Виробництво", value: "35 днів" },
+    ],
+    catalogSpecs: [
+      { label: "Площа", value: "82,5\u00a0м²" },
+      { label: "Планування", value: "2 спальні" },
+      { label: "Строк виготовлення", value: "30–60 днів" },
+      { label: "Комплектація", value: "Коробка / розширена готовність" },
     ],
     areaSpecs: [
       { label: "Загальна площа з терасою", value: "82,5\u00a0м²" },
@@ -882,6 +910,12 @@ export const typicalProjects: TypicalProject[] = [
       { label: "Габарити", value: "13,746 × 2,500\u00a0м" },
       { label: "Готовність", value: "з оздобленням та інженерією" },
     ],
+    catalogSpecs: [
+      { label: "Площа", value: "34,29\u00a0м²" },
+      { label: "Планування", value: "4 номери" },
+      { label: "Строк виготовлення", value: "30–60 днів" },
+      { label: "Комплектація", value: "З оздобленням та інженерією" },
+    ],
     areaSpecs: [
       { label: "Загальна площа об'єкта", value: "34,29\u00a0м²" },
       { label: "Внутрішні приміщення", value: "26,80\u00a0м²" },
@@ -963,6 +997,12 @@ export const typicalProjects: TypicalProject[] = [
       { label: "Формат", value: "готовий модуль" },
       { label: "Готовність", value: "коробка / з оздобленням та інженерією" },
       { label: "Об'єкти", value: "ЖК / виробництво / громада" },
+    ],
+    catalogSpecs: [
+      { label: "Площа", value: "За технічним завданням" },
+      { label: "Планування", value: "Індивідуальне" },
+      { label: "Строк виготовлення", value: "30–60 днів" },
+      { label: "Комплектація", value: "Коробка / готовий модуль" },
     ],
     scenarios: ["ЖК", "котеджне містечко", "виробництво", "громада"],
     formats: ["готовий модуль", "коробка", "з оздобленням та інженерією"],
