@@ -15,6 +15,9 @@ function mergeErrorCode(error: unknown) {
   if (message.includes("same channel")) return "channel_conflict";
   if (message.includes("already merged")) return "already_merged";
   if (message.includes("not found")) return "not_found";
+  if (message.includes("at least one active lead")) return "archive_all";
+  if (message.includes("won lead")) return "archive_won";
+  if (message.includes("archive lead selection")) return "archive_invalid";
   if (message.includes("could not find the function") || message.includes("pgrst202")) return "migration_missing";
   return "unknown";
 }
@@ -28,6 +31,7 @@ export async function mergeClientsAction(formData: FormData) {
   const rightClientId = value(formData, "rightClientId");
   const targetClientId = value(formData, "targetClientId");
   const confirmed = value(formData, "confirmMerge") === "yes";
+  const archiveLeadIds = formData.getAll("archiveLeadId");
 
   if (!leftClientId || !rightClientId || !targetClientId || !confirmed) {
     redirect(
@@ -43,7 +47,7 @@ export async function mergeClientsAction(formData: FormData) {
   const actor = await getAdminActorName();
 
   try {
-    await mergeAdminClients({ targetClientId, sourceClientId, actor });
+    await mergeAdminClients({ targetClientId, sourceClientId, actor, archiveLeadIds });
     revalidatePath("/admin/leads");
     revalidatePath("/admin/clients/duplicates");
   } catch (error) {

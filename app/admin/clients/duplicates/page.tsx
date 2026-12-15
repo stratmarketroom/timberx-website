@@ -114,6 +114,12 @@ function errorMessage(value: string | undefined) {
       return "Одного з клієнтів не знайдено. Дані не змінено.";
     case "migration_missing":
       return "Транзакційний merge ще не активований у базі. Дані не змінено.";
+    case "archive_all":
+      return "Не можна архівувати всі заявки. Залиште щонайменше одну активну заявку.";
+    case "archive_won":
+      return "Виграну заявку не можна архівувати як дубль.";
+    case "archive_invalid":
+      return "Одна з обраних заявок вже змінена. Оновіть сторінку та перевірте вибір.";
     case "unknown":
       return "Не вдалося об’єднати клієнтів. Дані не змінено, деталі записано в серверний журнал.";
     default:
@@ -397,9 +403,40 @@ export default async function ClientDuplicatesPage({ searchParams }: PageProps) 
                           ))}
                         </div>
                       </fieldset>
+                      <fieldset className="mt-5 border-t border-[#E8DED1] pt-5">
+                        <legend className="text-base font-bold">Які заявки є дублями?</legend>
+                        <p className="mt-1 text-sm leading-6 text-[#6F675E]">
+                          Позначте лише повторні заявки. Вони одразу перейдуть в архів, а усі інші залишаться в основного клієнта.
+                        </p>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          {[workspace.preview.left, workspace.preview.right].flatMap((client) =>
+                            client.leads.filter((lead) => !lead.isArchived).map((lead) => {
+                              const cannotArchive = lead.status === "won";
+                              return (
+                                <label key={lead.id} className={`flex items-start gap-3 rounded-[9px] border px-4 py-3 ${cannotArchive ? "cursor-not-allowed border-[#E3DBD0] bg-[#F4EFE8] opacity-70" : "cursor-pointer border-[#D8CFC2] bg-[#FBFAF7] transition hover:border-[#F2994A]/60"}`}>
+                                  <input
+                                    type="checkbox"
+                                    name="archiveLeadId"
+                                    value={lead.id}
+                                    disabled={cannotArchive}
+                                    className="mt-1 h-5 w-5 accent-[#F2994A]"
+                                  />
+                                  <span>
+                                    <span className="block font-bold text-[#25201A]">{lead.publicId} · {clientName(client)}</span>
+                                    <span className="mt-1 block text-sm text-[#6F675E]">
+                                      {getProductDirectionLabel(lead.productInterest)}{lead.location ? ` · ${lead.location}` : ""} · {statusLabels[lead.status] ?? lead.status}
+                                    </span>
+                                    {cannotArchive ? <span className="mt-1 block text-xs font-semibold text-[#8A8176]">Виграна заявка не може бути дублем</span> : null}
+                                  </span>
+                                </label>
+                              );
+                            }),
+                          )}
+                        </div>
+                      </fieldset>
                       <label className="mt-4 flex items-start gap-3 text-sm font-semibold leading-6 text-[#5F5A54]">
                         <input type="checkbox" name="confirmMerge" value="yes" required className="mt-1 h-5 w-5 accent-[#F2994A]" />
-                        Я перевірив контакти, чати та TX-заявки. Порожня картка буде архівована як об’єднана, історія залишиться в аудиті.
+                        Я перевірив контакти, чат і TX-заявки. Позначені дублі перейдуть в архів, а історія залишиться в аудиті.
                       </label>
                       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <p className="max-w-[65ch] text-sm leading-6 text-[#8A8176]">

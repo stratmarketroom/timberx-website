@@ -410,16 +410,20 @@ export type AdminClientMergeResult = {
   source_client_id: string;
   source_client_public_id: string;
   moved_counts: Record<string, number>;
+  archived_duplicate_lead_ids: string[];
+  archived_duplicate_lead_count: number;
 };
 
 export async function mergeAdminClients({
   targetClientId,
   sourceClientId,
   actor,
+  archiveLeadIds,
 }: {
   targetClientId: unknown;
   sourceClientId: unknown;
   actor: unknown;
+  archiveLeadIds?: unknown[];
 }) {
   const targetId = requiredText(targetClientId, "Target client id");
   const sourceId = requiredText(sourceClientId, "Source client id");
@@ -430,7 +434,12 @@ export async function mergeAdminClients({
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) throw new Error("Supabase server configuration is missing");
 
-  const response = await fetch(`${url}/rest/v1/rpc/timberx_merge_clients`, {
+  const cleanArchiveLeadIds = (archiveLeadIds ?? []).flatMap((leadId) => {
+    const cleanLeadId = text(leadId);
+    return cleanLeadId ? [cleanLeadId] : [];
+  });
+
+  const response = await fetch(`${url}/rest/v1/rpc/timberx_merge_clients_v2`, {
     method: "POST",
     headers: {
       apikey: serviceRoleKey,
@@ -441,6 +450,7 @@ export async function mergeAdminClients({
       p_target_client_id: targetId,
       p_source_client_id: sourceId,
       p_actor: actorName,
+      p_archive_lead_ids: cleanArchiveLeadIds,
     }),
     cache: "no-store",
   });
