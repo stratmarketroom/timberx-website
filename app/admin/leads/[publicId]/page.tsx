@@ -1572,9 +1572,16 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
     <header className="border-b border-[#E1D7C8] pb-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <Link href={lead.isArchived ? "/admin/leads?archive=archived" : "/admin/leads"} className="text-base font-semibold text-[#6F675E] transition hover:text-[#A95815]">
-            ← {lead.isArchived ? "До архіву" : "До списку заявок"}
-          </Link>
+          <nav aria-label="Навігація заявки" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/admin/leads" className="text-base font-semibold text-[#6F675E] transition hover:text-[#A95815]">
+              ← До списку заявок
+            </Link>
+            {lead.isArchived ? (
+              <Link href="/admin/leads?archive=archived" className="text-base font-semibold text-[#A95815] transition hover:text-[#7C3F0F]">
+                До архіву
+              </Link>
+            ) : null}
+          </nav>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <h1 className="text-4xl font-bold tracking-normal text-[#25201A]">
               {lead.publicId}{lead.projectTitle ? ` · ${lead.projectTitle}` : ""}
