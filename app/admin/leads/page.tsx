@@ -391,7 +391,9 @@ function SummaryBar({ leads }: { leads: AdminLead[] }) {
   const newCount = leads.filter((lead) => lead.status === "new").length;
   const inProgressCount = leads.filter((lead) => lead.status === "in_progress").length;
   const hotCount = leads.filter((lead) => lead.priority === "hot").length;
-  const unreadLeadCount = leads.filter((lead) => lead.unreadMessageCount > 0).length;
+  const unreadClientCount = new Set(
+    leads.filter((lead) => lead.unreadMessageCount > 0).map((lead) => lead.client.id),
+  ).size;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -400,7 +402,7 @@ function SummaryBar({ leads }: { leads: AdminLead[] }) {
         ["Нові", newCount],
         ["В роботі", inProgressCount],
         ["Гарячі", hotCount],
-        ["З новими повідомленнями", unreadLeadCount],
+        ["Клієнти з новими повідомленнями", unreadClientCount],
       ].map(([label, value]) => (
         <div key={label} className="rounded-[10px] border border-[#E1D7C8] bg-white px-5 py-5">
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#8A8176]">{label}</p>
@@ -613,14 +615,6 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
               Нових: {lead.unreadMessageCount}
             </span>
           ) : null}
-          {lead.unresolvedMessageCount > 0 ? (
-            <Link
-              href="/admin/leads/linking"
-              className="inline-flex min-h-7 items-center rounded-full border border-amber-400 bg-amber-50 px-2.5 text-xs font-bold text-amber-800 transition hover:border-amber-500 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
-            >
-              Заявку не визначено: {lead.unresolvedMessageCount}
-            </Link>
-          ) : null}
         </div>
         <p className="mt-1 text-base font-semibold text-[#8A8176]">{formatDate(lead.createdAt)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -808,12 +802,6 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
                 </Link>
               </>
             ) : null}
-            <Link
-              href="/admin/leads/linking"
-              className="inline-flex h-12 items-center justify-center rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-lg font-semibold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
-            >
-              Прив’язування
-            </Link>
             <Link
               href="/admin/leads/new"
               className="inline-flex h-12 items-center justify-center rounded-[9px] bg-[#F2994A] px-5 text-lg font-bold text-[#25170B] transition hover:bg-[#de8232]"

@@ -305,40 +305,6 @@ async function findOpenLeads(clientId: string) {
     .filter((lead) => lead.id && lead.clientId);
 }
 
-async function markManualLinkRequired({
-  receiptId,
-  clientId,
-  event,
-  reason,
-  requestedLeadPublicId,
-}: {
-  receiptId: string;
-  clientId: string;
-  event: LeelooWebhookEvent;
-  reason: "lead_not_found" | "multiple_open_leads";
-  requestedLeadPublicId: string | null;
-}) {
-  await updateSupabaseRows({
-    table: "integration_webhook_events",
-    filters: { id: receiptId },
-    payload: {
-      client_id: clientId,
-      lead_id: null,
-      status: "processed",
-      processed_at: new Date().toISOString(),
-      last_error: null,
-      payload: {
-        ...event,
-        resolution: {
-          status: "needs_manual_link",
-          reason,
-          requested_lead_public_id: requestedLeadPublicId,
-        },
-      },
-    },
-  });
-}
-
 async function saveLeelooMapping({
   accountId,
   clientId,
@@ -496,80 +462,55 @@ async function syncLeelooWebhookEventWithReceipt(
 
     let lead = resolvedClient.lead;
 
-    if (explicitLeadPublicId && !explicitLead) {
-      await markManualLinkRequired({
-        receiptId: receipt.receiptId,
-        clientId: resolvedClient.clientId,
-        event,
-        reason: "lead_not_found",
-        requestedLeadPublicId: explicitLeadPublicId,
-      });
-
-      return {
-        ok: true,
-        duplicate: false,
-        type,
-        clientId: resolvedClient.clientId,
-        leadId: null,
-        needsManualLink: true,
-      };
-    }
-
     if (!lead) {
       const openLeads = await findOpenLeads(resolvedClient.clientId);
 
-      if (openLeads.length > 1) {
-        await markManualLinkRequired({
-          receiptId: receipt.receiptId,
+      lead = type === "INCOME_MESSAGE" && openLeads.length === 1
+        ? openLeads[0]
+        : null;
+
+      if (type === "INCOME_MESSAGE" && openLeads.length === 0) {
+        lead = await ensureLead({
           clientId: resolvedClient.clientId,
-          event,
-          reason: "multiple_open_leads",
-          requestedLeadPublicId: null,
+          lead: null,
+          eventType: type,
         });
-
-        return {
-          ok: true,
-          duplicate: false,
-          type,
-          clientId: resolvedClient.clientId,
-          leadId: null,
-          needsManualLink: true,
-        };
       }
-
-      lead = openLeads[0] ?? null;
     }
 
-    lead = await ensureLead({
-      clientId: resolvedClient.clientId,
-      lead,
-      eventType: type,
-    });
+    if (type === "SUBSCRIBE" && !lead) {
+      lead = await ensureLead({
+        clientId: resolvedClient.clientId,
+        lead: null,
+        eventType: type,
+      });
+    }
 
-    await insertSupabaseRow({
-      table: "lead_events",
-      payload: {
-        client_id: resolvedClient.clientId,
-        lead_id: lead.id,
-        event_type: type === "SUBSCRIBE" ? "leeloo_subscribed" : "message_received",
-        channel: "telegram",
-        metadata: {
-          provider: "leeloo",
-          leeloo_event_type: type,
-          leeloo_account_id: accountId,
-          leeloo_person_id: person.id ?? null,
-          text: cleanString(data.text, 2000),
-          webhook_created_at: cleanString(data.created_at, 100),
-          dedupe_key: receipt.dedupeKey,
+    if (lead) {
+      await insertSupabaseRow({
+        table: "lead_events",
+        payload: {
+          client_id: resolvedClient.clientId,
+          lead_id: lead.id,
+          event_type: type === "SUBSCRIBE" ? "leeloo_subscribed" : "message_received",
+          channel: "telegram",
+          metadata: {
+            provider: "leeloo",
+            leeloo_event_type: type,
+            leeloo_account_id: accountId,
+            leeloo_person_id: person.id ?? null,
+            text: cleanString(data.text, 2000),
+            webhook_created_at: cleanString(data.created_at, 100),
+            dedupe_key: receipt.dedupeKey,
+          },
         },
-      },
-    });
+      });
+    }
 
     if (type === "INCOME_MESSAGE" && person.id) {
       try {
         await syncLeelooChatHistory({
           clientId: resolvedClient.clientId,
-          leadId: lead.id,
           accountId,
           personId: person.id,
         });
@@ -583,10 +524,19 @@ async function syncLeelooWebhookEventWithReceipt(
       filters: { id: receipt.receiptId },
       payload: {
         client_id: resolvedClient.clientId,
-        lead_id: lead.id,
+        lead_id: lead?.id ?? null,
         status: "processed",
         processed_at: new Date().toISOString(),
         last_error: null,
+        payload: lead
+          ? event
+          : {
+              ...event,
+              resolution: {
+                status: "client_linked",
+                explicit_lead_public_id: explicitLeadPublicId,
+              },
+            },
       },
     });
 
@@ -595,7 +545,7 @@ async function syncLeelooWebhookEventWithReceipt(
       duplicate: false,
       type,
       clientId: resolvedClient.clientId,
-      leadId: lead.id,
+      leadId: lead?.id ?? null,
     };
   } catch (error) {
     await updateSupabaseRows({

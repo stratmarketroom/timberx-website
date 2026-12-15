@@ -890,44 +890,19 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       )
     : [];
 
-  const messageRows = leadIds.length
+  const messageRows = clientIds.length
     ? await selectRows(
         "leeloo_chat_messages",
         new URLSearchParams({
-          select: "lead_id,direction,is_read,message_created_at",
-          lead_id: inFilter(leadIds),
+          select: "client_id,direction,is_read,message_created_at",
+          client_id: inFilter(clientIds),
           order: "message_created_at.desc",
           limit: "5000",
         }),
       )
     : [];
 
-  const unresolvedWebhookRows = clientIds.length
-    ? await selectRows(
-        "integration_webhook_events",
-        new URLSearchParams({
-          select: "client_id,payload",
-          client_id: inFilter(clientIds),
-          status: "eq.processed",
-          lead_id: "is.null",
-          order: "created_at.desc",
-          limit: "500",
-        }),
-      )
-    : [];
-
   const contactsByClient = new Map<string, AdminContact[]>();
-  const unresolvedCountByClient = new Map<string, number>();
-
-  for (const row of unresolvedWebhookRows) {
-    const clientId = asString(row.client_id);
-    const payload = asRecord(row.payload);
-    const resolution = asRecord(payload?.resolution);
-
-    if (clientId && asString(resolution?.status) === "needs_manual_link") {
-      unresolvedCountByClient.set(clientId, (unresolvedCountByClient.get(clientId) ?? 0) + 1);
-    }
-  }
 
   for (const row of contactRows) {
     const clientId = asString(row.client_id);
@@ -952,21 +927,11 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
     eventsByLead.set(event.leadId, [...(eventsByLead.get(event.leadId) ?? []), event]);
   }
 
-  const communicationByLead = new Map<
+  const communicationByClient = new Map<
     string,
     { unreadMessageCount: number; lastMessageAt: string | null }
   >();
   const lastSeenByClient = new Map<string, string | null>();
-  const clientIdByLeadId = new Map<string, string>();
-
-  for (const row of leadRows) {
-    const leadId = asString(row.id);
-    const clientId = asString(row.client_id);
-
-    if (leadId && clientId) {
-      clientIdByLeadId.set(leadId, clientId);
-    }
-  }
 
   for (const row of channelRows) {
     const clientId = asString(row.client_id);
@@ -977,19 +942,18 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
   }
 
   for (const row of messageRows) {
-    const leadId = asString(row.lead_id);
+    const messageClientId = asString(row.client_id);
     const createdAt = asString(row.message_created_at);
 
-    if (!leadId) {
+    if (!messageClientId) {
       continue;
     }
 
-    const current = communicationByLead.get(leadId) ?? {
+    const current = communicationByClient.get(messageClientId) ?? {
       unreadMessageCount: 0,
       lastMessageAt: null,
     };
-    const leadClientId = clientIdByLeadId.get(leadId) ?? null;
-    const lastSeenAt = leadClientId ? lastSeenByClient.get(leadClientId) ?? null : null;
+    const lastSeenAt = lastSeenByClient.get(messageClientId) ?? null;
 
     if (!current.lastMessageAt && createdAt) {
       current.lastMessageAt = createdAt;
@@ -1003,7 +967,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       current.unreadMessageCount += 1;
     }
 
-    communicationByLead.set(leadId, current);
+    communicationByClient.set(messageClientId, current);
   }
 
   const leads = leadRows
@@ -1024,7 +988,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       const leadEvents = eventsByLead.get(id) ?? [];
       const latestEvent = leadEvents[0] ?? null;
       const quizEvent = leadEvents.find((event) => event.type === "quiz_submitted") ?? null;
-      const communication = communicationByLead.get(id) ?? {
+      const communication = communicationByClient.get(clientId) ?? {
         unreadMessageCount: 0,
         lastMessageAt: null,
       };
@@ -1069,7 +1033,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
         },
         contacts: contactsByClient.get(clientId) ?? [],
         unreadMessageCount: communication.unreadMessageCount,
-        unresolvedMessageCount: unresolvedCountByClient.get(clientId) ?? 0,
+        unresolvedMessageCount: 0,
         lastMessageAt: communication.lastMessageAt,
         latestEvent: latestEvent
           ? {
@@ -1290,7 +1254,6 @@ export async function getAdminLeadDetails(publicId: string) {
     leelooRows,
     shareRows,
     deliveryRows,
-    unresolvedWebhookRows,
   ] = await Promise.all([
     selectRows(
       "client_contacts",
@@ -1315,7 +1278,7 @@ export async function getAdminLeadDetails(publicId: string) {
       new URLSearchParams({
         select:
           "id,external_message_id,direction,message_type,text,is_read,message_created_at,raw_payload",
-        lead_id: `eq.${id}`,
+        client_id: `eq.${clientId}`,
         order: "message_created_at.desc",
         limit: "500",
       }),
@@ -1355,17 +1318,6 @@ export async function getAdminLeadDetails(publicId: string) {
           "id,share_id,status,message_text,attempt_count,last_error,sent_at,created_at",
         lead_id: `eq.${id}`,
         order: "created_at.desc",
-      }),
-    ),
-    selectRows(
-      "integration_webhook_events",
-      new URLSearchParams({
-        select: "id,payload,created_at",
-        client_id: `eq.${clientId}`,
-        status: "eq.processed",
-        lead_id: "is.null",
-        order: "created_at.desc",
-        limit: "50",
       }),
     ),
   ]);
@@ -1441,34 +1393,6 @@ export async function getAdminLeadDetails(publicId: string) {
           lastSyncedAt: asString(leelooRow.last_synced_at),
         }
       : null;
-  const unresolvedLeelooMessages = unresolvedWebhookRows
-    .map((row) => {
-      const payload = asRecord(row.payload);
-      const data = asRecord(payload?.data);
-      const resolution = asRecord(payload?.resolution);
-      const id = asString(row.id);
-      const createdAt = asString(row.created_at);
-      const reason = asString(resolution?.reason);
-
-      if (
-        !id ||
-        !createdAt ||
-        asString(resolution?.status) !== "needs_manual_link" ||
-        (reason !== "lead_not_found" && reason !== "multiple_open_leads")
-      ) {
-        return null;
-      }
-
-      return {
-        id,
-        text: asString(data?.text),
-        createdAt,
-        reason,
-        requestedLeadPublicId: asString(resolution?.requested_lead_public_id),
-      };
-    })
-    .filter(Boolean) as AdminLeadDetails["unresolvedLeelooMessages"];
-
   return {
     id,
     publicId,
@@ -1526,11 +1450,11 @@ export async function getAdminLeadDetails(publicId: string) {
     events,
     chatMessages,
     unreadMessageCount,
-    unresolvedMessageCount: unresolvedLeelooMessages.length,
+    unresolvedMessageCount: 0,
     lastMessageAt,
     files: filesWithUrls,
     leelooChat,
-    unresolvedLeelooMessages,
+    unresolvedLeelooMessages: [],
   } satisfies AdminLeadDetails;
 }
 
@@ -1639,7 +1563,6 @@ export async function assignUnresolvedLeelooMessage({
     try {
       await syncLeelooChatHistory({
         clientId: lead.client.id,
-        leadId: lead.id,
         accountId,
         personId,
       });

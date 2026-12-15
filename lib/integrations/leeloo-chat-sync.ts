@@ -63,12 +63,10 @@ function getMessageText(message: LeelooChatMessage) {
 
 export async function syncLeelooChatHistory({
   clientId,
-  leadId,
   accountId,
   personId,
 }: {
   clientId: string;
-  leadId: string;
   accountId: string;
   personId: string;
 }) {
@@ -96,7 +94,7 @@ export async function syncLeelooChatHistory({
 
     return {
       client_id: clientId,
-      lead_id: leadId,
+      lead_id: null,
       account_id: accountId,
       person_id: personId,
       external_message_id: getExternalMessageId(message),
@@ -141,10 +139,9 @@ export async function syncAdminLeadChatHistory(publicId: string) {
     filters: { public_id: publicId },
     limit: 1,
   });
-  const leadId = typeof leads[0]?.id === "string" ? leads[0].id : null;
   const clientId = typeof leads[0]?.client_id === "string" ? leads[0].client_id : null;
 
-  if (!leadId || !clientId) {
+  if (!clientId) {
     throw new Error("Lead not found");
   }
 
@@ -162,5 +159,5 @@ export async function syncAdminLeadChatHistory(publicId: string) {
     return { synced: 0, totalCount: 0, truncated: false, syncedAt: null };
   }
 
-  return syncLeelooChatHistory({ clientId, leadId, accountId, personId });
+  return syncLeelooChatHistory({ clientId, accountId, personId });
 }

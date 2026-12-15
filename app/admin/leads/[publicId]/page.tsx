@@ -16,7 +16,6 @@ import { LeadProductFields } from "./lead-product-fields";
 import { loginAdmin, logoutAdmin, setLeadArchivedAction } from "../actions";
 import {
   addContactAction,
-  assignUnresolvedLeelooMessageAction,
   createFileShareAction,
   deleteFileAction,
   addNoteAction,
@@ -301,47 +300,6 @@ function archiveReasonLabel(value: string | null) {
   }
 
   return archiveReasonLabels[value as keyof typeof archiveReasonLabels];
-}
-
-function UnresolvedLeelooMessages({ lead }: { lead: AdminLeadDetails }) {
-  if (!lead.unresolvedLeelooMessages.length) {
-    return null;
-  }
-
-  return (
-    <section className="rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-4 text-[#5D3A00]">
-      <h2 className="text-lg font-bold">Заявку для Telegram-повідомлення не визначено</h2>
-      <p className="mt-1 text-sm leading-6">
-        У клієнта кілька відкритих заявок або передано неправильний код. Перевірте повідомлення й
-        прив&apos;яжіть його до цієї заявки лише якщо вона правильна.
-      </p>
-      <div className="mt-3 space-y-3">
-        {lead.unresolvedLeelooMessages.map((message) => (
-          <article key={message.id} className="rounded-[8px] border border-amber-200 bg-white px-3 py-3">
-            <p className="break-words text-base font-semibold text-[#25201A]">
-              {message.text ?? "Повідомлення без тексту"}
-            </p>
-            <p className="mt-1 text-sm text-[#7A5A24]">
-              {formatDate(message.createdAt)}
-              {message.requestedLeadPublicId
-                ? ` · передано код ${message.requestedLeadPublicId}`
-                : " · код заявки не передано"}
-            </p>
-            <form action={assignUnresolvedLeelooMessageAction} className="mt-3">
-              <input type="hidden" name="publicId" value={lead.publicId} />
-              <input type="hidden" name="webhookEventId" value={message.id} />
-              <button
-                type="submit"
-                className="inline-flex h-10 items-center justify-center rounded-[8px] bg-[#F2994A] px-4 text-sm font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
-              >
-                Прив&apos;язати до {lead.publicId}
-              </button>
-            </form>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
 }
 
 function sendErrorMessage(value: string | undefined) {
@@ -1943,8 +1901,6 @@ function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integ
                 {fileSendError}
               </section>
             ) : null}
-
-            <UnresolvedLeelooMessages lead={lead} />
 
             <Panel title="Заявка">
               <LeadEditForm lead={lead} />
