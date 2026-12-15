@@ -1,3 +1,6 @@
+alter type public.file_source
+  add value if not exists 'leeloo';
+
 begin;
 
 alter table public.lead_files
