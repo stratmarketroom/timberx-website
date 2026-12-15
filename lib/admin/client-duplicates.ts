@@ -383,7 +383,12 @@ export async function getAdminClientDuplicateWorkspace({
 
   if (normalizedQuery) {
     clients = clients.filter((client) =>
-      [client.publicId, client.name, client.company, ...client.contacts.map((contact) => contact.value)]
+      [
+        client.name,
+        client.company,
+        ...client.contacts.map((contact) => contact.value),
+        ...client.leads.map((lead) => lead.publicId),
+      ]
         .some((value) => normalizeText(value).includes(normalizedQuery)),
     );
   }

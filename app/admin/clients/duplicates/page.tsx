@@ -80,6 +80,14 @@ function clientName(client: AdminMergeClient) {
   return client.company || client.name || "Клієнт без імені";
 }
 
+function clientLeadLabel(client: AdminMergeClient) {
+  if (!client.leads.length) return "заявок немає";
+
+  const visibleLeadIds = client.leads.slice(0, 3).map((lead) => lead.publicId);
+  const remainingCount = client.leads.length - visibleLeadIds.length;
+  return `заявки: ${visibleLeadIds.join(", ")}${remainingCount > 0 ? `, +${remainingCount}` : ""}`;
+}
+
 function classification(client: AdminMergeClient) {
   const type =
     client.clientType === "other" && client.clientTypeOther
@@ -118,9 +126,6 @@ function ClientSummary({ client }: { client: AdminMergeClient }) {
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-xl font-bold text-[#25201A]">{clientName(client)}</h3>
-        <span className="rounded-[7px] border border-[#E3DBD0] bg-[#FBFAF7] px-2 py-1 text-xs font-bold text-[#6F675E]">
-          {client.publicId}
-        </span>
       </div>
       <p className="mt-1 text-sm font-semibold text-[#6F675E]">{classification(client)}</p>
       <p className="mt-1 text-xs text-[#8A8176]">Створено {formatDate(client.createdAt)}</p>
@@ -206,7 +211,7 @@ function PairSelector({ clients, leftId, rightId }: { clients: AdminMergeClient[
         >
           <option value="">Оберіть клієнта</option>
           {clients.map((client) => (
-            <option key={client.id} value={client.id}>{client.publicId} · {clientName(client)}</option>
+            <option key={client.id} value={client.id}>{clientName(client)} · {clientLeadLabel(client)}</option>
           ))}
         </select>
       </label>
@@ -220,7 +225,7 @@ function PairSelector({ clients, leftId, rightId }: { clients: AdminMergeClient[
         >
           <option value="">Оберіть клієнта</option>
           {clients.map((client) => (
-            <option key={client.id} value={client.id}>{client.publicId} · {clientName(client)}</option>
+            <option key={client.id} value={client.id}>{clientName(client)} · {clientLeadLabel(client)}</option>
           ))}
         </select>
       </label>
@@ -235,7 +240,6 @@ function PairSelector({ clients, leftId, rightId }: { clients: AdminMergeClient[
 }
 
 function RecordCounts({ preview, clientId }: { preview: AdminMergePreview; clientId: string }) {
-  const client = preview.left.id === clientId ? preview.left : preview.right;
   const files = preview.files.filter((item) => item.clientId === clientId);
   const events = preview.events.filter((item) => item.clientId === clientId);
   const webhooks = preview.webhooks.filter((item) => item.clientId === clientId);
@@ -254,7 +258,6 @@ function RecordCounts({ preview, clientId }: { preview: AdminMergePreview; clien
         <p className="text-lg font-bold text-[#25201A]">{webhooks.length}</p>
         <p className="text-xs text-[#8A8176]">webhook</p>
       </div>
-      <p className="sr-only">Клієнт {client.publicId}</p>
     </div>
   );
 }
@@ -267,7 +270,6 @@ export default async function ClientDuplicatesPage({ searchParams }: PageProps) 
   const rightId = firstValue(params.right);
   const query = firstValue(params.q);
   const saved = firstValue(params.saved);
-  const mergedClient = firstValue(params.client);
   const error = errorMessage(firstValue(params.error));
   const actor = await getAdminActorName();
   let workspace: Awaited<ReturnType<typeof getAdminClientDuplicateWorkspace>> | null = null;
@@ -307,9 +309,9 @@ export default async function ClientDuplicatesPage({ searchParams }: PageProps) 
         </header>
 
         <div className="mt-5 space-y-4">
-          {saved === "merged" && mergedClient ? (
+          {saved === "merged" ? (
             <section className="rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-800">
-              Клієнтів об’єднано. Основна картка: {mergedClient}. TX-заявки та історію збережено окремо.
+              Клієнтів об’єднано. Основну картку, TX-заявки та історію збережено.
             </section>
           ) : null}
           {error ? (
@@ -328,14 +330,14 @@ export default async function ClientDuplicatesPage({ searchParams }: PageProps) 
                   <div>
                     <h2 className="text-xl font-bold">Знайти й порівняти</h2>
                     <p className="mt-1 text-sm leading-6 text-[#6F675E]">
-                      Пошук працює за TXC-кодом, ім’ям, компанією або контактом.
+                      Пошук працює за номером TX-заявки, ім’ям, компанією або контактом.
                     </p>
                   </div>
                   <form method="get" className="flex w-full max-w-xl gap-2">
                     <input
                       name="q"
                       defaultValue={query ?? ""}
-                      placeholder="Клієнт, компанія, телефон або email"
+                      placeholder="TX-заявка, клієнт, компанія, телефон або email"
                       className="h-12 min-w-0 flex-1 rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-3 text-sm font-semibold outline-none focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
                     />
                     <button type="submit" className="h-12 rounded-[9px] bg-[#F2994A] px-5 text-sm font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
@@ -389,7 +391,7 @@ export default async function ClientDuplicatesPage({ searchParams }: PageProps) 
                               />
                               <span>
                                 <span className="block font-bold text-[#25201A]">{clientName(client)}</span>
-                                <span className="mt-1 block text-sm text-[#6F675E]">{client.publicId} · {client.leads.length} заявок</span>
+                                <span className="mt-1 block text-sm text-[#6F675E]">{clientLeadLabel(client)}</span>
                               </span>
                             </label>
                           ))}
