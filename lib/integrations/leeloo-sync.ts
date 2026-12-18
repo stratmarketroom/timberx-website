@@ -466,7 +466,7 @@ async function syncLeelooWebhookEventWithReceipt(
     if (!lead) {
       const openLeads = await findOpenLeads(resolvedClient.clientId);
 
-      lead = type === "INCOME_MESSAGE" && openLeads.length === 1
+      lead = openLeads.length === 1
         ? openLeads[0]
         : null;
 
@@ -477,14 +477,6 @@ async function syncLeelooWebhookEventWithReceipt(
           eventType: type,
         });
       }
-    }
-
-    if (type === "SUBSCRIBE" && !lead) {
-      lead = await ensureLead({
-        clientId: resolvedClient.clientId,
-        lead: null,
-        eventType: type,
-      });
     }
 
     if (lead) {
@@ -549,6 +541,7 @@ async function syncLeelooWebhookEventWithReceipt(
               resolution: {
                 status: "client_linked",
                 explicit_lead_public_id: explicitLeadPublicId,
+                reason: type === "SUBSCRIBE" ? "subscribe_does_not_create_lead" : "lead_not_resolved",
               },
             },
       },
