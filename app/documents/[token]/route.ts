@@ -1,8 +1,58 @@
-import { NextResponse } from "next/server";
 import { openSharedFile } from "@/lib/lead-system/file-shares";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+function safeContentDisposition(fileName: string, contentType: string) {
+  const disposition =
+    contentType === "application/pdf" ||
+    contentType.startsWith("image/") ||
+    contentType.startsWith("text/")
+      ? "inline"
+      : "attachment";
+  const asciiName = fileName
+    .replace(/[^\x20-\x7E]/g, "_")
+    .replace(/["\\]/g, "_");
+  const encodedName = encodeURIComponent(fileName).replace(/[!'()*]/g, (character) =>
+    `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+
+  return `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodedName}`;
+}
+
+async function proxySharedFile({
+  signedUrl,
+  fileName,
+  fileType,
+}: {
+  signedUrl: string;
+  fileName: string;
+  fileType: string | null;
+}) {
+  const upstream = await fetch(signedUrl, { cache: "no-store" });
+
+  if (!upstream.ok || !upstream.body) {
+    throw new Error(`Secure document storage fetch failed: ${upstream.status}`);
+  }
+
+  const contentType =
+    fileType || upstream.headers.get("content-type") || "application/octet-stream";
+  const headers = new Headers({
+    "cache-control": "private, no-store, max-age=0",
+    "content-disposition": safeContentDisposition(fileName, contentType),
+    "content-type": contentType,
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-robots-tag": "noindex, nofollow",
+  });
+  const contentLength = upstream.headers.get("content-length");
+
+  if (contentLength) {
+    headers.set("content-length", contentLength);
+  }
+
+  return new Response(upstream.body, { status: 200, headers });
+}
 
 function errorPage(title: string, message: string, status: number) {
   return new Response(
@@ -46,11 +96,7 @@ export async function GET(
     const result = await openSharedFile(token);
 
     if (result.status === "ready") {
-      const response = NextResponse.redirect(result.signedUrl, 302);
-      response.headers.set("cache-control", "no-store, max-age=0");
-      response.headers.set("referrer-policy", "no-referrer");
-      response.headers.set("x-robots-tag", "noindex, nofollow");
-      return response;
+      return proxySharedFile(result);
     }
 
     if (result.status === "expired") {

@@ -7,7 +7,12 @@ import {
 } from "./supabase-rest";
 
 type SharedFileResult =
-  | { status: "ready"; signedUrl: string }
+  | {
+      status: "ready";
+      signedUrl: string;
+      fileName: string;
+      fileType: string | null;
+    }
   | { status: "not_found" | "expired" | "revoked" | "missing_file" };
 
 function asString(value: unknown) {
@@ -115,14 +120,16 @@ export async function openSharedFile(token: string): Promise<SharedFileResult> {
 
   const fileRows = await selectSupabaseRows({
     table: "lead_files",
-    select: "storage_bucket,storage_path",
+    select: "file_name,file_type,storage_bucket,storage_path",
     filters: { id: fileId },
     limit: 1,
   });
+  const fileName = asString(fileRows[0]?.file_name);
+  const fileType = asString(fileRows[0]?.file_type);
   const bucket = asString(fileRows[0]?.storage_bucket);
   const path = asString(fileRows[0]?.storage_path);
 
-  if (!bucket || !path) {
+  if (!fileName || !bucket || !path) {
     await recordShareEvent(shareId, "blocked_missing_file");
     return { status: "missing_file" };
   }
@@ -145,5 +152,5 @@ export async function openSharedFile(token: string): Promise<SharedFileResult> {
   });
   await recordShareEvent(shareId, "opened");
 
-  return { status: "ready", signedUrl };
+  return { status: "ready", signedUrl, fileName, fileType };
 }
