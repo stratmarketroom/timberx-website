@@ -382,6 +382,7 @@ export async function sendFileShareAction(formData: FormData) {
       publicId,
       shareId: formData.get("shareId"),
       messageText: formData.get("messageText"),
+      emailSubject: formData.get("emailSubject"),
       actorName,
       forceResend: formData.get("forceResend") === "1",
     });

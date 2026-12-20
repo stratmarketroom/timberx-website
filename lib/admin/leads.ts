@@ -6,10 +6,14 @@ import {
   buildLeelooChatUrl,
   getLeelooChatMessages,
   getLeelooPersonByAccountId,
+  isLeelooEmailChannel,
   isLeelooConfigured,
   parseLeelooChatUrl,
   prepareLeelooMessageText,
   sendLeelooMessage,
+  sendLeelooTemplate,
+  timberxProposalTemplateId,
+  updateLeelooPersonCustomFields,
 } from "@/lib/integrations/leeloo";
 import { syncLeelooDeal } from "@/lib/integrations/leeloo-deal-sync";
 import { syncLeelooChatHistory } from "@/lib/integrations/leeloo-chat-sync";
@@ -3359,26 +3363,29 @@ export async function sendAdminFileShareViaLeeloo({
   publicId,
   shareId,
   messageText,
+  emailSubject,
   actorName,
   forceResend = false,
 }: {
   publicId: string;
   shareId: unknown;
   messageText: unknown;
+  emailSubject?: unknown;
   actorName?: unknown;
   forceResend?: boolean;
 }) {
   const lead = await getAdminLeadDetails(publicId);
   const cleanShareId = cleanString(shareId, 120);
-  const cleanMessage = cleanString(messageText, 2000);
+  const cleanMessage = cleanString(messageText, 2000) ?? "";
+  const cleanEmailSubject = cleanString(emailSubject, 200) ?? "Комерційна пропозиція TimberX";
   const actor = cleanActorName(actorName);
 
   if (!lead) {
     throw new Error("Lead not found");
   }
 
-  if (!cleanShareId || !cleanMessage) {
-    throw new Error("Share and message are required");
+  if (!cleanShareId) {
+    throw new Error("Share is required");
   }
 
   if (!lead.leelooChat) {
@@ -3397,12 +3404,21 @@ export async function sendAdminFileShareViaLeeloo({
 
   const secureDocumentPath = new URL(file.share.publicUrl).pathname;
 
-  if (!cleanMessage.includes(secureDocumentPath)) {
+  const isEmailChannel = isLeelooEmailChannel(lead.leelooChat.channelType);
+
+  if (!isEmailChannel && !cleanMessage.includes(secureDocumentPath)) {
     throw new Error("Message must include the secure link");
   }
 
+  const emailContact = lead.contacts.find(
+    (contact) => contact.type === "email" && contact.isPrimary,
+  ) ?? lead.contacts.find((contact) => contact.type === "email");
+  const deliverySummary = isEmailChannel
+    ? `${cleanEmailSubject}\n${cleanMessage ? `${cleanMessage}\n` : ""}${file.share.publicUrl}`
+    : cleanMessage;
+
   const idempotencyKey = createHash("sha256")
-    .update(`${file.share.id}:${lead.leelooChat.accountId}:${cleanMessage}`)
+    .update(`${file.share.id}:${lead.leelooChat.accountId}:${deliverySummary}`)
     .digest("hex");
   const existingRows = await selectRows(
     "lead_file_deliveries",
@@ -3430,7 +3446,7 @@ export async function sendAdminFileShareViaLeeloo({
       { id: deliveryId },
       {
         account_id: lead.leelooChat.accountId,
-        message_text: cleanMessage,
+        message_text: deliverySummary,
         idempotency_key: idempotencyKey,
         status: "queued",
         attempt_count: (asNumber(existing?.attempt_count) ?? 1) + 1,
@@ -3447,7 +3463,7 @@ export async function sendAdminFileShareViaLeeloo({
         share_id: file.share.id,
         provider: "leeloo",
         account_id: lead.leelooChat.accountId,
-        message_text: cleanMessage,
+        message_text: deliverySummary,
         idempotency_key: idempotencyKey,
         status: "queued",
         created_by: actor,
@@ -3479,22 +3495,50 @@ export async function sendAdminFileShareViaLeeloo({
     throw new Error("Delivery insert failed");
   }
 
-  const outgoingMessage = prepareLeelooMessageText(
-    cleanMessage,
-    lead.leelooChat.channelType,
-  );
+  const outgoingMessage = prepareLeelooMessageText(deliverySummary, lead.leelooChat.channelType);
 
   try {
-    const sentAfter = new Date(Date.now() - 5_000);
-    await sendLeelooMessage(lead.leelooChat.accountId, outgoingMessage);
-    const linkWasPreserved = await waitForLeelooMessagePath(
-      lead.leelooChat.accountId,
-      secureDocumentPath,
-      sentAfter,
-    );
+    if (isEmailChannel) {
+      if (!emailContact?.value) {
+        throw new Error("Client email is required");
+      }
 
-    if (!linkWasPreserved) {
-      throw new Error("Leeloo accepted the message but removed the secure link");
+      if (cleanMessage.length > 255) {
+        throw new Error("Email manager note must be 255 characters or fewer");
+      }
+
+      const proposalExpires = new Intl.DateTimeFormat("uk-UA", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }).format(new Date(file.share.expiresAt));
+
+      await updateLeelooPersonCustomFields(
+        lead.leelooChat.personId,
+        [
+          { type: "KEYWORD", name: "tx_proposal_subject", value: cleanEmailSubject },
+          {
+            type: "KEYWORD",
+            name: "tx_proposal_note",
+            value: cleanMessage || "Надсилаємо підготовлену комерційну пропозицію TimberX.",
+          },
+          { type: "KEYWORD", name: "tx_proposal_url", value: file.share.publicUrl },
+          { type: "KEYWORD", name: "tx_proposal_expires", value: proposalExpires },
+        ],
+      );
+      await sendLeelooTemplate(lead.leelooChat.accountId, timberxProposalTemplateId);
+    } else {
+      const sentAfter = new Date(Date.now() - 5_000);
+      await sendLeelooMessage(lead.leelooChat.accountId, outgoingMessage);
+      const linkWasPreserved = await waitForLeelooMessagePath(
+        lead.leelooChat.accountId,
+        secureDocumentPath,
+        sentAfter,
+      );
+
+      if (!linkWasPreserved) {
+        throw new Error("Leeloo accepted the message but removed the secure link");
+      }
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message.slice(0, 1000) : "Unknown error";

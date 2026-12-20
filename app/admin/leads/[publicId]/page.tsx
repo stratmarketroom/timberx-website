@@ -944,6 +944,9 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
   const isQueued = delivery?.status === "queued";
   const currentStep = !selectedFile ? 1 : !shareIsActive ? 2 : !lead.leelooChat ? 3 : isSent || isQueued ? 5 : 4;
   const clientName = lead.client.name || lead.client.company || lead.publicId;
+  const isEmailChannel = ["email", "sendgrid", "mandrill"].some((value) =>
+    (lead.leelooChat?.channelType ?? "").toLowerCase().includes(value),
+  );
   const steps = ["Файл КП", "Захищене посилання", "Чат Leeloo", "Текст", "Результат"];
 
   return (
@@ -1068,12 +1071,21 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#5F5A54]">{delivery?.messageText}</p>
             </div>
             <p className="mt-4 text-sm leading-6 text-[#6F675E]">
-              Leeloo зберіг повний текст із посиланням. Фактичну доставку email перевіряйте в SendGrid.
+              Повідомлення надіслано шаблоном Leeloo. Фактичну доставку email перевіряйте в Leeloo або SendGrid.
             </p>
             <form action={sendFileShareAction} className="mt-4">
               <input type="hidden" name="publicId" value={lead.publicId} />
               <input type="hidden" name="shareId" value={selectedFile.share?.id} />
-              <input type="hidden" name="messageText" value={delivery?.messageText ?? ""} />
+              <input type="hidden" name="messageText" value={isEmailChannel ? "" : delivery?.messageText ?? ""} />
+              {isEmailChannel ? (
+                <>
+                  <input
+                    type="hidden"
+                    name="emailSubject"
+                    value={lead.projectTitle ? `Комерційна пропозиція TimberX щодо проєкту «${lead.projectTitle}»` : "Комерційна пропозиція TimberX"}
+                  />
+                </>
+              ) : null}
               <input type="hidden" name="forceResend" value="1" />
               <button type="submit" className="h-10 rounded-[8px] border border-[#F2994A]/55 bg-white px-4 text-sm font-bold text-[#A95815] transition hover:bg-[#FFF0DF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
                 Надіслати повторно
@@ -1098,19 +1110,47 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
                 <p className="mt-1 text-sm font-bold text-[#25201A]">Leeloo, {lead.leelooChat.channelType || "підключений чат"}</p>
               </div>
             </div>
-            <label className="block">
-              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Повідомлення клієнту</span>
-              <textarea
-                name="messageText"
-                required
-                rows={7}
-                defaultValue={
-                  delivery?.messageText ||
-                  `Добрий день! Надсилаємо комерційну пропозицію TimberX${lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : ""}.\n\nДокумент: ${selectedFile.share?.publicUrl}\n\nПосилання дійсне до ${formatDate(selectedFile.share!.expiresAt)}.`
-                }
-                className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
-              />
-            </label>
+            {isEmailChannel ? (
+              <div className="grid gap-4">
+                <label className="block">
+                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Тема листа</span>
+                  <input
+                    name="emailSubject"
+                    required
+                    maxLength={200}
+                    defaultValue={lead.projectTitle ? `Комерційна пропозиція TimberX щодо проєкту «${lead.projectTitle}»` : "Комерційна пропозиція TimberX"}
+                    className="mt-2 h-11 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 text-sm text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Додатковий текст менеджера</span>
+                  <textarea
+                    name="messageText"
+                    rows={4}
+                    maxLength={255}
+                    placeholder="Необов’язково. Наприклад: Вартість вказана за один будинок."
+                    className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+                  />
+                </label>
+                <div className="rounded-[8px] border border-[#E8D8C5] bg-white px-3 py-3 text-sm leading-6 text-[#6F675E]">
+                  У лист автоматично підставляться посилання на КП, строк його дії та телефон TimberX.
+                </div>
+              </div>
+            ) : (
+              <label className="block">
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Повідомлення клієнту</span>
+                <textarea
+                  name="messageText"
+                  required
+                  rows={7}
+                  defaultValue={
+                    delivery?.messageText ||
+                    `Добрий день! Надсилаємо комерційну пропозицію TimberX${lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : ""}.\n\nДокумент: ${selectedFile.share?.publicUrl}\n\nПосилання дійсне до ${formatDate(selectedFile.share!.expiresAt)}.`
+                  }
+                  className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
+                />
+              </label>
+            )}
             {delivery?.status === "failed" ? (
               <p className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-3 text-sm font-semibold text-red-700" role="alert">
                 Leeloo не підтвердив попереднє надсилання. Перевірте текст і повторіть, CRM не створить дубль.

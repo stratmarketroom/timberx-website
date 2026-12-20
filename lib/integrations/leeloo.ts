@@ -67,6 +67,14 @@ export type LeelooPersonComment = {
   created_at?: string;
 };
 
+export type LeelooCustomField = {
+  type: "EMAIL" | "PHONE" | "DATE" | "KEYWORD" | "NUMBER";
+  name: string;
+  value: string;
+};
+
+export const timberxProposalTemplateId = "6b280d8d5e2b4d7ecc9cc992";
+
 export function prepareLeelooMessageText(text: string, channelType?: string | null) {
   const normalizedText = text.replace(/\r\n?/g, "\n").trim();
   const normalizedChannelType = channelType?.trim().toLowerCase() ?? "";
@@ -88,6 +96,15 @@ export function prepareLeelooMessageText(text: string, channelType?: string | nu
     .join("\n")
     .replace(/\n{2,}/g, "\n")
     .trim();
+}
+
+export function isLeelooEmailChannel(channelType?: string | null) {
+  const normalizedChannelType = channelType?.trim().toLowerCase() ?? "";
+  return (
+    normalizedChannelType.includes("email") ||
+    normalizedChannelType.includes("sendgrid") ||
+    normalizedChannelType.includes("mandrill")
+  );
 }
 
 function requireServerEnv(name: "LEELOO_API_TOKEN") {
@@ -271,6 +288,37 @@ export async function addLeelooPersonComment(personId: string, comment: string) 
   );
 }
 
+export async function updateLeelooPersonCustomFields(
+  personId: string,
+  customFields: LeelooCustomField[],
+) {
+  const normalizedPersonId = personId.trim();
+
+  if (!normalizedPersonId || customFields.length === 0) {
+    throw new Error("Leeloo custom field update requires personId and fields");
+  }
+
+  const person = await requestLeelooApi<LeelooPerson>(
+    `/people/${encodeURIComponent(normalizedPersonId)}`,
+    {},
+    "Leeloo person lookup",
+  );
+  const updatedNames = new Set(customFields.map((field) => field.name));
+  const preservedFields = (person.custom_fields ?? []).filter((field) => {
+    const name = typeof field.name === "string" ? field.name : "";
+    return name && !updatedNames.has(name);
+  });
+
+  return requestLeelooApi<LeelooPerson>(
+    `/people/${encodeURIComponent(normalizedPersonId)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ custom_fields: [...preservedFields, ...customFields] }),
+    },
+    "Leeloo custom field update",
+  );
+}
+
 export async function getLeelooPersonByAccountId(accountId: string) {
   const normalizedAccountId = accountId.trim();
 
@@ -351,6 +399,27 @@ export async function sendLeelooMessage(accountId: string, text: string) {
     const details = payload.error?.message ?? payload.error?.code ?? "invalid response";
     throw new Error(`Leeloo message send failed: ${details}`);
   }
+}
+
+export async function sendLeelooTemplate(accountId: string, templateId: string) {
+  const normalizedAccountId = accountId.trim();
+  const normalizedTemplateId = templateId.trim();
+
+  if (!normalizedAccountId || !normalizedTemplateId) {
+    throw new Error("Leeloo template send requires accountId and templateId");
+  }
+
+  await requestLeelooApi<Record<string, never>>(
+    "/messages/send-template",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        account_id: normalizedAccountId,
+        template_id: normalizedTemplateId,
+      }),
+    },
+    "Leeloo template send",
+  );
 }
 
 export async function getLeelooChatMessages({
