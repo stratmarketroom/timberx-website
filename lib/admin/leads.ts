@@ -12,6 +12,7 @@ import {
   prepareLeelooMessageText,
   sendLeelooMessage,
   sendLeelooTemplate,
+  timberxDocumentTemplateId,
   timberxProposalTemplateId,
   updateLeelooPersonCustomFields,
 } from "@/lib/integrations/leeloo";
@@ -3225,6 +3226,35 @@ export async function deleteAdminLeadFile({
 const clientShareFileCategories = new Set(["proposal", "contract", "invoice"]);
 const allowedShareDurations = new Set([1, 3, 7, 14, 30]);
 
+function clientDocumentLabel(fileCategory: string) {
+  if (fileCategory === "proposal") {
+    return "комерційну пропозицію";
+  }
+
+  if (fileCategory === "contract") {
+    return "договір";
+  }
+
+  if (fileCategory === "invoice") {
+    return "рахунок";
+  }
+
+  return "документ";
+}
+
+function defaultClientDocumentSubject(fileCategory: string, projectTitle: string | null) {
+  const subject =
+    fileCategory === "proposal"
+      ? "Комерційна пропозиція TimberX"
+      : fileCategory === "contract"
+        ? "Договір TimberX"
+        : fileCategory === "invoice"
+          ? "Рахунок TimberX"
+          : "Документ TimberX";
+
+  return projectTitle ? `${subject} щодо проєкту «${projectTitle}»` : subject;
+}
+
 export async function createAdminFileShare({
   publicId,
   fileId,
@@ -3377,7 +3407,7 @@ export async function sendAdminFileShareViaLeeloo({
   const lead = await getAdminLeadDetails(publicId);
   const cleanShareId = cleanString(shareId, 120);
   const cleanMessage = cleanString(messageText, 2000) ?? "";
-  const cleanEmailSubject = cleanString(emailSubject, 200) ?? "Комерційна пропозиція TimberX";
+  const submittedEmailSubject = cleanString(emailSubject, 200);
   const actor = cleanActorName(actorName);
 
   if (!lead) {
@@ -3398,6 +3428,10 @@ export async function sendAdminFileShareViaLeeloo({
     throw new Error("File share not found");
   }
 
+  if (!clientShareFileCategories.has(file.fileCategory)) {
+    throw new Error("File category cannot be sent to a client");
+  }
+
   if (file.share.status !== "active" && file.share.status !== "opened") {
     throw new Error("File share is not active");
   }
@@ -3405,6 +3439,8 @@ export async function sendAdminFileShareViaLeeloo({
   const secureDocumentPath = new URL(file.share.publicUrl).pathname;
 
   const isEmailChannel = isLeelooEmailChannel(lead.leelooChat.channelType);
+  const cleanEmailSubject =
+    submittedEmailSubject ?? defaultClientDocumentSubject(file.fileCategory, lead.projectTitle);
 
   if (!isEmailChannel && !cleanMessage.includes(secureDocumentPath)) {
     throw new Error("Message must include the secure link");
@@ -3512,6 +3548,11 @@ export async function sendAdminFileShareViaLeeloo({
         month: "2-digit",
         year: "numeric",
       }).format(new Date(file.share.expiresAt));
+      const defaultNote = `Надсилаємо ${clientDocumentLabel(file.fileCategory)} TimberX.`;
+      const templateId =
+        file.fileCategory === "proposal"
+          ? timberxProposalTemplateId
+          : timberxDocumentTemplateId;
 
       await updateLeelooPersonCustomFields(
         lead.leelooChat.personId,
@@ -3520,13 +3561,13 @@ export async function sendAdminFileShareViaLeeloo({
           {
             type: "KEYWORD",
             name: "tx_proposal_note",
-            value: cleanMessage || "Надсилаємо підготовлену комерційну пропозицію TimberX.",
+            value: cleanMessage || defaultNote,
           },
           { type: "KEYWORD", name: "tx_proposal_url", value: file.share.publicUrl },
           { type: "KEYWORD", name: "tx_proposal_expires", value: proposalExpires },
         ],
       );
-      await sendLeelooTemplate(lead.leelooChat.accountId, timberxProposalTemplateId);
+      await sendLeelooTemplate(lead.leelooChat.accountId, templateId);
     } else {
       const sentAfter = new Date(Date.now() - 5_000);
       await sendLeelooMessage(lead.leelooChat.accountId, outgoingMessage);

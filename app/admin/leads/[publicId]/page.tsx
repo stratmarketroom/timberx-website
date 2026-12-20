@@ -86,6 +86,29 @@ const fileCategoryLabels: Record<string, string> = {
   other: "Інше",
 };
 
+function defaultDocumentEmailSubject(fileCategory: string, projectTitle: string | null) {
+  const subject =
+    fileCategory === "contract"
+      ? "Договір TimberX"
+      : fileCategory === "invoice"
+        ? "Рахунок TimberX"
+        : "Документ TimberX";
+
+  return projectTitle ? `${subject} щодо проєкту «${projectTitle}»` : subject;
+}
+
+function defaultDocumentEmailNote(fileCategory: string) {
+  if (fileCategory === "contract") {
+    return "Надсилаємо договір TimberX.";
+  }
+
+  if (fileCategory === "invoice") {
+    return "Надсилаємо рахунок TimberX.";
+  }
+
+  return "Надсилаємо документ TimberX.";
+}
+
 const acceptedFileExtensions = [
   ".pdf",
   ".jpg",
@@ -1173,6 +1196,9 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
 
 function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
   const { files, publicId } = lead;
+  const isEmailChannel = ["email", "sendgrid", "mandrill"].some((value) =>
+    (lead.leelooChat?.channelType ?? "").toLowerCase().includes(value),
+  );
 
   if (!files.length) {
     return (
@@ -1289,21 +1315,54 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                               </p>
                             </div>
                           </div>
-                          <label className="block">
-                            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">
-                              Повідомлення клієнту
-                            </span>
-                            <textarea
-                              name="messageText"
-                              required
-                              rows={7}
-                              defaultValue={
-                                file.share.delivery?.messageText ||
-                                `Добрий день! Надсилаємо ${labelFromMap(fileCategoryLabels, file.fileCategory).toLowerCase()} TimberX${lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : ""}.\n\nДокумент: ${file.share.publicUrl}\n\nПосилання дійсне до ${formatDate(file.share.expiresAt)}.`
-                              }
-                              className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
-                            />
-                          </label>
+                          {isEmailChannel ? (
+                            <div className="grid gap-3">
+                              <label className="block">
+                                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">
+                                  Тема листа
+                                </span>
+                                <input
+                                  name="emailSubject"
+                                  required
+                                  maxLength={200}
+                                  defaultValue={defaultDocumentEmailSubject(file.fileCategory, lead.projectTitle)}
+                                  className="mt-2 h-11 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 text-sm text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
+                                />
+                              </label>
+                              <label className="block">
+                                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">
+                                  Текст менеджера
+                                </span>
+                                <textarea
+                                  name="messageText"
+                                  required
+                                  rows={4}
+                                  maxLength={255}
+                                  defaultValue={defaultDocumentEmailNote(file.fileCategory)}
+                                  className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
+                                />
+                              </label>
+                              <p className="text-xs leading-5 text-[#8A8176]">
+                                Посилання, строк його дії та підпис TimberX додасть універсальний шаблон Leeloo.
+                              </p>
+                            </div>
+                          ) : (
+                            <label className="block">
+                              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">
+                                Повідомлення клієнту
+                              </span>
+                              <textarea
+                                name="messageText"
+                                required
+                                rows={7}
+                                defaultValue={
+                                  file.share.delivery?.messageText ||
+                                  `Добрий день! Надсилаємо ${labelFromMap(fileCategoryLabels, file.fileCategory).toLowerCase()} TimberX${lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : ""}.\n\nДокумент: ${file.share.publicUrl}\n\nПосилання дійсне до ${formatDate(file.share.expiresAt)}.`
+                                }
+                                className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
+                              />
+                            </label>
+                          )}
                           {file.share.delivery?.status === "failed" ? (
                             <p className="text-sm font-semibold text-red-700">
                               Попередня спроба не вдалася. Перевірте текст і повторіть.

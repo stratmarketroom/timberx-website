@@ -74,6 +74,7 @@ export type LeelooCustomField = {
 };
 
 export const timberxProposalTemplateId = "6b280d8d5e2b4d7ecc9cc992";
+export const timberxDocumentTemplateId = "6b282837b4497a00b830d360";
 
 export function prepareLeelooMessageText(text: string, channelType?: string | null) {
   const normalizedText = text.replace(/\r\n?/g, "\n").trim();
