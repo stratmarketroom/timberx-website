@@ -1286,6 +1286,14 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                             ? formatDate(file.share.delivery.sentAt)
                             : "Час надсилання уточнюється"}
                         </p>
+                        <div className="mt-3 border-t border-emerald-200 pt-3">
+                          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">
+                            Надіслане повідомлення
+                          </p>
+                          <p className="mt-2 whitespace-pre-wrap break-words leading-6 text-[#3F5F50]">
+                            {file.share.delivery.messageText}
+                          </p>
+                        </div>
                       </div>
                     ) : file.share.delivery?.status === "queued" ? (
                       <p className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-3 text-sm font-semibold text-amber-800">
