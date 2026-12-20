@@ -751,15 +751,15 @@ function normalizeAdminFileDelivery(row: SupabaseRow | undefined): AdminFileDeli
   };
 }
 
-function leelooMessageContainsSecurePath(message: SupabaseRow, securePath: string) {
-  return asString(message.text)?.includes(securePath) ?? false;
-}
-
 function leelooApiMessageContainsSecurePath(message: Record<string, unknown>, securePath: string) {
   return typeof message.text === "string" && message.text.includes(securePath);
 }
 
-async function waitForLeelooMessagePath(accountId: string, securePath: string) {
+async function waitForLeelooMessagePath(
+  accountId: string,
+  securePath: string,
+  sentAfter: Date,
+) {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const history = await getLeelooChatMessages({
       communicationChannelId: accountId,
@@ -767,9 +767,17 @@ async function waitForLeelooMessagePath(accountId: string, securePath: string) {
     });
 
     if (
-      history.messages.some((message) =>
-        leelooApiMessageContainsSecurePath(message, securePath),
-      )
+      history.messages.some((message) => {
+        const createdAt = typeof message.createdAt === "string"
+          ? new Date(message.createdAt).getTime()
+          : Number.NaN;
+
+        return (
+          Number.isFinite(createdAt) &&
+          createdAt >= sentAfter.getTime() &&
+          leelooApiMessageContainsSecurePath(message, securePath)
+        );
+      })
     ) {
       return true;
     }
@@ -1385,38 +1393,12 @@ export async function getAdminLeadDetails(publicId: string) {
   }
 
   const deliveryByShare = new Map<string, SupabaseRow>();
-  const shareById = new Map<string, SupabaseRow>();
-
-  for (const shareRow of shareRows) {
-    const shareId = asString(shareRow.id);
-
-    if (shareId) {
-      shareById.set(shareId, shareRow);
-    }
-  }
 
   for (const deliveryRow of deliveryRows) {
     const shareId = asString(deliveryRow.share_id);
 
     if (shareId && !deliveryByShare.has(shareId)) {
-      const shareToken = asString(shareById.get(shareId)?.token);
-      const securePath = shareToken ? `/documents/${shareToken}/` : null;
-      const linkConfirmed = securePath
-        ? messageRows.some((message) => leelooMessageContainsSecurePath(message, securePath))
-        : false;
-
-      deliveryByShare.set(
-        shareId,
-        asString(deliveryRow.status) === "sent" && securePath && !linkConfirmed
-          ? {
-              ...deliveryRow,
-              status: "failed",
-              last_error:
-                "Leeloo не зберіг захищене посилання у вихідному повідомленні. Повторіть надсилання.",
-              sent_at: null,
-            }
-          : deliveryRow,
-      );
+      deliveryByShare.set(shareId, deliveryRow);
     }
   }
 
@@ -3378,11 +3360,13 @@ export async function sendAdminFileShareViaLeeloo({
   shareId,
   messageText,
   actorName,
+  forceResend = false,
 }: {
   publicId: string;
   shareId: unknown;
   messageText: unknown;
   actorName?: unknown;
+  forceResend?: boolean;
 }) {
   const lead = await getAdminLeadDetails(publicId);
   const cleanShareId = cleanString(shareId, 120);
@@ -3432,28 +3416,8 @@ export async function sendAdminFileShareViaLeeloo({
   let deliveryId = asString(existing?.id);
   const existingStatus = asString(existing?.status);
 
-  if (deliveryId && existingStatus === "sent") {
-    const history = await getLeelooChatMessages({
-      communicationChannelId: lead.leelooChat.accountId,
-      limit: 100,
-    });
-    const linkWasActuallyPreserved = history.messages.some((message) =>
-      leelooApiMessageContainsSecurePath(message, secureDocumentPath),
-    );
-
-    if (linkWasActuallyPreserved) {
-      return { status: existingStatus, duplicate: true };
-    }
-
-    await updateRows(
-      "lead_file_deliveries",
-      { id: deliveryId },
-      {
-        status: "failed",
-        sent_at: null,
-        last_error: "Leeloo accepted the request but removed the secure link",
-      },
-    );
+  if (deliveryId && existingStatus === "sent" && !forceResend) {
+    return { status: existingStatus, duplicate: true };
   }
 
   if (deliveryId && existingStatus === "queued") {
@@ -3521,10 +3485,12 @@ export async function sendAdminFileShareViaLeeloo({
   );
 
   try {
+    const sentAfter = new Date(Date.now() - 5_000);
     await sendLeelooMessage(lead.leelooChat.accountId, outgoingMessage);
     const linkWasPreserved = await waitForLeelooMessagePath(
       lead.leelooChat.accountId,
       secureDocumentPath,
+      sentAfter,
     );
 
     if (!linkWasPreserved) {

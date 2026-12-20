@@ -383,6 +383,7 @@ export async function sendFileShareAction(formData: FormData) {
       shareId: formData.get("shareId"),
       messageText: formData.get("messageText"),
       actorName,
+      forceResend: formData.get("forceResend") === "1",
     });
   } catch (error) {
     console.error("Admin Leeloo file delivery failed", error);

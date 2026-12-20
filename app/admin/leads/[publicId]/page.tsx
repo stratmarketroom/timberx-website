@@ -271,7 +271,7 @@ function savedMessage(value: string | undefined) {
     case "share_revoked":
       return "Посилання відкликано. Клієнт більше не зможе відкрити документ.";
     case "file_sent":
-      return "Документ надіслано клієнту через Leeloo.";
+      return "Документ із посиланням передано в Leeloo. Для email фактичну доставку перевіряйте в SendGrid.";
     case "telegram-linked":
       return "Telegram-повідомлення прив'язано до цієї заявки.";
     case "archived":
@@ -952,7 +952,7 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#A95815]">Надсилання КП</p>
           <h3 className="mt-1 text-xl font-bold text-[#25201A]">
-            {isSent ? "КП надіслано" : `Крок ${currentStep} із 5`}
+            {isSent ? "КП передано в Leeloo" : `Крок ${currentStep} із 5`}
           </h3>
           <p className="mt-1 max-w-[65ch] text-sm leading-6 text-[#6F675E]">
             CRM перевірить, що Leeloo зберіг повний текст і захищене посилання, а тоді змінить статус заявки.
@@ -960,7 +960,7 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
         </div>
         {isSent ? (
           <span className="inline-flex min-h-9 items-center self-start rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 text-sm font-bold text-emerald-800">
-            Надіслано
+            Підтверджено Leeloo
           </span>
         ) : null}
       </div>
@@ -1053,7 +1053,7 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
                 <dd className="mt-1 text-sm font-bold text-[#25201A]">Leeloo, {lead.leelooChat.channelType || "підключений чат"}</dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Надіслано</dt>
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Передано в Leeloo</dt>
                 <dd className="mt-1 text-sm font-bold text-[#25201A]">
                   {delivery?.sentAt ? formatDate(delivery.sentAt) : "Час уточнюється"}
                 </dd>
@@ -1068,8 +1068,17 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#5F5A54]">{delivery?.messageText}</p>
             </div>
             <p className="mt-4 text-sm leading-6 text-[#6F675E]">
-              Для нової версії у формі «Додати файл» нижче виберіть категорію «КП».
+              Leeloo зберіг повний текст із посиланням. Фактичну доставку email перевіряйте в SendGrid.
             </p>
+            <form action={sendFileShareAction} className="mt-4">
+              <input type="hidden" name="publicId" value={lead.publicId} />
+              <input type="hidden" name="shareId" value={selectedFile.share?.id} />
+              <input type="hidden" name="messageText" value={delivery?.messageText ?? ""} />
+              <input type="hidden" name="forceResend" value="1" />
+              <button type="submit" className="h-10 rounded-[8px] border border-[#F2994A]/55 bg-white px-4 text-sm font-bold text-[#A95815] transition hover:bg-[#FFF0DF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
+                Надіслати повторно
+              </button>
+            </form>
           </div>
         ) : isQueued ? (
           <div className="rounded-[8px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-800" role="status">
@@ -1205,7 +1214,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                     </p>
                     {file.share.delivery?.status === "sent" ? (
                       <div className="mt-4 rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
-                        <p className="font-bold">Надіслано через Leeloo</p>
+                        <p className="font-bold">Передано в Leeloo</p>
                         <p className="mt-1">
                           {file.share.delivery.sentAt
                             ? formatDate(file.share.delivery.sentAt)
@@ -1388,7 +1397,7 @@ function getEventTitle(event: AdminLeadEvent) {
     case "file_share_revoked":
       return "Відкликано клієнтське посилання";
     case "file_sent_via_leeloo":
-      return "Документ надіслано через Leeloo";
+      return "Документ передано в Leeloo";
     case "file_delivery_failed":
       return "Не вдалося надіслати документ через Leeloo";
     default:
