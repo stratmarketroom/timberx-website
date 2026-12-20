@@ -67,6 +67,29 @@ export type LeelooPersonComment = {
   created_at?: string;
 };
 
+export function prepareLeelooMessageText(text: string, channelType?: string | null) {
+  const normalizedText = text.replace(/\r\n?/g, "\n").trim();
+  const normalizedChannelType = channelType?.trim().toLowerCase() ?? "";
+  const isEmailChannel =
+    normalizedChannelType.includes("email") ||
+    normalizedChannelType.includes("sendgrid") ||
+    normalizedChannelType.includes("mandrill");
+
+  if (!isEmailChannel) {
+    return normalizedText;
+  }
+
+  // Leeloo's email channel can cut the message at an empty paragraph. Keep
+  // readable line breaks, but never send consecutive blank lines to SendGrid.
+  return normalizedText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line, index, lines) => line || (index > 0 && lines[index - 1]))
+    .join("\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
 function requireServerEnv(name: "LEELOO_API_TOKEN") {
   const value = process.env[name]?.trim();
 

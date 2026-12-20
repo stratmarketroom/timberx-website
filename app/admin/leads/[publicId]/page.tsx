@@ -955,7 +955,7 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
             {isSent ? "КП надіслано" : `Крок ${currentStep} із 5`}
           </h3>
           <p className="mt-1 max-w-[65ch] text-sm leading-6 text-[#6F675E]">
-            CRM проведе від файлу до підтвердження та після успішної доставки змінить статус заявки.
+            CRM перевірить, що Leeloo зберіг повний текст і захищене посилання, а тоді змінить статус заявки.
           </p>
         </div>
         {isSent ? (
@@ -1109,7 +1109,7 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
             ) : null}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="max-w-[58ch] text-xs leading-5 text-[#8A8176]">
-                Надсилання відбудеться лише після підтвердження. Посилання вже додано до тексту.
+                Після надсилання CRM перечитає повідомлення в Leeloo та перевірить, що посилання не обрізалося.
               </p>
               <button type="submit" className="h-11 rounded-[8px] bg-[#F2994A] px-5 text-sm font-bold text-[#25170B] transition hover:bg-[#E88935] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
                 Підтвердити й надіслати
