@@ -714,7 +714,7 @@ function normalizeAdminFileShare(
 
   return {
     id,
-    publicUrl: absoluteUrl(`/documents/${token}/`),
+    publicUrl: absoluteUrl(`/d/${token}/`),
     status,
     expiresAt,
     revokedAt,
@@ -3298,7 +3298,9 @@ export async function createAdminFileShare({
   }
 
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-  const token = randomBytes(32).toString("base64url");
+  // 96 bits keeps time-limited client links unguessable while making them
+  // compact enough to display cleanly in email clients.
+  const token = randomBytes(12).toString("base64url");
   const inserted = await insertRows("lead_file_shares", {
     client_id: lead.client.id,
     lead_id: lead.id,
@@ -3327,7 +3329,7 @@ export async function createAdminFileShare({
 
   return {
     id: shareId,
-    publicUrl: absoluteUrl(`/documents/${token}/`),
+    publicUrl: absoluteUrl(`/d/${token}/`),
     status: "active" as const,
     expiresAt,
     revokedAt: null,

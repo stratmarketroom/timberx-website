@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/admin/:path*", headers: privateHeaders },
       { source: "/api/:path*", headers: privateHeaders },
+      { source: "/d/:path*", headers: privateHeaders },
       { source: "/documents/:path*", headers: privateHeaders },
     ];
   },
@@ -45,6 +46,9 @@ const nextConfig: NextConfig = {
       ...redirect,
       permanent: false,
     }));
+  },
+  async rewrites() {
+    return [{ source: "/d/:token", destination: "/documents/:token" }];
   },
   experimental: {
     serverActions: {
