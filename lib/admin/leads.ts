@@ -236,6 +236,7 @@ export type AdminFileDelivery = {
 export type AdminLeadDetails = AdminLead & {
   recipients: DocumentRecipient[];
   events: AdminLeadEvent[];
+  sentEmails: AdminLeadEvent[];
   bundles: AdminLeadEvent[];
   bundleTransfers: AdminLeadEvent[];
   chatMessages: AdminChatMessage[];
@@ -1452,6 +1453,7 @@ export async function getAdminLeadDetails(publicId: string) {
     deliveryEvents,
     bundleRows,
     transferRows,
+    letterRows,
   ] = await Promise.all([
     selectRows(
       "client_contacts",
@@ -1536,6 +1538,11 @@ export async function getAdminLeadDetails(publicId: string) {
     selectRows("lead_events",new URLSearchParams({
       select:"id,event_type,metadata,created_at",lead_id:"eq."+id,client_id:"eq."+clientId,
       event_type:"eq.bundle_file_served",order:"created_at.desc",
+    })),
+    // Keep outgoing correspondence available even after it leaves the activity feed.
+    selectRows("lead_events",new URLSearchParams({
+      select:"id,event_type,metadata,created_at",lead_id:"eq."+id,
+      event_type:"eq.business_letter_sent",order:"created_at.desc",
     })),
   ]);
 
@@ -1688,6 +1695,11 @@ export async function getAdminLeadDetails(publicId: string) {
         }
       : null,
     events,
+    sentEmails: [...letterRows, ...deliveryEvents.filter(row =>
+      row.event_type === "file_sent_via_leeloo" && asString(asRecord(row.metadata)?.address))]
+      .map(normalizeFullEvent)
+      .filter((event): event is AdminLeadEvent => event !== null)
+      .sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)),
     bundles: bundleRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[],
     bundleTransfers: transferRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[],
     chatMessages,

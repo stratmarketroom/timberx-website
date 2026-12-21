@@ -1397,6 +1397,48 @@ function SourcePanel({ lead }: { lead: AdminLeadDetails }) {
   );
 }
 
+function SentEmails({ emails }: { emails: AdminLeadEvent[] }) {
+  if (!emails.length) return null;
+  function letter(event: AdminLeadEvent, latest: boolean) {
+    const m = event.metadata;
+    const document = event.type === "file_sent_via_leeloo";
+    const lines = String(m.message_text ?? "").split("\n");
+    const subject = document ? (!m.text_only && lines.length > 1 ? lines.shift() : "Повідомлення") : String(m.subject || "Лист");
+    const body = document ? lines.join("\n") : String(m.body ?? "");
+    const names = document ? (m.text_only ? [] : [m.file_name]) : m.files;
+    const heading = <>
+      <span className="block font-bold text-[#25201A]">{subject}</span>
+      <span className="block text-sm">Кому — {String(m.address || m.recipient || "Адресу не збережено")}</span>
+      <span className="block text-xs text-stone-600">{formatDate(event.createdAt)}
+        {typeof m.actor === "string" && " · " + formatAdminActor(m.actor)} · Передано в Leeloo</span>
+    </>;
+    const content = <div className="mt-3 space-y-3 border-t border-stone-200 pt-3">
+      <p className="whitespace-pre-wrap">{body}</p>
+      {Array.isArray(m.links) && m.links.map((link,i) =>
+        typeof link?.url === "string" && /^https?:\/\//i.test(link.url) ?
+          <a key={i} href={link.url} target="_blank" rel="noreferrer" className="block font-semibold text-[#984709] underline">
+            {String(link.label || link.url)}
+          </a> : null)}
+      {Array.isArray(names) && names.length > 0 && <div>
+        <p className="font-semibold">Файли за посиланням ({names.length})</p>
+        <ul className="list-inside list-disc">{names.map((name,i)=><li key={i}>{String(name)}</li>)}</ul>
+      </div>}
+    </div>;
+    return latest ? <article className="rounded-lg border border-stone-200 bg-white p-3">{heading}{content}</article> :
+      <details key={event.id} className="mt-2 rounded-lg border border-stone-200 p-3">
+        <summary className="cursor-pointer">{heading}</summary>{content}
+      </details>;
+  }
+  return <section id="sent-emails" className="mb-5 min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
+    <h3 className="text-base font-bold">Надіслані листи ({emails.length})</h3>
+    {letter(emails[0],true)}
+    {emails.length>1 && <details>
+      <summary className="cursor-pointer font-semibold text-[#984709]">Попередні листи ({emails.length-1})</summary>
+      {emails.slice(1).map(event=>letter(event,false))}
+    </details>}
+  </section>;
+}
+
 function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
   if (!events.length) {
     return <p className="text-lg text-[#6F675E]">Активності поки немає.</p>;
@@ -1878,6 +1920,7 @@ function LeadDetail({ lead, bundleIds, saved, archiveError, archiveOpen, uploadE
                     id:f.id,name:f.fileName,size:f.fileSize??0,category:labelFromMap(fileCategoryLabels,f.fileCategory)
                   }))}
                 />
+                <SentEmails emails={lead.sentEmails} />
                 {!!lead.bundles.length && <details className="mb-4 text-sm">
                   <summary className="cursor-pointer font-semibold">Комплекти документів ({lead.bundles.length})</summary>
                   {lead.bundles.map(bundle=>{
