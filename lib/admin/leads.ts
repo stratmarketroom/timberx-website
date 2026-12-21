@@ -219,6 +219,7 @@ async function documentRecipients(rows: SupabaseRow[]): Promise<DocumentRecipien
 }
 
 export type AdminFileDelivery = {
+  textOnly: boolean;
   accountId: string;
   recipient: string;
   id: string;
@@ -821,6 +822,7 @@ function normalizeAdminFileDelivery(row: SupabaseRow | undefined): AdminFileDeli
     id,
     status,
     messageText,
+    textOnly: row.text_only === true,
     accountId: asString(row.account_id) ?? "",
     recipient: asString(row.recipient) ?? "Одержувача не встановлено",
     attemptCount: asNumber(row.attempt_count) ?? 1,
@@ -1488,16 +1490,18 @@ export async function getAdminLeadDetails(publicId: string) {
     const accountId = asString(row.account_id);
     if (!shareId || !accountId) return;
     const history = byShare.get(shareId) ?? new Map<string, AdminFileDelivery>();
-    if (history.has(accountId)) return;
+    const key = accountId + (row.text_only === true ? ":text" : ":document");
+    if (history.has(key)) return;
     const recipient = asString(row.recipient) ?? recipients.find(item => item.accountId === accountId)?.label;
     const delivery = normalizeAdminFileDelivery({ ...row, recipient });
-    if (delivery) history.set(accountId, delivery);
+    if (delivery) history.set(key, delivery);
     byShare.set(shareId, history);
   }
   for (const row of deliveryRows) {
     const last = deliveryEvents.map(event => asRecord(event.metadata)).find(meta =>
       meta?.share_id === row.share_id && meta?.account_id === row.account_id);
-    remember({ ...row, recipient: last?.recipient });
+    remember({ ...row, recipient: last?.recipient, text_only: row.status === "queued"
+      ? !/\/(?:d|documents)\/[\w-]{16,}/.test(asString(row.message_text) ?? "") : last?.text_only });
   }
   for (const event of deliveryEvents) {
     const meta = asRecord(event.metadata);
@@ -3783,25 +3787,40 @@ export async function sendAdminFileShareViaLeeloo(publicId: string, form: FormDa
   const selected = keys.map(key => {
     const recipient = lead.recipients.find(item => item.available && item.key === key);
     if (!recipient) throw new Error("Document recipient missing or changed");
-    const previous = share.deliveries.find(item => item.accountId === recipient.accountId);
+    const mode = form.get(recipient.email ? "emailMode" : "chatMode");
+    if (mode !== "document" && mode !== "text") throw new Error("Document recipient missing or changed");
+    const textOnly = mode === "text";
+    const text = form.get(recipient.email ? (textOnly ? "emailText" : "emailNote") : "messageText");
+    if (textOnly && (typeof text !== "string" || !text.trim() || text.length > 2000 ||
+      /\/(?:d|documents)\/[\w-]{16,}/.test(text))) throw new Error("Invalid plain message");
+    if (!textOnly && !recipient.email && (typeof text !== "string" || !text.includes(share.publicUrl))) {
+      throw new Error("Message must include the secure link");
+    }
+    const previous = share.deliveries.find(item => item.accountId === recipient.accountId && item.textOnly === textOnly);
     if (previous?.status === "sent" && !form.getAll("confirmResend").includes(key)) {
       throw new Error("Document recipient already sent");
     }
-    return recipient;
+    return { ...recipient, textOnly, text };
   });
   const emails = selected.filter(item => item.email).map(item => item.address?.toLowerCase());
   if (new Set(emails).size !== emails.length) throw new Error("Document recipient duplicated");
   const errors: unknown[] = [];
+  // Never announce an email before Leeloo has accepted all requested documents.
+  selected.sort((a, b) => Number(a.textOnly) - Number(b.textOnly));
+  let documentFailed = false;
   for (const recipient of selected) {
+    if (recipient.textOnly && documentFailed) throw new Error("Notification skipped");
     try {
       const result = await sendToRecipient({
         publicId, shareId, actorName, recipientKey: recipient.key,
-        messageText: form.get(recipient.email ? "emailNote" : "messageText"),
+        messageText: recipient.text,
+        textOnly: recipient.textOnly,
         emailSubject: form.get("emailSubject"),
         forceResend: form.getAll("confirmResend").includes(recipient.key),
       });
       if (result.duplicate) throw new Error("Document recipient busy");
     } catch (error) {
+      if (!recipient.textOnly) documentFailed = true;
       errors.push(error);
     }
   }
@@ -3812,6 +3831,7 @@ export async function sendAdminFileShareViaLeeloo(publicId: string, form: FormDa
 }
 
 async function sendToRecipient({
+  textOnly,
   publicId,
   recipientKey,
   shareId,
@@ -3820,6 +3840,7 @@ async function sendToRecipient({
   actorName,
   forceResend = false,
 }: {
+  textOnly: boolean;
   publicId: string;
   recipientKey: unknown;
   shareId: unknown;
@@ -3865,11 +3886,11 @@ async function sendToRecipient({
   const cleanEmailSubject =
     submittedEmailSubject ?? defaultClientDocumentSubject(file.fileCategory, lead.projectTitle);
 
-  if (!isEmailChannel && !cleanMessage.includes(secureDocumentPath)) {
+  if (!textOnly && !isEmailChannel && !cleanMessage.includes(secureDocumentPath)) {
     throw new Error("Message must include the secure link");
   }
 
-  const deliverySummary = isEmailChannel
+  const deliverySummary = isEmailChannel && !textOnly
     ? `${cleanEmailSubject}\n${cleanMessage ? `${cleanMessage}\n` : ""}${file.share.publicUrl}`
     : cleanMessage;
 
@@ -3893,9 +3914,10 @@ async function sendToRecipient({
     throw new Error("Document recipient busy");
   }
 
-  const previous = file.share.deliveries.find(item => item.accountId === recipient.accountId);
+  const previous = file.share.deliveries.find(item => item.accountId === recipient.accountId && item.textOnly === textOnly);
   // Before multi-recipient sending, only the mutable delivery row held the text.
-  const previousDelivery = lastAttempt && lastAttempt.accountId !== recipient.accountId ? {
+  const previousDelivery = lastAttempt && lastAttempt !== previous ? {
+    text_only: lastAttempt.textOnly,
     id: lastAttempt.id,
     share_id: file.share.id,
     account_id: lastAttempt.accountId,
@@ -3973,7 +3995,16 @@ async function sendToRecipient({
   const outgoingMessage = prepareLeelooMessageText(deliverySummary, recipient.channelType);
 
   try {
-    if (isEmailChannel) {
+    if (textOnly) {
+      if (isEmailChannel) {
+        const person = await getLeelooPersonByAccountId(recipient.accountId);
+        if (person.id !== recipient.personId ||
+            (person.email && person.email.trim().toLowerCase() !== recipient.address?.toLowerCase())) {
+          throw new Error("Document recipient changed");
+        }
+      }
+      await sendLeelooMessage(recipient.accountId, outgoingMessage);
+    } else if (isEmailChannel) {
       if (cleanMessage.length > 255) {
         throw new Error("Email manager note must be 255 characters or fewer");
       }
@@ -4036,6 +4067,7 @@ async function sendToRecipient({
         recipient: recipient.label,
         account_id: recipient.accountId,
         previous_delivery: previousDelivery,
+        text_only: textOnly,
         message_text: outgoingMessage,
         actor,
       },
@@ -4066,12 +4098,13 @@ async function sendToRecipient({
       account_id: recipient.accountId,
       recipient: recipient.label,
       previous_delivery: previousDelivery,
+      text_only: textOnly,
       message_text: outgoingMessage,
       actor,
     },
   });
 
-  if (file.fileCategory === "proposal") {
+  if (!textOnly && file.fileCategory === "proposal") {
     await transitionAdminLeadStatus({
       lead,
       nextStatus: "proposal_sent",

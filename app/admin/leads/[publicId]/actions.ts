@@ -76,6 +76,8 @@ function getSendErrorCode(error: unknown) {
   const message = error instanceof Error ? error.message.toLowerCase() : "";
 
   if (message.includes("document recipient")) return "recipient";
+  if (message.includes("notification skipped")) return "skipped";
+  if (message.includes("invalid plain message")) return "plain";
   if (message.includes("batch incomplete")) return "batch";
   if (message.includes("not linked")) return "chat_missing";
   if (message.includes("not active")) return "share_inactive";

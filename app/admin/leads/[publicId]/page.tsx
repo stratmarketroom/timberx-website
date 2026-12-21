@@ -303,7 +303,7 @@ function savedMessage(value: string | undefined) {
     case "share_revoked":
       return "Посилання відкликано. Клієнт більше не зможе відкрити документ.";
     case "file_sent":
-      return "Документ із посиланням передано в Leeloo. Для email фактичну доставку перевіряйте в SendGrid.";
+      return "Повідомлення передано в Leeloo. Для email фактичну доставку перевіряйте в SendGrid.";
     case "telegram-linked":
       return "Telegram-повідомлення прив'язано до цієї заявки.";
     case "archived":
@@ -344,6 +344,10 @@ function sendErrorMessage(value: string | undefined) {
       return "Перевірте актуальний список одержувачів і позначте потрібні канали. Для повторного надсилання потрібне підтвердження.";
     case "batch":
       return "Не всі відправлення підтверджено. Перевірте результат для кожного одержувача біля файла.";
+    case "skipped":
+      return "Не всі документи вдалося передати в Leeloo. Текстові сповіщення не надсилалися.";
+    case "plain":
+      return "У режимі «Тільки текст» введіть повідомлення без посилання на документ.";
     case "chat_missing":
       return "Спочатку прив’яжіть до клієнта конкретний чат Leeloo.";
     case "share_inactive":
@@ -954,7 +958,8 @@ function DocumentSendPanel({ lead, file, wizard = false }: {
   const proposal = file.fileCategory === "proposal";
   const choices = lead.recipients.map(({ key, label, email, available, accountId }) => ({
     key, label, email, available,
-    sent: share.deliveries.some(item => item.accountId === accountId && item.status === "sent"),
+    sent: share.deliveries.some(item => item.accountId === accountId && item.status === "sent" && !item.textOnly),
+    notified: share.deliveries.some(item => item.accountId === accountId && item.status === "sent" && item.textOnly),
   }));
   const title = lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : "";
   const documentName = proposal ? "комерційну пропозицію" : labelFromMap(fileCategoryLabels, file.fileCategory).toLowerCase();
@@ -975,9 +980,9 @@ function DocumentSendPanel({ lead, file, wizard = false }: {
   return (
     <>
       {share.deliveries.map(item => (
-        <div key={item.accountId} className={`mt-3 rounded-lg border p-3 text-sm break-words ${item.status === "sent"
+        <div key={item.accountId + String(item.textOnly)} className={`mt-3 rounded-lg border p-3 text-sm break-words ${item.status === "sent"
           ? "border-sky-200 bg-sky-50 text-sky-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>
-          <p className="font-bold">{item.recipient}</p>
+          <p className="font-bold">{item.recipient} · {item.textOnly ? "Тільки текст" : "З документом"}</p>
           <p>{item.status === "sent" ? "Передано в Leeloo · доставку не підтверджено"
             : item.status === "queued" ? "Готується до надсилання" : "Не вдалося підтвердити передачу в Leeloo"}</p>
           <p>{formatDate(item.sentAt ?? item.createdAt)}</p>
@@ -1003,10 +1008,10 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
     .filter((file) => file.fileCategory === "proposal")
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
   const selectedFile =
-    proposalFiles.find((file) => file.share?.delivery?.status !== "sent") ?? proposalFiles[0] ?? null;
+    proposalFiles.find((file) => !file.share?.deliveries.some(item => item.status === "sent" && !item.textOnly)) ?? proposalFiles[0] ?? null;
   const shareIsActive = selectedFile?.share?.status === "active" || selectedFile?.share?.status === "opened";
   const delivery = shareIsActive ? selectedFile?.share?.delivery : null;
-  const isSent = delivery?.status === "sent";
+  const isSent = shareIsActive && selectedFile?.share?.deliveries.some(item => item.status === "sent" && !item.textOnly);
   const isQueued = delivery?.status === "queued";
   const currentStep = !selectedFile ? 1 : !shareIsActive ? 2 : !lead.leelooChat ? 3 : isSent || isQueued ? 5 : 4;
   const steps = ["Файл КП", "Захищене посилання", "Чат Leeloo", "Текст", "Результат"];
@@ -1306,9 +1311,9 @@ function getEventTitle(event: AdminLeadEvent) {
     case "file_share_revoked":
       return "Відкликано клієнтське посилання";
     case "file_sent_via_leeloo":
-      return "Документ передано в Leeloo";
+      return "Повідомлення передано в Leeloo";
     case "file_delivery_failed":
-      return "Не вдалося надіслати документ через Leeloo";
+      return "Не вдалося надіслати повідомлення через Leeloo";
     default:
       return "Активність по заявці";
   }
