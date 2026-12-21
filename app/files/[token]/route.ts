@@ -1,4 +1,4 @@
-import { selectSupabaseRows } from "@/lib/lead-system/supabase-rest";
+import { selectSupabaseRows, insertSupabaseRow } from "@/lib/lead-system/supabase-rest";
 import { createShortLivedStorageUrl } from "@/lib/lead-system/file-shares";
 import { shareableCategories } from "@/lib/admin/upload-batch";
 
@@ -36,7 +36,7 @@ export async function GET(request: Request, context: {params: Promise<{token:str
   if (!/^[\w-]{24}$/.test(token)) return unavailable();
   try {
     const [bundle] = await selectSupabaseRows({
-      table:"lead_events", select:"client_id,lead_id,metadata",
+      table:"lead_events", select:"id,client_id,lead_id,metadata",
       filters:{event_type:"document_bundle","metadata->>token":token}, limit:1,
     });
     if (!bundle?.client_id || !bundle.lead_id) return unavailable();
@@ -68,7 +68,26 @@ export async function GET(request: Request, context: {params: Promise<{token:str
       const upstream = await fetch(url,{cache:"no-store"});
       if (!upstream.ok || !upstream.body) return unavailable();
       const name = encodeURIComponent(String(file.file_name)).replace(/['()*]/g, c => "%"+c.charCodeAt(0).toString(16));
-      return new Response(upstream.body,{headers:{...headers,
+      // Only count a complete transfer, never a visit to the list or a HEAD request.
+      let bytes = 0;
+      const body = upstream.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
+        transform(chunk,controller) {
+          bytes += chunk.byteLength;
+          controller.enqueue(chunk);
+        },
+        async flush() {
+          if (request.method !== "GET" || request.signal.aborted || bytes !== Number(file.file_size) || !bytes) return;
+          try {
+            const filters = {lead_id:String(bundle.lead_id),client_id:String(bundle.client_id),event_type:"bundle_file_served"};
+            const previous = await selectSupabaseRows({table:"lead_events",select:"id",limit:1,
+              filters:{...filters,"metadata->>bundleId":String(bundle.id),"metadata->>fileId":String(file.id)}});
+            if (!previous.length) await insertSupabaseRow({table:"lead_events",payload:{
+              ...filters,channel:"web",metadata:{bundleId:bundle.id,fileId:file.id,name:file.file_name},
+            }});
+          } catch { console.error("Bundle transfer log unavailable"); }
+        },
+      }));
+      return new Response(body,{headers:{...headers,
         "Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+name}});
     }
     const rows = ids.map((id,i)=>{

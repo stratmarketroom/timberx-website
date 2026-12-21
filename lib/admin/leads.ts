@@ -237,6 +237,7 @@ export type AdminLeadDetails = AdminLead & {
   recipients: DocumentRecipient[];
   events: AdminLeadEvent[];
   bundles: AdminLeadEvent[];
+  bundleTransfers: AdminLeadEvent[];
   chatMessages: AdminChatMessage[];
   files: AdminLeadFile[];
   leelooChat: {
@@ -1433,6 +1434,7 @@ export async function getAdminLeadDetails(publicId: string) {
     deliveryRows,
     deliveryEvents,
     bundleRows,
+    transferRows,
   ] = await Promise.all([
     selectRows(
       "client_contacts",
@@ -1513,6 +1515,10 @@ export async function getAdminLeadDetails(publicId: string) {
       lead_id:"eq."+id, client_id:"eq."+clientId,
       event_type:"in.(document_bundle,document_bundle_revoked)",
       order:"created_at.desc",
+    })),
+    selectRows("lead_events",new URLSearchParams({
+      select:"id,event_type,metadata,created_at",lead_id:"eq."+id,client_id:"eq."+clientId,
+      event_type:"eq.bundle_file_served",order:"created_at.desc",
     })),
   ]);
 
@@ -1666,6 +1672,7 @@ export async function getAdminLeadDetails(publicId: string) {
       : null,
     events,
     bundles: bundleRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[],
+    bundleTransfers: transferRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[],
     chatMessages,
     unreadMessageCount,
     unresolvedMessageCount: 0,

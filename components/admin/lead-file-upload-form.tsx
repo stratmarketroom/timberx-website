@@ -88,6 +88,7 @@ export function LeadFileUploadForm({
 
   const [files, setFiles] = useState<File[]>([]);
   const [completed, setCompleted] = useState(0);
+  const [fileProgress,setFileProgress] = useState(0);
   const [pendingReceipt, setPendingReceipt] = useState("");
   const batch = checkUploadBatch(files);
 
@@ -99,6 +100,7 @@ export function LeadFileUploadForm({
     const fileCategory = category instanceof HTMLSelectElement ? category.value : defaultCategory;
     setError(null);
     setProgress(0);
+    setFileProgress(pendingReceipt?100:0);
     setIsUploading(true);
     let index = completed;
     let receipt = pendingReceipt;
@@ -116,7 +118,10 @@ export function LeadFileUploadForm({
           if (!intent.anonKey) throw new Error("Missing storage configuration");
           await uploadWithTus({
             ...intent, file,
-            onProgress: percent => setProgress(Math.floor((bytes * 100 + file.size * percent) / batch.total)),
+            onProgress: percent => {
+              setFileProgress(percent);
+              setProgress(Math.floor((bytes * 100 + file.size * percent) / batch.total));
+            },
           });
           receipt = intent.receipt;
         }
@@ -124,6 +129,7 @@ export function LeadFileUploadForm({
         receipt = "";
         bytes += file.size;
         setCompleted(index + 1);
+        setFileProgress(0);
       }
       form.reset();
       setFiles([]);
@@ -190,7 +196,12 @@ export function LeadFileUploadForm({
         <ul className="max-h-52 overflow-auto">
           {files.map((file, i) => <li key={i} className="flex items-center justify-between gap-2 py-1">
             <span className="break-all">{file.name} · {sizeLabel(file.size)}</span>
-            {i < completed ? <span className="text-green-700">Збережено</span> :
+            <span className={i<completed?"text-green-800":error && i===completed?"text-red-800":"text-stone-600"}>
+              {i<completed?"✓ Збережено в CRM":i===completed && isUploading?
+                (fileProgress===100?"Зберігаємо…":fileProgress+"%"):i===completed && error?
+                (pendingReceipt?"Збереження не підтверджено":"Помилка завантаження"):"Ще не завантажено"}
+            </span>
+            {i >= completed &&
               !isUploading && !pendingReceipt && <button type="button" className="text-[#A7500B]"
                 aria-label={"Прибрати " + file.name} onClick={event => {
                   const input = event.currentTarget.form?.elements.namedItem("file");

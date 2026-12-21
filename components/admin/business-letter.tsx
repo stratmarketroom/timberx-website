@@ -5,7 +5,7 @@ import { sendBusinessLetterAction, prepareFileUploadAction, completeFileUploadAc
 import { acceptedFileExtensions, fileCategories, uploadWithTus } from "./lead-file-upload-form";
 import { checkUploadBatch } from "@/lib/admin/upload-batch";
 
-type Entry = {file: File; category: string; receipt?: string; fileId?: string};
+type Entry = {file: File; category: string; receipt?: string; fileId?: string; percent?: number; failed?: boolean};
 const mb = (size:number) => (Math.ceil(size / 1048576 * 100) / 100).toLocaleString("uk-UA")+" МБ";
 
 const input = "w-full rounded-lg border border-[#D8CFC2] bg-white px-3 py-2 text-sm font-normal";
@@ -44,6 +44,8 @@ export function BusinessLetter({ publicId, recipients, files }: {
       setResult(undefined);
       setBusy(true);
       let sending = false;
+      let current = queue.findIndex(q=>!q.fileId);
+      setQueue(prev=>prev.map(q=>({...q,failed:false,percent:undefined})));
       try {
         const pending = queue.filter(q=>!q.fileId && !q.receipt);
         setProgress("Готуємо файли…");
@@ -52,10 +54,15 @@ export function BusinessLetter({ publicId, recipients, files }: {
         for (const [i,q] of queue.entries()) {
           let {fileId,receipt} = q;
           if (!fileId) {
+            current = i;
+            update(i,{percent:0});
             if (!receipt) {
               const intent = intents[pending.indexOf(q)];
               if (!intent?.anonKey) throw new Error();
-              await uploadWithTus({...intent,file:q.file,onProgress:p=>setProgress("Файл "+(i+1)+" з "+queue.length+" · "+p+"%")});
+              await uploadWithTus({...intent,file:q.file,onProgress:p=>{
+                update(i,{percent:p});
+                setProgress("Файл "+(i+1)+" з "+queue.length+" · "+p+"%");
+              }});
               receipt = intent.receipt;
               update(i,{receipt});
             }
@@ -79,6 +86,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
           setChosen([]);
         }
       } catch {
+        if (!sending && current>=0) update(current,{failed:true});
         setResult({error: sending ? "Зв’язок перервався. Повідомлення могло бути надіслане." : "Не вдалося завантажити всі файли. Лист не надіслано. Спробуйте ще раз.", results: []});
       } finally { setBusy(false); }
     }}>
@@ -108,6 +116,10 @@ export function BusinessLetter({ publicId, recipients, files }: {
         </label>
         {queue.map((q,i)=><div key={i} className="rounded-lg bg-white p-2">
           <p className="break-all">{q.file.name} · {mb(q.file.size)}</p>
+          <p className={q.fileId?"text-green-800":q.failed?"text-red-800":"text-stone-600"}>
+            {q.fileId?"✓ Збережено в CRM":q.failed?(q.receipt?"Не підтверджено збереження в CRM":"Помилка завантаження"):
+              q.receipt?"Зберігаємо в CRM…":q.percent!==undefined?"Завантаження · "+q.percent+"%":"Ще не завантажено"}
+          </p>
           <div className="mt-1 flex gap-2">
             <select className={input} aria-label={"Категорія "+q.file.name} disabled={!!q.receipt} value={q.category} onChange={e=>update(i,{category:e.target.value})}>
               {fileCategories.map(([v,label])=><option key={v} value={v}>{label}</option>)}
@@ -121,7 +133,9 @@ export function BusinessLetter({ publicId, recipients, files }: {
               onChange={e=>setChosen(e.target.checked?[...chosen,f.id]:chosen.filter(id=>id!==f.id))}/>
             {f.name} · {f.category} · {mb(f.size)}</label>)}
         </details>}
+        {!!selected.length && <ul>{selected.map(f=><li key={f.id} className="break-all text-green-800">✓ {f.name} · Уже в CRM</li>)}</ul>}
         <p>Файлів у комплекті — {all.length} · {mb(batch.total)} із 50 МБ</p>
+        {!!all.length && <p className="font-semibold">У CRM збережено {selected.length+queue.filter(q=>q.fileId).length} із {all.length}. У листі буде одне посилання на комплект без вкладень.</p>}
         {!!all.length && <label className="block">Одне посилання для всіх одержувачів. Строк доступу
           <select name="days" defaultValue="7" className={input}>
             {[1,3,7,14,30].map(d=><option key={d} value={d}>{d} {d===1?"день":d===3?"дні":"днів"}</option>)}

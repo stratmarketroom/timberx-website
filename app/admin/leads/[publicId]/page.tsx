@@ -1270,6 +1270,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
 
 function getEventTitle(event: AdminLeadEvent) {
   switch (event.type) {
+    case "bundle_file_served": return "Передано файл за посиланням · "+String(event.metadata.name);
     case "document_bundle": return "Створено комплект документів";
     case "document_bundle_revoked": return "Доступ до комплекту відкликано";
     case "business_letter_sent":
@@ -1877,7 +1878,15 @@ function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integ
                     return <article key={bundle.id} className="mt-2 space-y-2 break-words rounded-lg border p-3">
                       <strong>{String(subject)}</strong>
                       <p>{formatDate(bundle.createdAt)} · {revoked?"Відкликано":active?"Доступ до "+formatDate(String(expiresAt)):"Строк минув"}</p>
-                      <p>{Array.isArray(files) && files.map(f=>f.name).join(", ")}</p>
+                      <ul className="space-y-2">{Array.isArray(files) && files.map(f=>{
+                        const transfer = lead.bundleTransfers.find(t=>t.metadata.bundleId===bundle.id && t.metadata.fileId===f.id);
+                        return <li key={f.id}>{f.name}
+                          <span className={transfer?"block text-green-800":"block text-stone-600"}>
+                            {transfer?"✓ Передано за посиланням · "+formatDate(transfer.createdAt):"Завантаження не зафіксовано"}
+                          </span>
+                        </li>;
+                      })}</ul>
+                      <p className="text-xs">Показано першу повну передачу файлу за спільним посиланням. Хто завантажив файл, визначити неможливо.</p>
                       {active && <form action={revokeBundleAction} className="flex flex-wrap items-center gap-3">
                         <input type="hidden" name="publicId" value={lead.publicId}/>
                         <input type="hidden" name="bundleId" value={bundle.id}/>
