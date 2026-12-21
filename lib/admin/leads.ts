@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import {
   buildLeelooChatUrl,
@@ -211,7 +211,7 @@ function getLeadFilesBucket() {
   return process.env.SUPABASE_LEAD_FILES_BUCKET ?? "lead-files";
 }
 
-const maxAdminUploadFileSize = 4 * 1024 * 1024;
+const maxAdminUploadFileSize = 50 * 1024 * 1024;
 const allowedAdminUploadExtensions = new Set([
   "pdf",
   "jpg",
@@ -232,6 +232,17 @@ const allowedAdminUploadExtensions = new Set([
   "txt",
   "rtf",
 ]);
+const allowedAdminFileCategories = new Set([
+  "drawing",
+  "layout",
+  "photo",
+  "technical_task",
+  "proposal",
+  "contract",
+  "invoice",
+  "other",
+]);
+const clientShareFileCategories = new Set(allowedAdminFileCategories);
 
 function encodeStoragePath(path: string) {
   return path.split("/").map(encodeURIComponent).join("/");
@@ -3066,6 +3077,317 @@ export async function createManualAdminLead({
   };
 }
 
+function validateAdminUploadMetadata({
+  fileName,
+  fileSize,
+  fileCategory,
+}: {
+  fileName: string;
+  fileSize: number;
+  fileCategory: unknown;
+}) {
+  const category = cleanString(fileCategory, 80) ?? "other";
+
+  if (!fileName || fileSize <= 0) {
+    throw new Error("File is required");
+  }
+
+  if (fileSize > maxAdminUploadFileSize) {
+    throw new Error("File is too large");
+  }
+
+  const fileExtension = getFileExtension(fileName);
+
+  if (!fileExtension || !allowedAdminUploadExtensions.has(fileExtension)) {
+    throw new Error("File format is not allowed");
+  }
+
+  if (!allowedAdminFileCategories.has(category)) {
+    throw new Error("Invalid file category");
+  }
+
+  return category;
+}
+
+async function recordAdminLeadFile({
+  lead,
+  fileName,
+  fileType,
+  fileSize,
+  bucket,
+  storagePath,
+  category,
+  actor,
+}: {
+  lead: AdminLeadDetails;
+  fileName: string;
+  fileType: string | null;
+  fileSize: number;
+  bucket: string;
+  storagePath: string;
+  category: string;
+  actor: string;
+}) {
+  const existingRows = await selectRows(
+    "lead_files",
+    new URLSearchParams({
+      select: "id",
+      lead_id: `eq.${lead.id}`,
+      storage_bucket: `eq.${bucket}`,
+      storage_path: `eq.${storagePath}`,
+      limit: "1",
+    }),
+  );
+
+  if (asString(existingRows[0]?.id)) {
+    return;
+  }
+
+  try {
+    await insertRows("lead_files", {
+      client_id: lead.client.id,
+      lead_id: lead.id,
+      file_name: fileName,
+      file_type: fileType,
+      file_size: fileSize,
+      storage_bucket: bucket,
+      storage_path: storagePath,
+      file_category: category,
+      source: "admin",
+      uploaded_by: "manager",
+    });
+  } catch (error) {
+    await deleteStorageObject(bucket, storagePath);
+    throw error;
+  }
+
+  try {
+    await insertAdminEvent({
+      lead,
+      eventType: "file_uploaded",
+      metadata: {
+        file_name: fileName,
+        file_type: fileType,
+        file_size: fileSize,
+        file_category: category,
+        storage_bucket: bucket,
+        storage_path: storagePath,
+        actor,
+      },
+    });
+  } catch (error) {
+    console.error("Admin lead file event insert failed", error);
+  }
+}
+
+type AdminUploadReceipt = {
+  v: 1;
+  publicId: string;
+  leadId: string;
+  clientId: string;
+  bucket: string;
+  storagePath: string;
+  fileName: string;
+  fileType: string | null;
+  fileSize: number;
+  fileCategory: string;
+  expiresAt: number;
+};
+
+function getAdminUploadReceiptSecret() {
+  const { serviceRoleKey } = getSupabaseConfig();
+  return createHash("sha256").update(`timberx-admin-upload:${serviceRoleKey}`).digest();
+}
+
+function createAdminUploadReceipt(payload: AdminUploadReceipt) {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = createHmac("sha256", getAdminUploadReceiptSecret())
+    .update(encoded)
+    .digest("base64url");
+
+  return `${encoded}.${signature}`;
+}
+
+function parseAdminUploadReceipt(receipt: unknown): AdminUploadReceipt {
+  if (typeof receipt !== "string" || receipt.length > 8_000) {
+    throw new Error("Upload receipt is invalid");
+  }
+
+  const [encoded, signature, extra] = receipt.split(".");
+
+  if (!encoded || !signature || extra) {
+    throw new Error("Upload receipt is invalid");
+  }
+
+  const expected = createHmac("sha256", getAdminUploadReceiptSecret())
+    .update(encoded)
+    .digest("base64url");
+  const actualBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+
+  if (
+    actualBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(actualBuffer, expectedBuffer)
+  ) {
+    throw new Error("Upload receipt is invalid");
+  }
+
+  const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as AdminUploadReceipt;
+
+  if (
+    payload.v !== 1 ||
+    !payload.publicId ||
+    !payload.leadId ||
+    !payload.clientId ||
+    !payload.bucket ||
+    !payload.storagePath ||
+    !payload.fileName ||
+    !Number.isFinite(payload.fileSize) ||
+    !payload.fileCategory ||
+    !Number.isFinite(payload.expiresAt) ||
+    payload.expiresAt <= Date.now()
+  ) {
+    throw new Error("Upload receipt is expired or invalid");
+  }
+
+  return payload;
+}
+
+function getDirectStorageUrl(supabaseUrl: string) {
+  const url = new URL(supabaseUrl);
+
+  if (url.hostname.endsWith(".supabase.co")) {
+    url.hostname = url.hostname.replace(/\.supabase\.co$/, ".storage.supabase.co");
+  }
+
+  return url.origin;
+}
+
+export async function prepareAdminLeadFileUpload({
+  publicId,
+  fileName,
+  fileType,
+  fileSize,
+  fileCategory,
+}: {
+  publicId: string;
+  fileName: unknown;
+  fileType: unknown;
+  fileSize: unknown;
+  fileCategory: unknown;
+}) {
+  const lead = await getAdminLeadDetails(publicId);
+  const cleanFileName = cleanString(fileName, 255) ?? "";
+  const cleanFileType = cleanString(fileType, 255);
+  const numericFileSize = typeof fileSize === "number" ? fileSize : Number(fileSize);
+
+  if (!lead) {
+    throw new Error("Lead not found");
+  }
+
+  const category = validateAdminUploadMetadata({
+    fileName: cleanFileName,
+    fileSize: numericFileSize,
+    fileCategory,
+  });
+  const bucket = await ensureLeadFilesBucket();
+  const safeFileName = sanitizeFileName(cleanFileName);
+  const storagePath = `${lead.publicId}/${Date.now()}-${randomBytes(4).toString("hex")}-${safeFileName}`;
+  const response = await storageRequest(
+    `/object/upload/sign/${encodeURIComponent(bucket)}/${encodeStoragePath(storagePath)}`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-upsert": "false",
+      },
+      body: JSON.stringify({}),
+      cache: "no-store",
+    },
+  );
+  const responseText = await response.text();
+
+  if (!response.ok) {
+    throw new Error(`Supabase signed upload creation failed: ${response.status} ${responseText}`);
+  }
+
+  const uploadPayload = JSON.parse(responseText) as { token?: string };
+
+  if (!uploadPayload.token) {
+    throw new Error("Supabase signed upload token is missing");
+  }
+
+  const receiptPayload: AdminUploadReceipt = {
+    v: 1,
+    publicId: lead.publicId,
+    leadId: lead.id,
+    clientId: lead.client.id,
+    bucket,
+    storagePath,
+    fileName: cleanFileName,
+    fileType: cleanFileType,
+    fileSize: numericFileSize,
+    fileCategory: category,
+    expiresAt: Date.now() + 2 * 60 * 60 * 1000,
+  };
+  const { url } = getSupabaseConfig();
+
+  return {
+    endpoint: `${getDirectStorageUrl(url)}/storage/v1/upload/resumable/sign`,
+    anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+    token: uploadPayload.token,
+    bucket,
+    storagePath,
+    receipt: createAdminUploadReceipt(receiptPayload),
+  };
+}
+
+export async function completeAdminLeadFileUpload({
+  receipt,
+  actorName,
+}: {
+  receipt: unknown;
+  actorName?: unknown;
+}) {
+  const payload = parseAdminUploadReceipt(receipt);
+  const lead = await getAdminLeadDetails(payload.publicId);
+
+  if (!lead || lead.id !== payload.leadId || lead.client.id !== payload.clientId) {
+    throw new Error("Lead not found");
+  }
+
+  const infoResponse = await storageRequest(
+    `/object/info/${encodeURIComponent(payload.bucket)}/${encodeStoragePath(payload.storagePath)}`,
+    { method: "GET", cache: "no-store" },
+  );
+  const infoText = await infoResponse.text();
+
+  if (!infoResponse.ok) {
+    throw new Error(`Supabase uploaded file verification failed: ${infoResponse.status} ${infoText}`);
+  }
+
+  const info = JSON.parse(infoText) as Record<string, unknown>;
+  const uploadedSize = asNumber(info.size) ?? asNumber(asRecord(info.metadata)?.size);
+
+  if (uploadedSize !== null && uploadedSize !== payload.fileSize) {
+    await deleteStorageObject(payload.bucket, payload.storagePath);
+    throw new Error("Uploaded file size does not match");
+  }
+
+  await recordAdminLeadFile({
+    lead,
+    fileName: payload.fileName,
+    fileType: payload.fileType,
+    fileSize: payload.fileSize,
+    bucket: payload.bucket,
+    storagePath: payload.storagePath,
+    category: payload.fileCategory,
+    actor: cleanActorName(actorName),
+  });
+
+  return { ok: true as const };
+}
+
 export async function uploadAdminLeadFile({
   publicId,
   file,
@@ -3078,42 +3400,17 @@ export async function uploadAdminLeadFile({
   actorName?: unknown;
 }) {
   const lead = await getAdminLeadDetails(publicId);
-  const category = cleanString(fileCategory, 80) ?? "other";
   const actor = cleanActorName(actorName);
 
   if (!lead) {
     throw new Error("Lead not found");
   }
 
-  if (!file.name || file.size <= 0) {
-    throw new Error("File is required");
-  }
-
-  if (file.size > maxAdminUploadFileSize) {
-    throw new Error("File is too large");
-  }
-
-  const fileExtension = getFileExtension(file.name);
-
-  if (!fileExtension || !allowedAdminUploadExtensions.has(fileExtension)) {
-    throw new Error("File format is not allowed");
-  }
-
-  const allowedFileCategories = new Set([
-    "drawing",
-    "layout",
-    "photo",
-    "technical_task",
-    "proposal",
-    "contract",
-    "invoice",
-    "internal_calculation",
-    "other",
-  ]);
-
-  if (!allowedFileCategories.has(category)) {
-    throw new Error("Invalid file category");
-  }
+  const category = validateAdminUploadMetadata({
+    fileName: file.name,
+    fileSize: file.size,
+    fileCategory,
+  });
 
   const bucket = await ensureLeadFilesBucket();
   const safeFileName = sanitizeFileName(file.name);
@@ -3136,41 +3433,16 @@ export async function uploadAdminLeadFile({
     throw new Error(`Supabase storage upload failed: ${uploadResponse.status} ${uploadText}`);
   }
 
-  try {
-    await insertRows("lead_files", {
-      client_id: lead.client.id,
-      lead_id: lead.id,
-      file_name: file.name,
-      file_type: file.type || null,
-      file_size: file.size,
-      storage_bucket: bucket,
-      storage_path: storagePath,
-      file_category: category,
-      source: "admin",
-      uploaded_by: "manager",
-    });
-  } catch (error) {
-    await deleteStorageObject(bucket, storagePath);
-    throw error;
-  }
-
-  try {
-    await insertAdminEvent({
-      lead,
-      eventType: "file_uploaded",
-      metadata: {
-        file_name: file.name,
-        file_type: file.type || null,
-        file_size: file.size,
-        file_category: category,
-        storage_bucket: bucket,
-        storage_path: storagePath,
-        actor,
-      },
-    });
-  } catch (error) {
-    console.error("Admin lead file event insert failed", error);
-  }
+  await recordAdminLeadFile({
+    lead,
+    fileName: file.name,
+    fileType: file.type || null,
+    fileSize: file.size,
+    bucket,
+    storagePath,
+    category,
+    actor,
+  });
 }
 
 export async function deleteAdminLeadFile({
@@ -3223,7 +3495,6 @@ export async function deleteAdminLeadFile({
   return { deleted: true };
 }
 
-const clientShareFileCategories = new Set(["proposal", "contract", "invoice"]);
 const allowedShareDurations = new Set([1, 3, 7, 14, 30]);
 
 function clientDocumentLabel(fileCategory: string) {
@@ -3239,18 +3510,36 @@ function clientDocumentLabel(fileCategory: string) {
     return "рахунок";
   }
 
+  if (fileCategory === "drawing") {
+    return "креслення";
+  }
+
+  if (fileCategory === "layout") {
+    return "планування";
+  }
+
+  if (fileCategory === "photo") {
+    return "фото";
+  }
+
+  if (fileCategory === "technical_task") {
+    return "технічне завдання";
+  }
+
   return "документ";
 }
 
 function defaultClientDocumentSubject(fileCategory: string, projectTitle: string | null) {
   const subject =
-    fileCategory === "proposal"
-      ? "Комерційна пропозиція TimberX"
-      : fileCategory === "contract"
-        ? "Договір TimberX"
-        : fileCategory === "invoice"
-          ? "Рахунок TimberX"
-          : "Документ TimberX";
+    {
+      proposal: "Комерційна пропозиція TimberX",
+      contract: "Договір TimberX",
+      invoice: "Рахунок TimberX",
+      drawing: "Креслення TimberX",
+      layout: "Планування TimberX",
+      photo: "Фото TimberX",
+      technical_task: "Технічне завдання TimberX",
+    }[fileCategory] ?? "Документ TimberX";
 
   return projectTitle ? `${subject} щодо проєкту «${projectTitle}»` : subject;
 }

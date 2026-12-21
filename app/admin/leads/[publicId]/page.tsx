@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { CopyLinkButton } from "@/components/admin/copy-link-button";
+import { LeadFileUploadForm } from "@/components/admin/lead-file-upload-form";
 import { getProductDirectionLabel } from "@/lib/product-catalog";
 import {
   archiveReasonLabels,
@@ -21,7 +22,6 @@ import {
   addNoteAction,
   updateClientAction,
   updateLeadAction,
-  uploadFileAction,
   linkLeelooChatAction,
   revokeFileShareAction,
   sendFileShareAction,
@@ -85,14 +85,27 @@ const fileCategoryLabels: Record<string, string> = {
   internal_calculation: "Внутрішній прорахунок",
   other: "Інше",
 };
+const clientShareFileCategories = new Set([
+  "drawing",
+  "layout",
+  "photo",
+  "technical_task",
+  "proposal",
+  "contract",
+  "invoice",
+  "other",
+]);
 
 function defaultDocumentEmailSubject(fileCategory: string, projectTitle: string | null) {
   const subject =
-    fileCategory === "contract"
-      ? "Договір TimberX"
-      : fileCategory === "invoice"
-        ? "Рахунок TimberX"
-        : "Документ TimberX";
+    {
+      contract: "Договір TimberX",
+      invoice: "Рахунок TimberX",
+      drawing: "Креслення TimberX",
+      layout: "Планування TimberX",
+      photo: "Фото TimberX",
+      technical_task: "Технічне завдання TimberX",
+    }[fileCategory] ?? "Документ TimberX";
 
   return projectTitle ? `${subject} щодо проєкту «${projectTitle}»` : subject;
 }
@@ -106,29 +119,24 @@ function defaultDocumentEmailNote(fileCategory: string) {
     return "Надсилаємо рахунок TimberX.";
   }
 
+  if (fileCategory === "drawing") {
+    return "Надсилаємо креслення TimberX.";
+  }
+
+  if (fileCategory === "layout") {
+    return "Надсилаємо планування TimberX.";
+  }
+
+  if (fileCategory === "photo") {
+    return "Надсилаємо фото TimberX.";
+  }
+
+  if (fileCategory === "technical_task") {
+    return "Надсилаємо технічне завдання TimberX.";
+  }
+
   return "Надсилаємо документ TimberX.";
 }
-
-const acceptedFileExtensions = [
-  ".pdf",
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".webp",
-  ".heic",
-  ".heif",
-  ".doc",
-  ".docx",
-  ".xls",
-  ".xlsx",
-  ".csv",
-  ".dwg",
-  ".dxf",
-  ".zip",
-  ".rar",
-  ".txt",
-  ".rtf",
-].join(",");
 
 const clientTypeLabels: Record<string, string> = {
   developer: "Девелопер",
@@ -387,7 +395,7 @@ function integrationErrorMessage(value: string | undefined) {
 function uploadErrorMessage(value: string | undefined) {
   switch (value) {
     case "too_large":
-      return "Файл завеликий. Зараз можна завантажувати файли до 4 МБ.";
+      return "Файл завеликий. Зараз можна завантажувати файли до 50 МБ.";
     case "format":
       return "Формат файла не підтримується. Дозволені PDF, зображення, Word, Excel, DWG/DXF, архіви та TXT.";
     case "required":
@@ -923,35 +931,11 @@ function UploadFileForm({
   submitLabel?: string;
 }) {
   return (
-    <form action={uploadFileAction} className="mt-4 grid gap-3 border-t border-[#EEE6DC] pt-4">
-      <input type="hidden" name="publicId" value={publicId} />
-      <FormField label="Категорія файлу">
-        <select name="fileCategory" defaultValue={defaultCategory} className={selectClass}>
-          {Object.entries(fileCategoryLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </FormField>
-      <FormField label="Файл">
-        <input
-          name="file"
-          type="file"
-          accept={acceptedFileExtensions}
-          required
-          className="block w-full rounded-[9px] border border-[#D8CFC2] bg-[#FBFAF7] px-3 py-2 text-sm font-semibold text-[#25201A] file:mr-3 file:rounded-[7px] file:border-0 file:bg-[#F2994A] file:px-3 file:py-2 file:text-sm file:font-bold file:text-[#25170B]"
-        />
-        <p className="mt-2 text-sm font-semibold leading-5 text-[#8A8176]">
-          До 4 МБ: PDF, зображення, Word, Excel, DWG/DXF, архіви, TXT.
-        </p>
-      </FormField>
-      <div className="flex justify-end">
-        <button type="submit" className={submitClass}>
-          {submitLabel}
-        </button>
-      </div>
-    </form>
+    <LeadFileUploadForm
+      publicId={publicId}
+      defaultCategory={defaultCategory}
+      submitLabel={submitLabel}
+    />
   );
 }
 
@@ -1403,7 +1387,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
               <p className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
                 Внутрішній файл не можна надсилати клієнту.
               </p>
-            ) : ["proposal", "contract", "invoice"].includes(file.fileCategory) &&
+            ) : clientShareFileCategories.has(file.fileCategory) &&
               file.fileCategory !== "proposal" &&
               (!file.share || file.share.status === "expired" || file.share.status === "revoked") ? (
               <form action={createFileShareAction} className="mt-4 flex flex-wrap items-end gap-2 rounded-[9px] border border-[#F2994A]/30 bg-[#FFF8EF] p-3">
@@ -1427,8 +1411,8 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                   Створити посилання
                 </button>
               </form>
-            ) : !["proposal", "contract", "invoice"].includes(file.fileCategory) ? (
-              <p className="mt-4 text-sm text-[#8A8176]">Захищене посилання доступне для КП, договору та рахунку.</p>
+            ) : !clientShareFileCategories.has(file.fileCategory) ? (
+              <p className="mt-4 text-sm text-[#8A8176]">Цей внутрішній файл не можна надсилати клієнту.</p>
             ) : null}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-[#8A8176]">{formatDate(file.createdAt)}</p>

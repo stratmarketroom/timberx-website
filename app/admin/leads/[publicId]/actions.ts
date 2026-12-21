@@ -8,9 +8,11 @@ import {
   addAdminClientContact,
   addAdminLeadNote,
   assignUnresolvedLeelooMessage,
+  completeAdminLeadFileUpload,
   createAdminFileShare,
   deleteAdminLeadFile,
   linkAdminLeadToLeelooChat,
+  prepareAdminLeadFileUpload,
   revokeAdminFileShare,
   sendAdminFileShareViaLeeloo,
   syncAdminLeadToLeeloo,
@@ -18,6 +20,14 @@ import {
   updateAdminLeadWorkingFields,
   uploadAdminLeadFile,
 } from "@/lib/admin/leads";
+
+type PrepareFileUploadInput = {
+  publicId: string;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  fileCategory: string;
+};
 
 function readPublicId(formData: FormData) {
   const publicId = formData.get("publicId");
@@ -263,6 +273,23 @@ export async function uploadFileAction(formData: FormData) {
   }
 
   redirectBack(publicId, "file");
+}
+
+export async function prepareFileUploadAction(input: PrepareFileUploadInput) {
+  await requireAdmin();
+
+  return prepareAdminLeadFileUpload(input);
+}
+
+export async function completeFileUploadAction(receipt: string) {
+  await requireAdmin();
+  const actorName = await getAdminActorName();
+  const result = await completeAdminLeadFileUpload({ receipt, actorName });
+
+  revalidatePath("/admin/leads");
+  revalidatePath("/admin/leads/[publicId]", "page");
+
+  return result;
 }
 
 export async function deleteFileAction(formData: FormData) {
