@@ -39,5 +39,8 @@ export function letterFields(subject: string, body: string, links: LetterLink[] 
   if (Object.values(fields).some(value => value.length > 255)) {
     throw new Error("Скоротіть тему, адресу або назву посилання.");
   }
-  return Object.entries(fields).map(([name, value]) => ({ type: "KEYWORD" as const, name, value }));
+  // Keep the keyword present even when clearing a previous value in Leeloo.
+  return Object.entries(fields).map(([name, value]) => ({
+    type: "KEYWORD" as const, name, value: value || "\u200b",
+  }));
 }

@@ -344,7 +344,19 @@ export async function sendBusinessLetter(publicId: string, form: FormData, actor
       status = "Передачу не підтверджено. Перевірте чат перед повтором";
       await sendLeelooTemplate(accountId, "6b297d11591777fb7bc8b1ca");
       status = "Передано в Leeloo · доставку не підтверджено";
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const code = message.match(/failed: (\d{3})\b/)?.[1];
+      if (message === "Document recipient changed") {
+        status = "Адреса в Leeloo змінилася. Перевірте одержувача.";
+      } else if (message.startsWith("Leeloo person lookup")) {
+        status = "Leeloo не підтвердила контакт";
+      } else if (message.startsWith("Leeloo custom field update")) {
+        status = "Leeloo не прийняла значення полів листа";
+        const field = message.match(/custom_fields(?:\[|\.)(\d+)/)?.[1];
+        if (field) status += " · поле " + field;
+      }
+      if (code) status += " · HTTP " + code;
       results.push({ key, address, status, ok: false });
       continue;
     }
