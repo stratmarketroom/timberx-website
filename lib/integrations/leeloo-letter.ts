@@ -34,6 +34,7 @@ export function letterFields(subject: string, body: string, links: LetterLink[] 
       label = escapeText(link.label?.trim() || url.hostname);
     }
     fields["tx_letter_url_" + (i + 1)] = href;
+    fields["tx_letter_display_" + (i + 1)] = link ? "block" : "none";
     fields["tx_letter_label_" + (i + 1)] = label;
   }
   if (Object.values(fields).some(value => value.length > 255)) {
