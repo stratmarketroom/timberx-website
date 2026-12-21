@@ -37,7 +37,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
           setCount(0);
         }
       } catch {
-        setResult({error: "Статус невідомий. Перевірте чат Leeloo перед повторним надсиланням.", results: []});
+        setResult({error: "Зв’язок перервався. Повідомлення могло бути надіслане.", results: []});
       } finally { setBusy(false); }
     }}>
       <fieldset disabled={busy} className="min-w-0 space-y-3">

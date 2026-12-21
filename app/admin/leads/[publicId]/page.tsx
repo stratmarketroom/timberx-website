@@ -306,7 +306,7 @@ function savedMessage(value: string | undefined) {
     case "share_revoked":
       return "Посилання відкликано. Клієнт більше не зможе відкрити документ.";
     case "file_sent":
-      return "Повідомлення передано в Leeloo. Для email фактичну доставку перевіряйте в SendGrid.";
+      return "Повідомлення передано в Leeloo.";
     case "telegram-linked":
       return "Telegram-повідомлення прив'язано до цієї заявки.";
     case "archived":
@@ -346,7 +346,7 @@ function sendErrorMessage(value: string | undefined) {
     case "recipient":
       return "Перевірте актуальний список одержувачів і позначте потрібні канали. Для повторного надсилання потрібне підтвердження.";
     case "batch":
-      return "Не всі відправлення підтверджено. Перевірте результат для кожного одержувача біля файла.";
+      return "Частину повідомлень не вдалося передати в Leeloo.";
     case "skipped":
       return "Не всі документи вдалося передати в Leeloo. Текстові сповіщення не надсилалися.";
     case "plain":
@@ -986,7 +986,7 @@ function DocumentSendPanel({ lead, file, wizard = false }: {
         <div key={item.accountId + String(item.textOnly)} className={`mt-3 rounded-lg border p-3 text-sm break-words ${item.status === "sent"
           ? "border-sky-200 bg-sky-50 text-sky-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>
           <p className="font-bold">{item.recipient} · {item.textOnly ? "Тільки текст" : "З документом"}</p>
-          <p>{item.status === "sent" ? "Передано в Leeloo · доставку не підтверджено"
+          <p>{item.status === "sent" ? "Передано в Leeloo"
             : item.status === "queued" ? "Готується до надсилання" : "Не вдалося підтвердити передачу в Leeloo"}</p>
           <p>{formatDate(item.sentAt ?? item.createdAt)}</p>
           <p className="mt-2 whitespace-pre-wrap">{item.messageText}</p>
@@ -1027,15 +1027,8 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
           <h3 className="mt-1 text-xl font-bold text-[#25201A]">
             {isSent ? "КП передано в Leeloo" : `Крок ${currentStep} із 5`}
           </h3>
-          <p className="mt-1 max-w-[65ch] text-sm leading-6 text-[#6F675E]">
-            Виберіть канали одержувачів. Передача в Leeloo не підтверджує доставку клієнту.
-          </p>
+          {!isSent && <p className="mt-1 text-sm text-[#6F675E]">Виберіть канали одержувачів.</p>}
         </div>
-        {isSent ? (
-          <span className="inline-flex min-h-9 items-center self-start rounded-[8px] border border-sky-200 bg-sky-50 px-3 text-sm font-bold text-sky-800">
-            Доставку не підтверджено
-          </span>
-        ) : null}
       </div>
 
       <ol className="mt-5 grid gap-2 sm:grid-cols-5" aria-label="Етапи надсилання КП">

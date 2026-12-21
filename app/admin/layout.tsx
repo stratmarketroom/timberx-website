@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { EmailFailures } from "@/components/admin/email-failures";
+import { isAdminAuthenticated } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
   robots: {
@@ -11,10 +13,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return children;
+  return <>{await isAdminAuthenticated() && <EmailFailures />}{children}</>;
 }

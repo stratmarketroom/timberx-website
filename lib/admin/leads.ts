@@ -321,9 +321,9 @@ export async function sendBusinessLetter(publicId: string, form: FormData, actor
     let status = "Не вдалося підготувати лист";
     try {
       await updateLeelooPersonCustomFields(personId, fields, { accountId, email: address });
-      status = "Передачу не підтверджено. Перевірте чат перед повтором";
+      status = "Leeloo не підтвердила прийняття листа";
       await sendLeelooTemplate(accountId, "6b297d11591777fb7bc8b1ca");
-      status = "Передано в Leeloo · доставку не підтверджено";
+      status = "Передано в Leeloo";
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       const code = message.match(/failed: (\d{3})\b/)?.[1];
@@ -4145,6 +4145,7 @@ async function sendToRecipient({
       provider: "leeloo",
       account_id: recipient.accountId,
       recipient: recipient.label,
+      address: isEmailChannel ? recipient.address?.toLowerCase() : null,
       previous_delivery: previousDelivery,
       text_only: textOnly,
       message_text: outgoingMessage,
