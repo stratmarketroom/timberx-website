@@ -278,6 +278,41 @@ function getLeadFilesBucket() {
 const allowedAdminFileCategories = new Set(shareableCategories);
 const clientShareFileCategories = new Set(allowedAdminFileCategories);
 
+function prepareBundle(lead: AdminLeadDetails, form: FormData, actor: string, subject: string) {
+  const ids = [...new Set(form.getAll("fileId").map(String))];
+  const files = lead.files.filter(f => ids.includes(f.id) && clientShareFileCategories.has(f.fileCategory));
+  const days = Number(form.get("days") || 7);
+  const token = randomBytes(18).toString("base64url");
+  const expiresAt = new Date(Date.now() + (allowedShareDurations.has(days) ? days : 7) * 86400000);
+  const url = absoluteUrl(`/files/${token}/`);
+  if (ids.length) {
+    if (files.length !== ids.length || !allowedShareDurations.has(days) || form.has("share")) {
+      return {error: "Склад файлів змінився. Оновіть картку.", results: []};
+    }
+    const batch = checkUploadBatch(files.map(f => ({name: f.fileName, size: f.fileSize ?? 0})));
+    if (batch.error) return {error: batch.error, results: []};
+    const date = expiresAt.toLocaleString("uk-UA", {timeZone:"Europe/Kyiv", dateStyle:"short", timeStyle:"short"});
+    const link = {url, label: `Відкрити документи (${ids.length}) · до ${date} за Києвом`};
+    const save = () => insertAdminEvent({lead, eventType:"document_bundle", metadata:{
+      token, url, actor, subject, expiresAt:expiresAt.toISOString(),
+      files: files.map(f => ({id:f.id, name:f.fileName})),
+    }});
+    return {link, files, save};
+  } else if (form.has("share")) {
+    return {error: "Оновіть картку й виберіть файли для комплекту.", results: []};
+  }
+  return {error:"Виберіть файли для комплекту.", results:[]};
+}
+
+export async function createDocumentBundle(publicId:string, form:FormData, actor:string) {
+  const lead = await getAdminLeadDetails(publicId);
+  if (!lead) throw new Error("Missing lead");
+  const bundle = prepareBundle(lead,form,actor,"Комплект документів");
+  if (!bundle.save) return {error:bundle.error, url:""};
+  await bundle.save();
+  return {error:"",url:bundle.link.url};
+}
+
 export async function sendBusinessLetter(publicId: string, form: FormData, actor: string) {
   const lead = await getAdminLeadDetails(publicId);
   if (!lead) throw new Error("Missing lead");
@@ -293,35 +328,17 @@ export async function sendBusinessLetter(publicId: string, form: FormData, actor
   const links = form.getAll("url").map((url, i) => ({
     url: String(url).trim(), label: String(labels[i] ?? "").trim(),
   })).filter(item => item.url || item.label);
-  const ids = [...new Set(form.getAll("fileId").map(String))];
-  const files = lead.files.filter(f => ids.includes(f.id) && clientShareFileCategories.has(f.fileCategory));
-  const days = Number(form.get("days") || 7);
-  const token = randomBytes(18).toString("base64url");
-  const expiresAt = new Date(Date.now() + (allowedShareDurations.has(days) ? days : 7) * 86400000);
-  const url = absoluteUrl(`/files/${token}/`);
-  if (ids.length) {
-    if (files.length !== ids.length || !allowedShareDurations.has(days) || form.has("share")) {
-      return {error: "Склад файлів змінився. Оновіть картку.", results: []};
-    }
-    const batch = checkUploadBatch(files.map(f => ({name: f.fileName, size: f.fileSize ?? 0})));
-    if (batch.error) return {error: batch.error, results: []};
-    const date = expiresAt.toLocaleString("uk-UA", {timeZone:"Europe/Kyiv", dateStyle:"short", timeStyle:"short"});
-    links.unshift({url, label: `Відкрити документи (${ids.length}) · до ${date} за Києвом`});
-  } else if (form.has("share")) {
-    return {error: "Оновіть картку й виберіть файли для комплекту.", results: []};
-  }
+  const bundle = form.has("fileId") || form.has("share") ? prepareBundle(lead,form,actor,subject) : null;
+  if (bundle && !bundle.save) return {error:bundle.error,results:[]};
+  if (bundle?.link) links.unshift(bundle.link);
+  const files = bundle?.files ?? [];
   let fields;
   try {
     fields = letterFields(subject, body, links);
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Перевірте лист.", results: [] };
   }
-  if (files.length) {
-    await insertAdminEvent({lead, eventType:"document_bundle", metadata:{
-      token, url, actor, subject, expiresAt:expiresAt.toISOString(),
-      files: files.map(f => ({id:f.id, name:f.fileName})),
-    }});
-  }
+  await bundle?.save?.();
   const results = [];
   for (const recipient of selected) {
     if (!recipient?.address) continue;

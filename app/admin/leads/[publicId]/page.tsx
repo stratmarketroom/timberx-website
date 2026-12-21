@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BusinessLetter } from "@/components/admin/business-letter";
+import { FileBundle } from "@/components/admin/file-bundle";
 import { shareableCategories } from "@/lib/admin/upload-batch";
 import { revokeBundleAction } from "./actions";
 import { DocumentRecipients } from "@/components/admin/document-recipients";
@@ -43,6 +44,7 @@ type PageProps = {
 
 type LeadDetailMessages = {
   saved?: string;
+  bundleIds?: string;
   archiveError?: string;
   archiveOpen?: boolean;
   uploadError?: string;
@@ -1211,6 +1213,8 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
             ) : clientShareFileCategories.has(file.fileCategory) &&
               file.fileCategory !== "proposal" &&
               (!file.share || file.share.status === "expired" || file.share.status === "revoked") ? (
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm font-semibold text-[#A95815]">Окреме посилання лише на цей файл</summary>
               <form action={createFileShareAction} className="mt-4 flex flex-wrap items-end gap-2 rounded-[9px] border border-[#F2994A]/30 bg-[#FFF8EF] p-3">
                 <input type="hidden" name="publicId" value={publicId} />
                 <input type="hidden" name="fileId" value={file.id} />
@@ -1232,6 +1236,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                   Створити посилання
                 </button>
               </form>
+              </details>
             ) : !clientShareFileCategories.has(file.fileCategory) ? (
               <p className="mt-4 text-sm text-[#8A8176]">Цей внутрішній файл не можна надсилати клієнту.</p>
             ) : null}
@@ -1799,7 +1804,7 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
   );
 }
 
-function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integrationError, shareError, sendError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
+function LeadDetail({ lead, bundleIds, saved, archiveError, archiveOpen, uploadError, integrationError, shareError, sendError }: { lead: AdminLeadDetails } & LeadDetailMessages) {
   const message = savedMessage(saved);
   const errorMessage = uploadErrorMessage(uploadError);
   const leelooErrorMessage = integrationErrorMessage(integrationError);
@@ -1856,6 +1861,10 @@ function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integ
             </Panel>
 
             <Panel title="Файли">
+              <FileBundle key={lead.publicId+":"+bundleIds} publicId={lead.publicId} initial={bundleIds || ""}
+                files={lead.files.filter(f=>shareableCategories.includes(f.fileCategory)).map(f=>({
+                  id:f.id,name:f.fileName,size:f.fileSize??0,added:formatDate(f.createdAt)
+                }))} />
               <FilesPanel lead={lead} />
             </Panel>
           </div>
@@ -1958,6 +1967,7 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
   return (
     <LeadDetail
       lead={lead}
+      bundleIds={firstValue(rawSearchParams?.bundle)}
       saved={saved}
       archiveError={archiveError}
       archiveOpen={archiveOpen}

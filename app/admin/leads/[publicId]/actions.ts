@@ -10,6 +10,7 @@ import {
   assignUnresolvedLeelooMessage,
   completeAdminLeadFileUpload,
   createAdminFileShare,
+  createDocumentBundle,
   deleteAdminLeadFile,
   linkAdminLeadToLeelooChat,
   prepareAdminLeadFileUploads,
@@ -34,6 +35,14 @@ export async function sendBusinessLetterAction(form: FormData) {
   const publicId = readPublicId(form);
   const result = await sendBusinessLetter(publicId, form, await getAdminActorName());
   if (form.has("fileId") || result.results.some(r => r.ok)) revalidatePath(`/admin/leads/${publicId}`);
+  return result;
+}
+
+export async function createBundleAction(form: FormData) {
+  await requireAdmin();
+  const publicId = readPublicId(form);
+  const result = await createDocumentBundle(publicId, form, await getAdminActorName());
+  if (result.url) revalidatePath(`/admin/leads/${publicId}`);
   return result;
 }
 

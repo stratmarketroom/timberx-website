@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { sendBusinessLetterAction, prepareFileUploadAction, completeFileUploadAction } from "@/app/admin/leads/[publicId]/actions";
 import { acceptedFileExtensions, fileCategories, uploadWithTus } from "./lead-file-upload-form";
 import { checkUploadBatch } from "@/lib/admin/upload-batch";
@@ -19,6 +19,30 @@ export function BusinessLetter({ publicId, recipients, files }: {
   const [queue,setQueue] = useState<Entry[]>([]);
   const [chosen,setChosen] = useState<string[]>([]);
   const [progress,setProgress] = useState("");
+  const [days,setDays] = useState("7");
+  const [result, setResult] = useState<Awaited<ReturnType<typeof sendBusinessLetterAction>>>();
+  useEffect(()=>{
+    function prepare(event:Event) {
+      const detail = (event as CustomEvent<{ids:string[];days:string;publicId:string}>).detail;
+      const panel = document.querySelector<HTMLDetailsElement>("#business-letter");
+      if (!panel || detail.publicId!==publicId || busy) return;
+      panel.open = true;
+      if (panel.querySelector("form")) {
+        const ids = detail.ids.filter(id=>!queue.some(q=>q.fileId===id));
+        if ((queue.length || chosen.some(id=>!ids.includes(id))) &&
+          !window.confirm("Замінити поточний вибір файлів у чернетці листа на вибраний комплект?")) return;
+        setQueue([]);
+        setChosen(detail.ids);
+        setDays(detail.days);
+        setResult(undefined);
+        const picker = panel.querySelector<HTMLDetailsElement>("form details");
+        if (picker) picker.open = true;
+      }
+      requestAnimationFrame(()=>panel.scrollIntoView({block:"start"}));
+    }
+    window.addEventListener("timberx-letter-files",prepare);
+    return ()=>window.removeEventListener("timberx-letter-files",prepare);
+  },[busy,chosen,publicId,queue]);
   const available = files.filter(f=>!queue.some(q=>q.fileId===f.id));
   const selected = available.filter(f=>chosen.includes(f.id));
   const all = [...selected,...queue.map(q=>q.file)];
@@ -28,7 +52,6 @@ export function BusinessLetter({ publicId, recipients, files }: {
   function update(index:number, changes:Partial<Entry>) {
     setQueue(prev=>prev.map((q,i)=>i===index?{...q,...changes}:q));
   }
-  const [result, setResult] = useState<Awaited<ReturnType<typeof sendBusinessLetterAction>>>();
   return <details id="business-letter" className="mb-4 scroll-mt-5 rounded-xl border border-[#E6DACE] bg-[#FBFAF7] p-4 text-sm">
     <summary className="cursor-pointer font-bold text-[#A7500B]">Написати лист · Ділове листування</summary>
     {!recipients.length ? <p className="mt-3">Спершу підключіть email клієнта в Leeloo.</p> :
@@ -84,6 +107,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
           setCount(0);
           setQueue([]);
           setChosen([]);
+          setDays("7");
         }
       } catch {
         if (!sending && current>=0) update(current,{failed:true});
@@ -137,7 +161,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
         <p>Файлів у комплекті — {all.length} · {mb(batch.total)} із 50 МБ</p>
         {!!all.length && <p className="font-semibold">У CRM збережено {selected.length+queue.filter(q=>q.fileId).length} із {all.length}. У листі буде одне посилання на комплект без вкладень.</p>}
         {!!all.length && <label className="block">Одне посилання для всіх одержувачів. Строк доступу
-          <select name="days" defaultValue="7" className={input}>
+          <select name="days" value={days} onChange={e=>setDays(e.target.value)} className={input}>
             {[1,3,7,14,30].map(d=><option key={d} value={d}>{d} {d===1?"день":d===3?"дні":"днів"}</option>)}
           </select></label>}
         {problem && <p role="alert" className="text-red-800">{problem}</p>}

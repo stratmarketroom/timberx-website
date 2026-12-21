@@ -87,7 +87,8 @@ export function LeadFileUploadForm({
   const [error, setError] = useState<string | null>(null);
 
   const [files, setFiles] = useState<File[]>([]);
-  const [completed, setCompleted] = useState(0);
+  const [savedIds,setSavedIds] = useState<string[]>([]);
+  const completed = savedIds.length;
   const [fileProgress,setFileProgress] = useState(0);
   const [pendingReceipt, setPendingReceipt] = useState("");
   const batch = checkUploadBatch(files);
@@ -102,6 +103,7 @@ export function LeadFileUploadForm({
     setProgress(0);
     setFileProgress(pendingReceipt?100:0);
     setIsUploading(true);
+    const ids = [...savedIds];
     let index = completed;
     let receipt = pendingReceipt;
     let bytes = files.slice(0, index).reduce((sum, file) => sum + file.size, 0);
@@ -125,18 +127,20 @@ export function LeadFileUploadForm({
           });
           receipt = intent.receipt;
         }
-        await completeFileUploadAction(receipt, index === files.length - 1);
+        const {fileId} = await completeFileUploadAction(receipt, index === files.length - 1);
+        ids.push(fileId);
         receipt = "";
         bytes += file.size;
-        setCompleted(index + 1);
+        setSavedIds([...ids]);
         setFileProgress(0);
       }
       form.reset();
       setFiles([]);
-      setCompleted(0);
+      setSavedIds([]);
       setPendingReceipt("");
       const saved = files.length > 1 ? "files" : "file";
-      router.push(`/admin/leads/${encodeURIComponent(publicId)}?saved=${saved}#proposal-send`);
+      const destination = ids.length>1 ? "&bundle="+ids.join(",")+"#file-bundle" : "#proposal-send";
+      router.push(`/admin/leads/${encodeURIComponent(publicId)}?saved=${saved}${destination}`);
       router.refresh();
     } catch {
       setPendingReceipt(receipt);
@@ -179,7 +183,7 @@ export function LeadFileUploadForm({
             const selected = Array.from(event.currentTarget.files ?? []);
             if (selected.length) {
               setFiles(selected);
-              setCompleted(0);
+              setSavedIds([]);
               setPendingReceipt("");
               setError(null);
             }
@@ -251,7 +255,7 @@ export function LeadFileUploadForm({
           disabled={isUploading || Boolean(batch.error) || completed === files.length}
           className="h-11 rounded-[8px] bg-[#F2994A] px-5 text-sm font-bold text-[#25170B] transition hover:bg-[#E88935] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isUploading ? "Завантажується…" : error ? "Повторити спробу" : files.length > 1 ? "Додати файли" : submitLabel}
+          {isUploading ? "Завантажується…" : error ? "Повторити спробу" : files.length > 1 ? "Додати файли одним комплектом" : submitLabel}
         </button>
       </div>
     </form>
