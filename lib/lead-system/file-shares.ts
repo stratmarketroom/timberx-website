@@ -89,7 +89,9 @@ async function recordShareEvent(shareId: string, eventType: string) {
 export async function openSharedFile(token: string): Promise<SharedFileResult> {
   const normalizedToken = token.trim();
 
-  if (!/^[A-Za-z0-9_-]{40,100}$/.test(normalizedToken)) {
+  // Current links use 12 random bytes encoded as 16 base64url characters.
+  // Keep the original validation range for links already sent to clients.
+  if (!/^(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{40,100})$/.test(normalizedToken)) {
     return { status: "not_found" };
   }
 
