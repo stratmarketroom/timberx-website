@@ -1,23 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { sendBusinessLetterAction } from "@/app/admin/leads/[publicId]/actions";
+import { sendBusinessLetterAction, prepareFileUploadAction, completeFileUploadAction } from "@/app/admin/leads/[publicId]/actions";
+import { acceptedFileExtensions, fileCategories, uploadWithTus } from "./lead-file-upload-form";
+import { checkUploadBatch } from "@/lib/admin/upload-batch";
+
+type Entry = {file: File; category: string; receipt?: string; fileId?: string};
+const mb = (size:number) => (Math.ceil(size / 1048576 * 100) / 100).toLocaleString("uk-UA")+" МБ";
 
 const input = "w-full rounded-lg border border-[#D8CFC2] bg-white px-3 py-2 text-sm font-normal";
 export function BusinessLetter({ publicId, recipients, files }: {
   publicId: string;
   recipients: { key: string; label: string }[];
-  files: { id: string; name: string }[];
+  files: { id: string; name: string; size:number; category:string }[];
 }) {
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
+  const [queue,setQueue] = useState<Entry[]>([]);
+  const [chosen,setChosen] = useState<string[]>([]);
+  const [progress,setProgress] = useState("");
+  const available = files.filter(f=>!queue.some(q=>q.fileId===f.id));
+  const selected = available.filter(f=>chosen.includes(f.id));
+  const all = [...selected,...queue.map(q=>q.file)];
+  const batch = checkUploadBatch(all);
+  const problem = selected.length !== chosen.length ? "Склад файлів змінився. Оновіть картку." :
+    all.length && count>5 ? "Для комплекту залиште до 5 зовнішніх посилань." : all.length ? batch.error : "";
+  function update(index:number, changes:Partial<Entry>) {
+    setQueue(prev=>prev.map((q,i)=>i===index?{...q,...changes}:q));
+  }
   const [result, setResult] = useState<Awaited<ReturnType<typeof sendBusinessLetterAction>>>();
   return <details id="business-letter" className="mb-4 scroll-mt-5 rounded-xl border border-[#E6DACE] bg-[#FBFAF7] p-4 text-sm">
     <summary className="cursor-pointer font-bold text-[#A7500B]">Написати лист · Ділове листування</summary>
     {!recipients.length ? <p className="mt-3">Спершу підключіть email клієнта в Leeloo.</p> :
     <form className="mt-4" onSubmit={async event => {
       event.preventDefault();
-      if (busy) return;
+      if (busy || problem) return;
       const form = event.currentTarget;
       const data = new FormData(form);
       if (!data.has("recipient")) {
@@ -26,7 +43,30 @@ export function BusinessLetter({ publicId, recipients, files }: {
       }
       setResult(undefined);
       setBusy(true);
+      let sending = false;
       try {
+        const pending = queue.filter(q=>!q.fileId && !q.receipt);
+        setProgress("Готуємо файли…");
+        const intents = pending.length ? await prepareFileUploadAction({publicId,fileCategory:"other",
+          files:pending.map(({file,category})=>({name:file.name,size:file.size,type:file.type,category}))}) : [];
+        for (const [i,q] of queue.entries()) {
+          let {fileId,receipt} = q;
+          if (!fileId) {
+            if (!receipt) {
+              const intent = intents[pending.indexOf(q)];
+              if (!intent?.anonKey) throw new Error();
+              await uploadWithTus({...intent,file:q.file,onProgress:p=>setProgress("Файл "+(i+1)+" з "+queue.length+" · "+p+"%")});
+              receipt = intent.receipt;
+              update(i,{receipt});
+            }
+            fileId = (await completeFileUploadAction(receipt,false)).fileId;
+            if (!fileId) throw new Error();
+            update(i,{fileId});
+          }
+          data.append("fileId",fileId);
+        }
+        sending = true;
+        setProgress("Передаємо…");
         const response = await sendBusinessLetterAction(data);
         setResult(response);
         for (const box of form.querySelectorAll<HTMLInputElement>('input[name="recipient"]')) {
@@ -35,9 +75,11 @@ export function BusinessLetter({ publicId, recipients, files }: {
         if (!response.error && response.results.every(r => r.ok)) {
           form.reset();
           setCount(0);
+          setQueue([]);
+          setChosen([]);
         }
       } catch {
-        setResult({error: "Зв’язок перервався. Повідомлення могло бути надіслане.", results: []});
+        setResult({error: sending ? "Зв’язок перервався. Повідомлення могло бути надіслане." : "Не вдалося завантажити всі файли. Лист не надіслано. Спробуйте ще раз.", results: []});
       } finally { setBusy(false); }
     }}>
       <fieldset disabled={busy} className="min-w-0 space-y-3">
@@ -54,14 +96,40 @@ export function BusinessLetter({ publicId, recipients, files }: {
           <input name="url" aria-label={"Адреса " + (i+1)} type="url" placeholder="https://…" className={input}/>
         </div>)}
         <div className="flex flex-wrap gap-3 font-semibold text-[#A7500B]">
-          {count < 6 && <button type="button" data-add-link onClick={()=>setCount(count+1)}>+ Додати посилання</button>}
+          {count < (all.length ? 5 : 6) && <button type="button" data-add-link onClick={()=>setCount(count+1)}>+ Додати посилання</button>}
           {count > 0 && <button type="button" onClick={()=>setCount(count-1)}>Прибрати останнє</button>}
         </div>
-        {files.length > 0 && <details><summary className="cursor-pointer font-semibold">Файли з активним посиланням</summary>
-          {files.map(file => <label key={file.id} className="mt-2 flex gap-2 break-all"><input type="checkbox" name="share" value={file.id}/>{file.name}</label>)}
+        <label className="block font-semibold">Додати файли з комп’ютера
+          <input type="file" multiple accept={acceptedFileExtensions} className={input} onChange={e=>{
+            const added = Array.from(e.target.files??[]).map(file=>({file,category:file.type.startsWith("image/")?"photo":"other"}));
+            setQueue(prev=>[...prev,...added]);
+            e.target.value="";
+          }}/>
+        </label>
+        {queue.map((q,i)=><div key={i} className="rounded-lg bg-white p-2">
+          <p className="break-all">{q.file.name} · {mb(q.file.size)}</p>
+          <div className="mt-1 flex gap-2">
+            <select className={input} aria-label={"Категорія "+q.file.name} disabled={!!q.receipt} value={q.category} onChange={e=>update(i,{category:e.target.value})}>
+              {fileCategories.map(([v,label])=><option key={v} value={v}>{label}</option>)}
+            </select>
+            <button type="button" onClick={()=>setQueue(prev=>prev.filter((_,j)=>j!==i))}>Прибрати</button>
+          </div>
+        </div>)}
+        {!!available.length && <details><summary className="cursor-pointer font-semibold">Вибрати з картки ({selected.length})</summary>
+          {available.map(f=><label key={f.id} className="mt-2 flex gap-2 break-all">
+            <input type="checkbox" name="fileId" value={f.id} checked={chosen.includes(f.id)}
+              onChange={e=>setChosen(e.target.checked?[...chosen,f.id]:chosen.filter(id=>id!==f.id))}/>
+            {f.name} · {f.category} · {mb(f.size)}</label>)}
         </details>}
-        <p className="text-xs">До 6 посилань разом із файлами. Перевірте доступ до матеріалів на Google Диску.</p>
-        <button disabled={busy} className="rounded-lg bg-[#E88732] px-4 py-2 font-bold text-[#25201A] disabled:opacity-50">{busy ? "Передаємо…" : "Надіслати лист через Leeloo"}</button>
+        <p>Файлів у комплекті — {all.length} · {mb(batch.total)} із 50 МБ</p>
+        {!!all.length && <label className="block">Одне посилання для всіх одержувачів. Строк доступу
+          <select name="days" defaultValue="7" className={input}>
+            {[1,3,7,14,30].map(d=><option key={d} value={d}>{d} {d===1?"день":d===3?"дні":"днів"}</option>)}
+          </select></label>}
+        {problem && <p role="alert" className="text-red-800">{problem}</p>}
+        {!!all.length && <button type="button" className="block text-[#A7500B]" onClick={()=>{setQueue([]);setChosen([])}}>Прибрати всі файли з листа</button>}
+        <p className="text-xs">До 6 посилань разом із комплектом. Для матеріалів понад 50 МБ додайте посилання на хмарне сховище.</p>
+        <button disabled={busy || !!problem} className="rounded-lg bg-[#E88732] px-4 py-2 font-bold text-[#25201A] disabled:opacity-50">{busy ? progress : "Надіслати лист через Leeloo"}</button>
       </fieldset>
     </form>}
     <div role="status" className="mt-2 space-y-1 break-words">

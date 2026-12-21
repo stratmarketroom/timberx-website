@@ -41,7 +41,7 @@ function encodeStoragePath(path: string) {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
-async function createShortLivedStorageUrl(bucket: string, path: string) {
+export async function createShortLivedStorageUrl(bucket: string, path: string) {
   const { url, serviceRoleKey } = getSupabaseConfig();
   const response = await fetch(
     `${url}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodeStoragePath(path)}`,

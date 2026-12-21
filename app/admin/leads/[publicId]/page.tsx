@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { BusinessLetter } from "@/components/admin/business-letter";
+import { shareableCategories } from "@/lib/admin/upload-batch";
+import { revokeBundleAction } from "./actions";
 import { DocumentRecipients } from "@/components/admin/document-recipients";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -1268,6 +1270,8 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
 
 function getEventTitle(event: AdminLeadEvent) {
   switch (event.type) {
+    case "document_bundle": return "Створено комплект документів";
+    case "document_bundle_revoked": return "Доступ до комплекту відкликано";
     case "business_letter_sent":
       return "Діловий лист передано в Leeloo";
     case "manual_lead_created":
@@ -1425,6 +1429,7 @@ function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
               <details className="mt-2 break-words text-sm">
                 <summary className="cursor-pointer">{String(event.metadata.subject)} · {String(event.metadata.address)}</summary>
                 <p className="my-2 whitespace-pre-wrap">{String(event.metadata.body)}</p>
+                {Array.isArray(event.metadata.files) && <p>{event.metadata.files.join(", ")}</p>}
                 {Array.isArray(event.metadata.links) && event.metadata.links.map((item, index) =>
                   <p key={index} className="break-all">{item.label} {item.url}</p>)}
               </details>
@@ -1859,9 +1864,30 @@ function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integ
               <Panel title="Комунікація">
                 <BusinessLetter publicId={lead.publicId}
                   recipients={lead.recipients.filter(r => r.email && r.available).map(({key,label}) => ({key,label}))}
-                  files={lead.files.flatMap(f => f.share && ["active","opened"].includes(f.share.status)
-                    ? [{id:f.share.id, name:f.fileName + " · до " + formatDate(f.share.expiresAt)}] : [])}
+                  files={lead.files.filter(f=>shareableCategories.includes(f.fileCategory)).map(f=>({
+                    id:f.id,name:f.fileName,size:f.fileSize??0,category:labelFromMap(fileCategoryLabels,f.fileCategory)
+                  }))}
                 />
+                {!!lead.bundles.length && <details className="mb-4 text-sm">
+                  <summary className="cursor-pointer font-semibold">Комплекти документів ({lead.bundles.length})</summary>
+                  {lead.bundles.map(bundle=>{
+                    const {files,url,subject,expiresAt} = bundle.metadata;
+                    const revoked = bundle.type==="document_bundle_revoked";
+                    const active = !revoked && Date.parse(String(expiresAt)) > new Date().getTime();
+                    return <article key={bundle.id} className="mt-2 space-y-2 break-words rounded-lg border p-3">
+                      <strong>{String(subject)}</strong>
+                      <p>{formatDate(bundle.createdAt)} · {revoked?"Відкликано":active?"Доступ до "+formatDate(String(expiresAt)):"Строк минув"}</p>
+                      <p>{Array.isArray(files) && files.map(f=>f.name).join(", ")}</p>
+                      {active && <form action={revokeBundleAction} className="flex flex-wrap items-center gap-3">
+                        <input type="hidden" name="publicId" value={lead.publicId}/>
+                        <input type="hidden" name="bundleId" value={bundle.id}/>
+                        <CopyLinkButton value={String(url)}/>
+                        <a href={String(url)} target="_blank" rel="noreferrer">Переглянути</a>
+                        <button className="font-bold text-red-700">Відкликати для всіх</button>
+                      </form>}
+                    </article>;
+                  })}
+                </details>}
                 <LeelooChatPanel lead={lead} />
               </Panel>
             </section>

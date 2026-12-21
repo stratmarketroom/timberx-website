@@ -1,5 +1,5 @@
 import "server-only";
-import { checkUploadBatch, maxUploadBytes, uploadExtensions } from "@/lib/admin/upload-batch";
+import { checkUploadBatch, maxUploadBytes, uploadExtensions, shareableCategories } from "@/lib/admin/upload-batch";
 import { letterFields } from "@/lib/integrations/leeloo-letter";
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -236,6 +236,7 @@ export type AdminFileDelivery = {
 export type AdminLeadDetails = AdminLead & {
   recipients: DocumentRecipient[];
   events: AdminLeadEvent[];
+  bundles: AdminLeadEvent[];
   chatMessages: AdminChatMessage[];
   files: AdminLeadFile[];
   leelooChat: {
@@ -273,16 +274,7 @@ function getLeadFilesBucket() {
   return process.env.SUPABASE_LEAD_FILES_BUCKET ?? "lead-files";
 }
 
-const allowedAdminFileCategories = new Set([
-  "drawing",
-  "layout",
-  "photo",
-  "technical_task",
-  "proposal",
-  "contract",
-  "invoice",
-  "other",
-]);
+const allowedAdminFileCategories = new Set(shareableCategories);
 const clientShareFileCategories = new Set(allowedAdminFileCategories);
 
 export async function sendBusinessLetter(publicId: string, form: FormData, actor: string) {
@@ -300,19 +292,34 @@ export async function sendBusinessLetter(publicId: string, form: FormData, actor
   const links = form.getAll("url").map((url, i) => ({
     url: String(url).trim(), label: String(labels[i] ?? "").trim(),
   })).filter(item => item.url || item.label);
-  for (const id of new Set(form.getAll("share"))) {
-    const file = lead.files.find(f => f.share?.id === id && clientShareFileCategories.has(f.fileCategory));
-    if (!file?.share || !["active", "opened"].includes(file.share.status) ||
-        Date.parse(file.share.expiresAt) <= Date.now()) {
-      return { error: "Посилання на файл застаріло. Оновіть картку.", results: [] };
+  const ids = [...new Set(form.getAll("fileId").map(String))];
+  const files = lead.files.filter(f => ids.includes(f.id) && clientShareFileCategories.has(f.fileCategory));
+  const days = Number(form.get("days") || 7);
+  const token = randomBytes(18).toString("base64url");
+  const expiresAt = new Date(Date.now() + (allowedShareDurations.has(days) ? days : 7) * 86400000);
+  const url = absoluteUrl(`/files/${token}/`);
+  if (ids.length) {
+    if (files.length !== ids.length || !allowedShareDurations.has(days) || form.has("share")) {
+      return {error: "Склад файлів змінився. Оновіть картку.", results: []};
     }
-    links.push({ url: file.share.publicUrl, label: file.fileName });
+    const batch = checkUploadBatch(files.map(f => ({name: f.fileName, size: f.fileSize ?? 0})));
+    if (batch.error) return {error: batch.error, results: []};
+    const date = expiresAt.toLocaleString("uk-UA", {timeZone:"Europe/Kyiv", dateStyle:"short", timeStyle:"short"});
+    links.unshift({url, label: `Відкрити документи (${ids.length}) · до ${date} за Києвом`});
+  } else if (form.has("share")) {
+    return {error: "Оновіть картку й виберіть файли для комплекту.", results: []};
   }
   let fields;
   try {
     fields = letterFields(subject, body, links);
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Перевірте лист.", results: [] };
+  }
+  if (files.length) {
+    await insertAdminEvent({lead, eventType:"document_bundle", metadata:{
+      token, url, actor, subject, expiresAt:expiresAt.toISOString(),
+      files: files.map(f => ({id:f.id, name:f.fileName})),
+    }});
   }
   const results = [];
   for (const recipient of selected) {
@@ -342,7 +349,7 @@ export async function sendBusinessLetter(publicId: string, form: FormData, actor
     }
     try {
       await insertAdminEvent({ lead, eventType: "business_letter_sent", metadata: {
-        actor, address, subject, body, links,
+        actor, address, subject, body, links, files: files.map(f => f.fileName),
       } });
     } catch {
       status += " · не вдалося записати в історію";
@@ -1425,6 +1432,7 @@ export async function getAdminLeadDetails(publicId: string) {
     shareRows,
     deliveryRows,
     deliveryEvents,
+    bundleRows,
   ] = await Promise.all([
     selectRows(
       "client_contacts",
@@ -1500,6 +1508,12 @@ export async function getAdminLeadDetails(publicId: string) {
         order: "created_at.desc",
       }),
     ),
+    selectRows("lead_events",new URLSearchParams({
+      select:"id,lead_id,event_type,channel,source_page,source_cta,metadata,created_at",
+      lead_id:"eq."+id, client_id:"eq."+clientId,
+      event_type:"in.(document_bundle,document_bundle_revoked)",
+      order:"created_at.desc",
+    })),
   ]);
 
   const client = asRecord(leadRow.clients);
@@ -1651,6 +1665,7 @@ export async function getAdminLeadDetails(publicId: string) {
         }
       : null,
     events,
+    bundles: bundleRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[],
     chatMessages,
     unreadMessageCount,
     unresolvedMessageCount: 0,
@@ -3285,12 +3300,11 @@ async function recordAdminLeadFile({
     }),
   );
 
-  if (asString(existingRows[0]?.id)) {
-    return;
-  }
-
+  const existingId = asString(existingRows[0]?.id);
+  if (existingId) return existingId;
+  let inserted;
   try {
-    await insertRows("lead_files", {
+    inserted = await insertRows("lead_files", {
       client_id: lead.client.id,
       lead_id: lead.id,
       file_name: fileName,
@@ -3324,6 +3338,9 @@ async function recordAdminLeadFile({
   } catch (error) {
     console.error("Admin lead file event insert failed", error);
   }
+  const id = asString(inserted[0]?.id);
+  if (!id) throw new Error("Missing file ID");
+  return id;
 }
 
 type AdminUploadReceipt = {
@@ -3413,14 +3430,14 @@ export async function prepareAdminLeadFileUploads({
   publicId, files, fileCategory,
 }: {
   publicId: string;
-  files: { name: string; size: number; type: string }[];
+  files: { name: string; size: number; type: string; category?: string }[];
   fileCategory: string;
 }) {
   const { error } = checkUploadBatch(files);
   if (error) throw new Error(error);
   const validated = files.map(file => {
     const fileName = cleanString(file.name, 255) ?? "";
-    const category = validateAdminUploadMetadata({ fileName, fileSize: file.size, fileCategory });
+    const category = validateAdminUploadMetadata({ fileName, fileSize: file.size, fileCategory: file.category ?? fileCategory });
     return { fileName, fileSize: file.size, fileType: cleanString(file.type, 255), category };
   });
   const lead = await getAdminLeadDetails(publicId);
@@ -3520,7 +3537,7 @@ export async function completeAdminLeadFileUpload({
     throw new Error("Uploaded file size does not match");
   }
 
-  await recordAdminLeadFile({
+  const fileId = await recordAdminLeadFile({
     lead,
     fileName: payload.fileName,
     fileType: payload.fileType,
@@ -3531,7 +3548,7 @@ export async function completeAdminLeadFileUpload({
     actor: cleanActorName(actorName),
   });
 
-  return { ok: true as const };
+  return { ok: true as const, fileId };
 }
 
 export async function uploadAdminLeadFile({
@@ -3642,6 +3659,13 @@ export async function deleteAdminLeadFile({
 }
 
 const allowedShareDurations = new Set([1, 3, 7, 14, 30]);
+
+export async function revokeDocumentBundle(publicId: string, id: string) {
+  const lead = await getAdminLeadDetails(publicId);
+  if (!lead || !id) throw new Error("Missing bundle");
+  await updateRows("lead_events", {id, lead_id:lead.id, client_id:lead.client.id, event_type:"document_bundle"},
+    {event_type:"document_bundle_revoked"});
+}
 
 function clientDocumentLabel(fileCategory: string) {
   if (fileCategory === "proposal") {

@@ -1,4 +1,5 @@
 export const maxUploadBytes = 50 * 1024 * 1024;
+export const shareableCategories = ["drawing","layout","photo","technical_task","proposal","contract","invoice","other"];
 export const uploadExtensions = new Set([
   "pdf", "jpg", "jpeg", "png", "webp", "heic", "heif", "doc", "docx",
   "xls", "xlsx", "csv", "dwg", "dxf", "zip", "rar", "txt", "rtf",

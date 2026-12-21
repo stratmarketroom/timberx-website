@@ -10,10 +10,10 @@ import {
 
 import { checkUploadBatch, uploadExtensions } from "@/lib/admin/upload-batch";
 
-const acceptedFileExtensions = Array.from(uploadExtensions, ext => "." + ext).join(",");
+export const acceptedFileExtensions = Array.from(uploadExtensions, ext => "." + ext).join(",");
 const sizeLabel = (bytes: number) => (Math.ceil(bytes / 1048576 * 100) / 100).toLocaleString("uk-UA") + " МБ";
 
-const fileCategories = [
+export const fileCategories = [
   ["drawing", "Креслення"],
   ["layout", "Планування"],
   ["photo", "Фото"],
@@ -24,7 +24,7 @@ const fileCategories = [
   ["other", "Інше"],
 ] as const;
 
-function uploadWithTus({
+export function uploadWithTus({
   file,
   endpoint,
   anonKey,

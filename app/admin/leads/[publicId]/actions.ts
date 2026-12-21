@@ -14,6 +14,7 @@ import {
   linkAdminLeadToLeelooChat,
   prepareAdminLeadFileUploads,
   revokeAdminFileShare,
+  revokeDocumentBundle,
   sendAdminFileShareViaLeeloo,
   sendBusinessLetter,
   syncAdminLeadToLeeloo,
@@ -24,7 +25,7 @@ import {
 
 type PrepareFileUploadInput = {
   publicId: string;
-  files: { name: string; size: number; type: string }[];
+  files: { name: string; size: number; type: string; category?: string }[];
   fileCategory: string;
 };
 
@@ -32,8 +33,15 @@ export async function sendBusinessLetterAction(form: FormData) {
   await requireAdmin();
   const publicId = readPublicId(form);
   const result = await sendBusinessLetter(publicId, form, await getAdminActorName());
-  if (result.results.some(r => r.ok)) revalidatePath(`/admin/leads/${publicId}`);
+  if (form.has("fileId") || result.results.some(r => r.ok)) revalidatePath(`/admin/leads/${publicId}`);
   return result;
+}
+
+export async function revokeBundleAction(form: FormData) {
+  await requireAdmin();
+  const publicId = readPublicId(form);
+  await revokeDocumentBundle(publicId, String(form.get("bundleId") ?? ""));
+  revalidatePath(`/admin/leads/${publicId}`);
 }
 
 function readPublicId(formData: FormData) {
