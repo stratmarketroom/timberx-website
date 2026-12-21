@@ -1,4 +1,5 @@
 import "server-only";
+import { letterFields } from "@/lib/integrations/leeloo-letter";
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
@@ -303,6 +304,61 @@ const allowedAdminFileCategories = new Set([
   "other",
 ]);
 const clientShareFileCategories = new Set(allowedAdminFileCategories);
+
+export async function sendBusinessLetter(publicId: string, form: FormData, actor: string) {
+  const lead = await getAdminLeadDetails(publicId);
+  if (!lead) throw new Error("Missing lead");
+  const selected = [...new Set(form.getAll("recipient"))].map(key =>
+    lead.recipients.find(r => r.email && r.available && r.key === key));
+  const addresses = new Set(selected.map(r => r?.address?.toLowerCase()));
+  if (!selected.length || selected.some(r => !r?.address) || addresses.size !== selected.length) {
+    return { error: "Перевірте одержувачів і оновіть картку.", results: [] };
+  }
+  const subject = String(form.get("subject") ?? "").trim();
+  const body = String(form.get("body") ?? "").trim();
+  const labels = form.getAll("label");
+  const links = form.getAll("url").map((url, i) => ({
+    url: String(url).trim(), label: String(labels[i] ?? "").trim(),
+  })).filter(item => item.url || item.label);
+  for (const id of new Set(form.getAll("share"))) {
+    const file = lead.files.find(f => f.share?.id === id && clientShareFileCategories.has(f.fileCategory));
+    if (!file?.share || !["active", "opened"].includes(file.share.status) ||
+        Date.parse(file.share.expiresAt) <= Date.now()) {
+      return { error: "Посилання на файл застаріло. Оновіть картку.", results: [] };
+    }
+    links.push({ url: file.share.publicUrl, label: file.fileName });
+  }
+  let fields;
+  try {
+    fields = letterFields(subject, body, links);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Перевірте лист.", results: [] };
+  }
+  const results = [];
+  for (const recipient of selected) {
+    if (!recipient?.address) continue;
+    const { address, accountId, personId, key } = recipient;
+    let status = "Не вдалося підготувати лист";
+    try {
+      await updateLeelooPersonCustomFields(personId, fields, { accountId, email: address });
+      status = "Передачу не підтверджено. Перевірте чат перед повтором";
+      await sendLeelooTemplate(accountId, "6b297d11591777fb7bc8b1ca");
+      status = "Передано в Leeloo · доставку не підтверджено";
+    } catch {
+      results.push({ key, address, status, ok: false });
+      continue;
+    }
+    try {
+      await insertAdminEvent({ lead, eventType: "business_letter_sent", metadata: {
+        actor, address, subject, body, links,
+      } });
+    } catch {
+      status += " · не вдалося записати в історію";
+    }
+    results.push({ key, address, status, ok: true });
+  }
+  return { error: "", results };
+}
 
 function encodeStoragePath(path: string) {
   return path.split("/").map(encodeURIComponent).join("/");

@@ -15,6 +15,7 @@ import {
   prepareAdminLeadFileUpload,
   revokeAdminFileShare,
   sendAdminFileShareViaLeeloo,
+  sendBusinessLetter,
   syncAdminLeadToLeeloo,
   updateAdminClientFields,
   updateAdminLeadWorkingFields,
@@ -28,6 +29,14 @@ type PrepareFileUploadInput = {
   fileSize: number;
   fileCategory: string;
 };
+
+export async function sendBusinessLetterAction(form: FormData) {
+  await requireAdmin();
+  const publicId = readPublicId(form);
+  const result = await sendBusinessLetter(publicId, form, await getAdminActorName());
+  if (result.results.some(r => r.ok)) revalidatePath(`/admin/leads/${publicId}`);
+  return result;
+}
 
 function readPublicId(formData: FormData) {
   const publicId = formData.get("publicId");

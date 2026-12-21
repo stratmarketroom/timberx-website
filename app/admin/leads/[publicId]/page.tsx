@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BusinessLetter } from "@/components/admin/business-letter";
 import { DocumentRecipients } from "@/components/admin/document-recipients";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -1272,6 +1273,8 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
 
 function getEventTitle(event: AdminLeadEvent) {
   switch (event.type) {
+    case "business_letter_sent":
+      return "Діловий лист передано в Leeloo";
     case "manual_lead_created":
       return "Заявку створено вручну";
     case "quiz_submitted":
@@ -1423,6 +1426,14 @@ function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
             {event.sourcePage ? (
               <p className="mt-2 break-words text-base leading-6 text-[#6F675E]">{event.sourcePage}</p>
             ) : null}
+            {event.type === "business_letter_sent" && (
+              <details className="mt-2 break-words text-sm">
+                <summary className="cursor-pointer">{String(event.metadata.subject)} · {String(event.metadata.address)}</summary>
+                <p className="my-2 whitespace-pre-wrap">{String(event.metadata.body)}</p>
+                {Array.isArray(event.metadata.links) && event.metadata.links.map((item, index) =>
+                  <p key={index} className="break-all">{item.label} {item.url}</p>)}
+              </details>
+            )}
             {event.type === "leeloo_deal_sync_failed" && typeof event.metadata.error === "string" ? (
               <p className="mt-3 rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold leading-6 text-red-800">
                 {event.metadata.error}
@@ -1851,6 +1862,11 @@ function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integ
           <aside className="space-y-4">
             <section id="communication" className="scroll-mt-5">
               <Panel title="Комунікація">
+                <BusinessLetter publicId={lead.publicId}
+                  recipients={lead.recipients.filter(r => r.email && r.available).map(({key,label}) => ({key,label}))}
+                  files={lead.files.flatMap(f => f.share && ["active","opened"].includes(f.share.status)
+                    ? [{id:f.share.id, name:f.fileName + " · до " + formatDate(f.share.expiresAt)}] : [])}
+                />
                 <LeelooChatPanel lead={lead} />
               </Panel>
             </section>
