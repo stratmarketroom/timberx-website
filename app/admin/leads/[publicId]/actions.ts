@@ -12,7 +12,7 @@ import {
   createAdminFileShare,
   deleteAdminLeadFile,
   linkAdminLeadToLeelooChat,
-  prepareAdminLeadFileUpload,
+  prepareAdminLeadFileUploads,
   revokeAdminFileShare,
   sendAdminFileShareViaLeeloo,
   sendBusinessLetter,
@@ -24,9 +24,7 @@ import {
 
 type PrepareFileUploadInput = {
   publicId: string;
-  fileName: string;
-  fileType: string;
-  fileSize: number;
+  files: { name: string; size: number; type: string }[];
   fileCategory: string;
 };
 
@@ -291,16 +289,19 @@ export async function uploadFileAction(formData: FormData) {
 export async function prepareFileUploadAction(input: PrepareFileUploadInput) {
   await requireAdmin();
 
-  return prepareAdminLeadFileUpload(input);
+  return prepareAdminLeadFileUploads(input);
 }
 
-export async function completeFileUploadAction(receipt: string) {
+export async function completeFileUploadAction(receipt: string, last: boolean) {
   await requireAdmin();
   const actorName = await getAdminActorName();
   const result = await completeAdminLeadFileUpload({ receipt, actorName });
 
-  revalidatePath("/admin/leads");
-  revalidatePath("/admin/leads/[publicId]", "page");
+  // Refresh only after the batch so the first file cannot unmount the upload form.
+  if (last) {
+    revalidatePath("/admin/leads");
+    revalidatePath("/admin/leads/[publicId]", "page");
+  }
 
   return result;
 }

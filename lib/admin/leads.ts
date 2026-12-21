@@ -1,4 +1,5 @@
 import "server-only";
+import { checkUploadBatch, maxUploadBytes, uploadExtensions } from "@/lib/admin/upload-batch";
 import { letterFields } from "@/lib/integrations/leeloo-letter";
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -272,27 +273,6 @@ function getLeadFilesBucket() {
   return process.env.SUPABASE_LEAD_FILES_BUCKET ?? "lead-files";
 }
 
-const maxAdminUploadFileSize = 50 * 1024 * 1024;
-const allowedAdminUploadExtensions = new Set([
-  "pdf",
-  "jpg",
-  "jpeg",
-  "png",
-  "webp",
-  "heic",
-  "heif",
-  "doc",
-  "docx",
-  "xls",
-  "xlsx",
-  "csv",
-  "dwg",
-  "dxf",
-  "zip",
-  "rar",
-  "txt",
-  "rtf",
-]);
 const allowedAdminFileCategories = new Set([
   "drawing",
   "layout",
@@ -3258,13 +3238,13 @@ function validateAdminUploadMetadata({
     throw new Error("File is required");
   }
 
-  if (fileSize > maxAdminUploadFileSize) {
+  if (!Number.isSafeInteger(fileSize) || fileSize > maxUploadBytes) {
     throw new Error("File is too large");
   }
 
   const fileExtension = getFileExtension(fileName);
 
-  if (!fileExtension || !allowedAdminUploadExtensions.has(fileExtension)) {
+  if (!fileExtension || !uploadExtensions.has(fileExtension)) {
     throw new Error("File format is not allowed");
   }
 
@@ -3429,34 +3409,34 @@ function getDirectStorageUrl(supabaseUrl: string) {
   return url.origin;
 }
 
-export async function prepareAdminLeadFileUpload({
-  publicId,
-  fileName,
-  fileType,
-  fileSize,
-  fileCategory,
+export async function prepareAdminLeadFileUploads({
+  publicId, files, fileCategory,
 }: {
   publicId: string;
-  fileName: unknown;
-  fileType: unknown;
-  fileSize: unknown;
-  fileCategory: unknown;
+  files: { name: string; size: number; type: string }[];
+  fileCategory: string;
 }) {
-  const lead = await getAdminLeadDetails(publicId);
-  const cleanFileName = cleanString(fileName, 255) ?? "";
-  const cleanFileType = cleanString(fileType, 255);
-  const numericFileSize = typeof fileSize === "number" ? fileSize : Number(fileSize);
-
-  if (!lead) {
-    throw new Error("Lead not found");
-  }
-
-  const category = validateAdminUploadMetadata({
-    fileName: cleanFileName,
-    fileSize: numericFileSize,
-    fileCategory,
+  const { error } = checkUploadBatch(files);
+  if (error) throw new Error(error);
+  const validated = files.map(file => {
+    const fileName = cleanString(file.name, 255) ?? "";
+    const category = validateAdminUploadMetadata({ fileName, fileSize: file.size, fileCategory });
+    return { fileName, fileSize: file.size, fileType: cleanString(file.type, 255), category };
   });
+  const lead = await getAdminLeadDetails(publicId);
+  if (!lead) throw new Error("Lead not found");
   const bucket = await ensureLeadFilesBucket();
+  const intents = [];
+  for (let i = 0; i < validated.length; i += 5) {
+    intents.push(...await Promise.all(validated.slice(i, i + 5).map(file =>
+      signAdminUpload(lead, bucket, file))));
+  }
+  return intents;
+}
+
+async function signAdminUpload(lead: AdminLeadDetails, bucket: string, {
+  fileName: cleanFileName, fileType: cleanFileType, fileSize: numericFileSize, category,
+}: { fileName: string; fileType: string | null; fileSize: number; category: string }) {
   const safeFileName = sanitizeFileName(cleanFileName);
   const storagePath = `${lead.publicId}/${Date.now()}-${randomBytes(4).toString("hex")}-${safeFileName}`;
   const response = await storageRequest(

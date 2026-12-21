@@ -293,6 +293,8 @@ function savedMessage(value: string | undefined) {
       return "Контакт додано.";
     case "file":
       return "Файл додано.";
+    case "files":
+      return "Вибрані файли додано.";
     case "leeloo":
       return "Чат Leeloo прив'язано до клієнта.";
     case "leeloo_synced":
@@ -405,7 +407,7 @@ function integrationErrorMessage(value: string | undefined) {
 function uploadErrorMessage(value: string | undefined) {
   switch (value) {
     case "too_large":
-      return "Файл завеликий. Зараз можна завантажувати файли до 50 МБ.";
+      return "Ліміт для всіх вибраних файлів разом — 50 МБ. Для більших матеріалів додайте посилання до листа.";
     case "format":
       return "Формат файла не підтримується. Дозволені PDF, зображення, Word, Excel, DWG/DXF, архіви та TXT.";
     case "required":

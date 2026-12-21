@@ -12,7 +12,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
   const [result, setResult] = useState<Awaited<ReturnType<typeof sendBusinessLetterAction>>>();
-  return <details className="mb-4 rounded-xl border border-[#E6DACE] bg-[#FBFAF7] p-4 text-sm">
+  return <details id="business-letter" className="mb-4 scroll-mt-5 rounded-xl border border-[#E6DACE] bg-[#FBFAF7] p-4 text-sm">
     <summary className="cursor-pointer font-bold text-[#A7500B]">Написати лист · Ділове листування</summary>
     {!recipients.length ? <p className="mt-3">Спершу підключіть email клієнта в Leeloo.</p> :
     <form className="mt-4" onSubmit={async event => {
@@ -24,6 +24,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
         setResult({ error: "Виберіть одержувача.", results: [] });
         return;
       }
+      setResult(undefined);
       setBusy(true);
       try {
         const response = await sendBusinessLetterAction(data);
@@ -53,7 +54,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
           <input name="url" aria-label={"Адреса " + (i+1)} type="url" placeholder="https://…" className={input}/>
         </div>)}
         <div className="flex flex-wrap gap-3 font-semibold text-[#A7500B]">
-          {count < 6 && <button type="button" onClick={()=>setCount(count+1)}>+ Додати посилання</button>}
+          {count < 6 && <button type="button" data-add-link onClick={()=>setCount(count+1)}>+ Додати посилання</button>}
           {count > 0 && <button type="button" onClick={()=>setCount(count-1)}>Прибрати останнє</button>}
         </div>
         {files.length > 0 && <details><summary className="cursor-pointer font-semibold">Файли з активним посиланням</summary>
