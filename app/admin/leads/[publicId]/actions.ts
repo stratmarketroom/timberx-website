@@ -75,6 +75,8 @@ function redirectWithSendError(publicId: string, errorCode: string) {
 function getSendErrorCode(error: unknown) {
   const message = error instanceof Error ? error.message.toLowerCase() : "";
 
+  if (message.includes("document recipient")) return "recipient";
+  if (message.includes("batch incomplete")) return "batch";
   if (message.includes("not linked")) return "chat_missing";
   if (message.includes("not active")) return "share_inactive";
   if (message.includes("secure link")) return "link_missing";
@@ -405,14 +407,7 @@ export async function sendFileShareAction(formData: FormData) {
   const actorName = await getAdminActorName();
 
   try {
-    await sendAdminFileShareViaLeeloo({
-      publicId,
-      shareId: formData.get("shareId"),
-      messageText: formData.get("messageText"),
-      emailSubject: formData.get("emailSubject"),
-      actorName,
-      forceResend: formData.get("forceResend") === "1",
-    });
+    await sendAdminFileShareViaLeeloo(publicId, formData, actorName);
   } catch (error) {
     console.error("Admin Leeloo file delivery failed", error);
     redirectWithSendError(publicId, getSendErrorCode(error));

@@ -292,6 +292,7 @@ export async function addLeelooPersonComment(personId: string, comment: string) 
 export async function updateLeelooPersonCustomFields(
   personId: string,
   customFields: LeelooCustomField[],
+  expected?: { accountId: string; email: string },
 ) {
   const normalizedPersonId = personId.trim();
 
@@ -304,6 +305,14 @@ export async function updateLeelooPersonCustomFields(
     {},
     "Leeloo person lookup",
   );
+  if (expected) {
+    const accounts = person.accounts?.filter(account => isLeelooEmailChannel(account.from ?? ""));
+    if ((person.id && person.id !== personId) ||
+        (accounts?.length && !accounts.some(account => account.account_id === expected.accountId)) ||
+        (person.email && person.email.trim().toLowerCase() !== expected.email.toLowerCase())) {
+      throw new Error("Document recipient changed");
+    }
+  }
   const updatedNames = new Set(customFields.map((field) => field.name));
   const preservedFields = (person.custom_fields ?? []).filter((field) => {
     const name = typeof field.name === "string" ? field.name : "";

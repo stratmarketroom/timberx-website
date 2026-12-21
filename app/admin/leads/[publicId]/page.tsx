@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DocumentRecipients } from "@/components/admin/document-recipients";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
@@ -339,6 +340,10 @@ function archiveReasonLabel(value: string | null) {
 
 function sendErrorMessage(value: string | undefined) {
   switch (value) {
+    case "recipient":
+      return "Перевірте актуальний список одержувачів і позначте потрібні канали. Для повторного надсилання потрібне підтвердження.";
+    case "batch":
+      return "Не всі відправлення підтверджено. Перевірте результат для кожного одержувача біля файла.";
     case "chat_missing":
       return "Спочатку прив’яжіть до клієнта конкретний чат Leeloo.";
     case "share_inactive":
@@ -939,6 +944,60 @@ function UploadFileForm({
   );
 }
 
+function DocumentSendPanel({ lead, file, wizard = false }: {
+  lead: AdminLeadDetails;
+  file: AdminLeadDetails["files"][number];
+  wizard?: boolean;
+}) {
+  const share = file.share;
+  if (!share) return null;
+  const proposal = file.fileCategory === "proposal";
+  const choices = lead.recipients.map(({ key, label, email, available, accountId }) => ({
+    key, label, email, available,
+    sent: share.deliveries.some(item => item.accountId === accountId && item.status === "sent"),
+  }));
+  const title = lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : "";
+  const documentName = proposal ? "комерційну пропозицію" : labelFromMap(fileCategoryLabels, file.fileCategory).toLowerCase();
+  const form = (
+    <form action={sendFileShareAction} className="mt-4 grid gap-3">
+      <input type="hidden" name="publicId" value={lead.publicId} />
+      <input type="hidden" name="shareId" value={share.id} />
+      <DocumentRecipients
+        key={share.id + share.deliveries.map(item => item.accountId + item.status + item.sentAt).join()}
+        choices={choices}
+        proposal={proposal}
+        subject={proposal ? `Комерційна пропозиція TimberX${title}` : defaultDocumentEmailSubject(file.fileCategory, lead.projectTitle)}
+        note={proposal ? "" : defaultDocumentEmailNote(file.fileCategory)}
+        message={`Добрий день! Надсилаємо ${documentName} TimberX${title}.\n\nДокумент: ${share.publicUrl}\n\nПосилання дійсне до ${formatDate(share.expiresAt)}.`}
+      />
+    </form>
+  );
+  return (
+    <>
+      {share.deliveries.map(item => (
+        <div key={item.accountId} className={`mt-3 rounded-lg border p-3 text-sm break-words ${item.status === "sent"
+          ? "border-sky-200 bg-sky-50 text-sky-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>
+          <p className="font-bold">{item.recipient}</p>
+          <p>{item.status === "sent" ? "Передано в Leeloo · доставку не підтверджено"
+            : item.status === "queued" ? "Готується до надсилання" : "Не вдалося підтвердити передачу в Leeloo"}</p>
+          <p>{formatDate(item.sentAt ?? item.createdAt)}</p>
+          <p className="mt-2 whitespace-pre-wrap">{item.messageText}</p>
+        </div>
+      ))}
+      {share.delivery?.status === "queued" || (proposal && !wizard) ? null : !choices.length ? (
+        <p>Спочатку прив’яжіть чат Leeloo в блоці «Комунікація».</p>
+      ) : wizard && !share.deliveries.length ? form : (
+        <details className="mt-4 rounded-lg border border-[#F2994A]/35 bg-[#FFF8EF] p-3">
+          <summary className="cursor-pointer text-sm font-bold text-[#A95815]">
+            {share.deliveries.length ? "Надіслати іншому одержувачу або повторити" : "Підготувати до надсилання"}
+          </summary>
+          {form}
+        </details>
+      )}
+    </>
+  );
+}
+
 function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
   const proposalFiles = lead.files
     .filter((file) => file.fileCategory === "proposal")
@@ -950,10 +1009,6 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
   const isSent = delivery?.status === "sent";
   const isQueued = delivery?.status === "queued";
   const currentStep = !selectedFile ? 1 : !shareIsActive ? 2 : !lead.leelooChat ? 3 : isSent || isQueued ? 5 : 4;
-  const clientName = lead.client.name || lead.client.company || lead.publicId;
-  const isEmailChannel = ["email", "sendgrid", "mandrill"].some((value) =>
-    (lead.leelooChat?.channelType ?? "").toLowerCase().includes(value),
-  );
   const steps = ["Файл КП", "Захищене посилання", "Чат Leeloo", "Текст", "Результат"];
 
   return (
@@ -965,12 +1020,12 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
             {isSent ? "КП передано в Leeloo" : `Крок ${currentStep} із 5`}
           </h3>
           <p className="mt-1 max-w-[65ch] text-sm leading-6 text-[#6F675E]">
-            CRM перевірить, що Leeloo зберіг повний текст і захищене посилання, а тоді змінить статус заявки.
+            Виберіть канали одержувачів. Передача в Leeloo не підтверджує доставку клієнту.
           </p>
         </div>
         {isSent ? (
-          <span className="inline-flex min-h-9 items-center self-start rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 text-sm font-bold text-emerald-800">
-            Підтверджено Leeloo
+          <span className="inline-flex min-h-9 items-center self-start rounded-[8px] border border-sky-200 bg-sky-50 px-3 text-sm font-bold text-sky-800">
+            Доставку не підтверджено
           </span>
         ) : null}
       </div>
@@ -1051,127 +1106,8 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
               Перейти до комунікації
             </a>
           </div>
-        ) : isSent ? (
-          <div>
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Одержувач</dt>
-                <dd className="mt-1 text-sm font-bold text-[#25201A]">{clientName}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Канал</dt>
-                <dd className="mt-1 text-sm font-bold text-[#25201A]">Leeloo, {lead.leelooChat.channelType || "підключений чат"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Передано в Leeloo</dt>
-                <dd className="mt-1 text-sm font-bold text-[#25201A]">
-                  {delivery?.sentAt ? formatDate(delivery.sentAt) : "Час уточнюється"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Статус заявки</dt>
-                <dd className="mt-1 text-sm font-bold text-emerald-800">КП відправлено</dd>
-              </div>
-            </dl>
-            <div className="mt-4 rounded-[8px] border border-[#E3DBD0] bg-white px-3 py-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Надіслане повідомлення</p>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#5F5A54]">{delivery?.messageText}</p>
-            </div>
-            <p className="mt-4 text-sm leading-6 text-[#6F675E]">
-              Повідомлення надіслано шаблоном Leeloo. Фактичну доставку email перевіряйте в Leeloo або SendGrid.
-            </p>
-            <form action={sendFileShareAction} className="mt-4">
-              <input type="hidden" name="publicId" value={lead.publicId} />
-              <input type="hidden" name="shareId" value={selectedFile.share?.id} />
-              <input type="hidden" name="messageText" value={isEmailChannel ? "" : delivery?.messageText ?? ""} />
-              {isEmailChannel ? (
-                <>
-                  <input
-                    type="hidden"
-                    name="emailSubject"
-                    value={lead.projectTitle ? `Комерційна пропозиція TimberX щодо проєкту «${lead.projectTitle}»` : "Комерційна пропозиція TimberX"}
-                  />
-                </>
-              ) : null}
-              <input type="hidden" name="forceResend" value="1" />
-              <button type="submit" className="h-10 rounded-[8px] border border-[#F2994A]/55 bg-white px-4 text-sm font-bold text-[#A95815] transition hover:bg-[#FFF0DF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
-                Надіслати повторно
-              </button>
-            </form>
-          </div>
-        ) : isQueued ? (
-          <div className="rounded-[8px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-800" role="status">
-            Повідомлення готується до надсилання. Повторно натискати не потрібно.
-          </div>
         ) : (
-          <form action={sendFileShareAction} className="grid gap-4">
-            <input type="hidden" name="publicId" value={lead.publicId} />
-            <input type="hidden" name="shareId" value={selectedFile.share?.id} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Одержувач</p>
-                <p className="mt-1 text-sm font-bold text-[#25201A]">{clientName}</p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Канал</p>
-                <p className="mt-1 text-sm font-bold text-[#25201A]">Leeloo, {lead.leelooChat.channelType || "підключений чат"}</p>
-              </div>
-            </div>
-            {isEmailChannel ? (
-              <div className="grid gap-4">
-                <label className="block">
-                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Тема листа</span>
-                  <input
-                    name="emailSubject"
-                    required
-                    maxLength={200}
-                    defaultValue={lead.projectTitle ? `Комерційна пропозиція TimberX щодо проєкту «${lead.projectTitle}»` : "Комерційна пропозиція TimberX"}
-                    className="mt-2 h-11 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 text-sm text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Додатковий текст менеджера</span>
-                  <textarea
-                    name="messageText"
-                    rows={4}
-                    maxLength={255}
-                    placeholder="Необов’язково. Наприклад: Вартість вказана за один будинок."
-                    className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
-                  />
-                </label>
-                <div className="rounded-[8px] border border-[#E8D8C5] bg-white px-3 py-3 text-sm leading-6 text-[#6F675E]">
-                  У лист автоматично підставляться посилання на КП, строк його дії та телефон TimberX.
-                </div>
-              </div>
-            ) : (
-              <label className="block">
-                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Повідомлення клієнту</span>
-                <textarea
-                  name="messageText"
-                  required
-                  rows={7}
-                  defaultValue={
-                    delivery?.messageText ||
-                    `Добрий день! Надсилаємо комерційну пропозицію TimberX${lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : ""}.\n\nДокумент: ${selectedFile.share?.publicUrl}\n\nПосилання дійсне до ${formatDate(selectedFile.share!.expiresAt)}.`
-                  }
-                  className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
-                />
-              </label>
-            )}
-            {delivery?.status === "failed" ? (
-              <p className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-3 text-sm font-semibold text-red-700" role="alert">
-                Leeloo не підтвердив попереднє надсилання. Перевірте текст і повторіть, CRM не створить дубль.
-              </p>
-            ) : null}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="max-w-[58ch] text-xs leading-5 text-[#8A8176]">
-                Після надсилання CRM перечитає повідомлення в Leeloo та перевірить, що посилання не обрізалося.
-              </p>
-              <button type="submit" className="h-11 rounded-[8px] bg-[#F2994A] px-5 text-sm font-bold text-[#25170B] transition hover:bg-[#E88935] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
-                Підтвердити й надіслати
-              </button>
-            </div>
-          </form>
+          <DocumentSendPanel lead={lead} file={selectedFile} wizard />
         )}
       </div>
     </section>
@@ -1180,9 +1116,6 @@ function ProposalSendWizard({ lead }: { lead: AdminLeadDetails }) {
 
 function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
   const { files, publicId } = lead;
-  const isEmailChannel = ["email", "sendgrid", "mandrill"].some((value) =>
-    (lead.leelooChat?.channelType ?? "").toLowerCase().includes(value),
-  );
 
   if (!files.length) {
     return (
@@ -1262,122 +1195,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                       Відкриттів: {file.share.openCount}
                       {file.share.lastOpenedAt ? ` · останнє ${formatDate(file.share.lastOpenedAt)}` : ""}
                     </p>
-                    {file.share.delivery?.status === "sent" ? (
-                      <div className="mt-4 rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
-                        <p className="font-bold">Передано в Leeloo</p>
-                        <p className="mt-1">
-                          {file.share.delivery.sentAt
-                            ? formatDate(file.share.delivery.sentAt)
-                            : "Час надсилання уточнюється"}
-                        </p>
-                        <div className="mt-3 border-t border-emerald-200 pt-3">
-                          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                            Надіслане повідомлення
-                          </p>
-                          <p className="mt-2 whitespace-pre-wrap break-words leading-6 text-[#3F5F50]">
-                            {file.share.delivery.messageText}
-                          </p>
-                        </div>
-                      </div>
-                    ) : file.share.delivery?.status === "queued" ? (
-                      <p className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-3 text-sm font-semibold text-amber-800">
-                        Повідомлення готується до надсилання. Повторно натискати не потрібно.
-                      </p>
-                    ) : lead.leelooChat && file.fileCategory !== "proposal" ? (
-                      <details className="mt-4 rounded-[9px] border border-[#F2994A]/35 bg-[#FFF8EF] p-3">
-                        <summary className="cursor-pointer text-sm font-bold text-[#A95815] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]">
-                          {file.share.delivery?.status === "failed"
-                            ? "Повторити надсилання"
-                            : "Підготувати до надсилання"}
-                        </summary>
-                        <form action={sendFileShareAction} className="mt-4 grid gap-3 border-t border-[#E8D8C5] pt-4">
-                          <input type="hidden" name="publicId" value={publicId} />
-                          <input type="hidden" name="shareId" value={file.share.id} />
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <div>
-                              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Одержувач</p>
-                              <p className="mt-1 text-sm font-bold text-[#25201A]">
-                                {lead.client.name || lead.client.company || lead.publicId}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">Канал</p>
-                              <p className="mt-1 text-sm font-bold text-[#25201A]">
-                                Leeloo, {lead.leelooChat.channelType || "підключений чат"}
-                              </p>
-                            </div>
-                          </div>
-                          {isEmailChannel ? (
-                            <div className="grid gap-3">
-                              <label className="block">
-                                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">
-                                  Тема листа
-                                </span>
-                                <input
-                                  name="emailSubject"
-                                  required
-                                  maxLength={200}
-                                  defaultValue={defaultDocumentEmailSubject(file.fileCategory, lead.projectTitle)}
-                                  className="mt-2 h-11 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 text-sm text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
-                                />
-                              </label>
-                              <label className="block">
-                                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">
-                                  Текст менеджера
-                                </span>
-                                <textarea
-                                  name="messageText"
-                                  required
-                                  rows={4}
-                                  maxLength={255}
-                                  defaultValue={defaultDocumentEmailNote(file.fileCategory)}
-                                  className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
-                                />
-                              </label>
-                              <p className="text-xs leading-5 text-[#8A8176]">
-                                Посилання, строк його дії та підпис TimberX додасть універсальний шаблон Leeloo.
-                              </p>
-                            </div>
-                          ) : (
-                            <label className="block">
-                              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8176]">
-                                Повідомлення клієнту
-                              </span>
-                              <textarea
-                                name="messageText"
-                                required
-                                rows={7}
-                                defaultValue={
-                                  file.share.delivery?.messageText ||
-                                  `Добрий день! Надсилаємо ${labelFromMap(fileCategoryLabels, file.fileCategory).toLowerCase()} TimberX${lead.projectTitle ? ` щодо проєкту «${lead.projectTitle}»` : ""}.\n\nДокумент: ${file.share.publicUrl}\n\nПосилання дійсне до ${formatDate(file.share.expiresAt)}.`
-                                }
-                                className="mt-2 w-full rounded-[9px] border border-[#D8CFC2] bg-white px-3 py-3 text-sm leading-6 text-[#25201A] outline-none transition focus:border-[#F2994A]/70"
-                              />
-                            </label>
-                          )}
-                          {file.share.delivery?.status === "failed" ? (
-                            <p className="text-sm font-semibold text-red-700">
-                              Попередня спроба не вдалася. Перевірте текст і повторіть.
-                            </p>
-                          ) : null}
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="max-w-[52ch] text-xs leading-5 text-[#8A8176]">
-                              Повідомлення буде надіслано тільки після натискання кнопки підтвердження.
-                            </p>
-                            <button
-                              type="submit"
-                              className="h-11 rounded-[8px] bg-[#F2994A] px-4 text-sm font-bold text-[#25170B] transition hover:bg-[#E88935] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
-                            >
-                              Підтвердити й надіслати
-                            </button>
-                          </div>
-                        </form>
-                      </details>
-                    ) : (
-                      <p className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-3 text-sm font-semibold text-amber-800">
-                        Щоб надіслати документ, спочатку прив’яжіть чат Leeloo у блоці «Комунікація».
-                      </p>
-                    )}
+                    <DocumentSendPanel lead={lead} file={file} />
                   </>
                 ) : null}
               </div>
@@ -1983,7 +1801,7 @@ function LeadDetail({ lead, saved, archiveError, archiveOpen, uploadError, integ
         <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.38fr)]">
           <div className="space-y-4">
             {message ? (
-              <section className={`rounded-[10px] px-4 py-3 text-base font-semibold ${saved === "archived_sync_failed" ? "border border-amber-300 bg-amber-50 text-amber-800" : "border border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+              <section className={`rounded-[10px] px-4 py-3 text-base font-semibold ${saved === "archived_sync_failed" ? "border border-amber-300 bg-amber-50 text-amber-800" : saved === "file_sent" ? "border border-sky-200 bg-sky-50 text-sky-900" : "border border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
                 {message}
               </section>
             ) : null}

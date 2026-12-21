@@ -160,9 +160,67 @@ export type AdminFileShare = {
   createdAt: string;
   createdBy: string;
   delivery: AdminFileDelivery | null;
+  deliveries: AdminFileDelivery[];
 };
 
+export type DocumentRecipient = {
+  address: string | null;
+  key: string;
+  accountId: string;
+  personId: string;
+  channelType: string;
+  label: string;
+  email: boolean;
+  available: boolean;
+};
+
+async function documentRecipients(rows: SupabaseRow[]): Promise<DocumentRecipient[]> {
+  const result = await Promise.all(rows.map(async (row) => {
+    const accountId = asString(row.account_id);
+    const personId = asString(row.person_id);
+    const channelType = asString(row.channel_type);
+    if (!accountId || !personId || !channelType) return null;
+    const email = isLeelooEmailChannel(channelType);
+    const name = asString(row.display_name);
+    let address: string | null = null;
+    try {
+      const [event] = await selectRows("integration_webhook_events", new URLSearchParams({
+        select: "payload",
+        provider: "eq.leeloo",
+        "payload->data->>account_id": `eq.${accountId}`,
+        [email ? "payload->data->>email" : "payload->data->>username"]: "not.is.null",
+        order: "created_at.desc",
+        limit: "1",
+      }));
+      const data = asRecord(asRecord(event?.payload)?.data);
+      if (data && (!data.person_id || data.person_id === personId)) {
+        const username = asString(data.username);
+        address = email ? asString(data.email)?.trim() || null : username ? "@" + username.replace(/^@/, "") : null;
+      }
+      // Manually linked email channels may not have a subscription event.
+      if (email && !address && isLeelooConfigured()) {
+        const person = await getLeelooPersonByAccountId(accountId);
+        const accounts = person.accounts?.filter(a => isLeelooEmailChannel(a.from ?? ""));
+        if (person.id === personId && accounts?.length === 1 && accounts[0].account_id === accountId) {
+          address = person.email?.trim() || null;
+        }
+      }
+    } catch {
+      console.warn("Could not resolve document recipient", accountId.slice(-6));
+    }
+    const available = !email || Boolean(address && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address));
+    const label = [email ? "Email" : channelType, address || (email ? "Адресу не підтверджено" : null),
+      name, !email ? "чат …" + accountId.slice(-6) : null].filter(Boolean).join(" · ");
+    const key = createHash("sha256").update(JSON.stringify([accountId, personId, channelType, label])).digest("hex");
+    return { key, accountId, personId, channelType, label, email, available, address };
+  }));
+  return result.filter((item): item is DocumentRecipient => item !== null)
+    .sort((a, b) => a.label.localeCompare(b.label, "uk"));
+}
+
 export type AdminFileDelivery = {
+  accountId: string;
+  recipient: string;
   id: string;
   status: "queued" | "sent" | "failed";
   messageText: string;
@@ -173,6 +231,7 @@ export type AdminFileDelivery = {
 };
 
 export type AdminLeadDetails = AdminLead & {
+  recipients: DocumentRecipient[];
   events: AdminLeadEvent[];
   chatMessages: AdminChatMessage[];
   files: AdminLeadFile[];
@@ -697,7 +756,7 @@ function normalizeFile(row: SupabaseRow): AdminLeadFile | null {
 
 function normalizeAdminFileShare(
   row: SupabaseRow | undefined,
-  deliveryRow?: SupabaseRow,
+  deliveries: AdminFileDelivery[],
 ): AdminFileShare | null {
   if (!row) {
     return null;
@@ -733,7 +792,9 @@ function normalizeAdminFileShare(
     lastOpenedAt: asString(row.last_opened_at),
     createdAt,
     createdBy,
-    delivery: normalizeAdminFileDelivery(deliveryRow),
+    delivery: deliveries.find(item => item.status === "queued") ??
+      deliveries.find(item => item.status === "sent") ?? deliveries[0] ?? null,
+    deliveries,
   };
 }
 
@@ -760,6 +821,8 @@ function normalizeAdminFileDelivery(row: SupabaseRow | undefined): AdminFileDeli
     id,
     status,
     messageText,
+    accountId: asString(row.account_id) ?? "",
+    recipient: asString(row.recipient) ?? "Одержувача не встановлено",
     attemptCount: asNumber(row.attempt_count) ?? 1,
     lastError: asString(row.last_error),
     sentAt: asString(row.sent_at),
@@ -1311,6 +1374,7 @@ export async function getAdminLeadDetails(publicId: string) {
     leelooRows,
     shareRows,
     deliveryRows,
+    deliveryEvents,
   ] = await Promise.all([
     selectRows(
       "client_contacts",
@@ -1357,7 +1421,6 @@ export async function getAdminLeadDetails(publicId: string) {
           "account_id,person_id,channel_type,display_name,last_synced_at,last_seen_at,is_primary,updated_at",
         client_id: `eq.${clientId}`,
         order: "is_primary.desc,updated_at.desc",
-        limit: "1",
       }),
     ),
     selectRows(
@@ -1373,8 +1436,17 @@ export async function getAdminLeadDetails(publicId: string) {
       "lead_file_deliveries",
       new URLSearchParams({
         select:
-          "id,share_id,status,message_text,attempt_count,last_error,sent_at,created_at",
+          "id,share_id,account_id,status,message_text,attempt_count,last_error,sent_at,created_at",
         lead_id: `eq.${id}`,
+        order: "created_at.desc",
+      }),
+    ),
+    selectRows(
+      "lead_events",
+      new URLSearchParams({
+        select: "id,event_type,metadata,created_at",
+        lead_id: `eq.${id}`,
+        event_type: "in.(file_sent_via_leeloo,file_delivery_failed)",
         order: "created_at.desc",
       }),
     ),
@@ -1408,14 +1480,35 @@ export async function getAdminLeadDetails(publicId: string) {
     }
   }
 
-  const deliveryByShare = new Map<string, SupabaseRow>();
-
-  for (const deliveryRow of deliveryRows) {
-    const shareId = asString(deliveryRow.share_id);
-
-    if (shareId && !deliveryByShare.has(shareId)) {
-      deliveryByShare.set(shareId, deliveryRow);
-    }
+  const recipients = await documentRecipients(leelooRows);
+  // One delivery row per share serializes attempts. Events preserve each recipient's result.
+  const byShare = new Map<string, Map<string, AdminFileDelivery>>();
+  function remember(row: SupabaseRow) {
+    const shareId = asString(row.share_id);
+    const accountId = asString(row.account_id);
+    if (!shareId || !accountId) return;
+    const history = byShare.get(shareId) ?? new Map<string, AdminFileDelivery>();
+    if (history.has(accountId)) return;
+    const recipient = asString(row.recipient) ?? recipients.find(item => item.accountId === accountId)?.label;
+    const delivery = normalizeAdminFileDelivery({ ...row, recipient });
+    if (delivery) history.set(accountId, delivery);
+    byShare.set(shareId, history);
+  }
+  for (const row of deliveryRows) {
+    const last = deliveryEvents.map(event => asRecord(event.metadata)).find(meta =>
+      meta?.share_id === row.share_id && meta?.account_id === row.account_id);
+    remember({ ...row, recipient: last?.recipient });
+  }
+  for (const event of deliveryEvents) {
+    const meta = asRecord(event.metadata);
+    const sent = event.event_type === "file_sent_via_leeloo";
+    remember({
+      ...meta, id: event.id, created_at: event.created_at,
+      sent_at: sent ? event.created_at : null, status: sent ? "sent" : "failed",
+      message_text: meta?.message_text ?? "Текст попередньої спроби не збережено",
+    });
+    const previous = asRecord(meta?.previous_delivery);
+    if (previous) remember(previous);
   }
 
   const filesWithUrls = await Promise.all(
@@ -1427,7 +1520,7 @@ export async function getAdminLeadDetails(publicId: string) {
         const shareId = asString(shareRow?.id);
         return normalizeAdminFileShare(
           shareRow,
-          shareId ? deliveryByShare.get(shareId) : undefined,
+          Array.from(byShare.get(shareId ?? "")?.values() ?? []),
         );
       })(),
     })),
@@ -1512,6 +1605,7 @@ export async function getAdminLeadDetails(publicId: string) {
     lastMessageAt,
     files: filesWithUrls,
     leelooChat,
+    recipients,
     unresolvedLeelooMessages: [],
   } satisfies AdminLeadDetails;
 }
@@ -3680,8 +3774,46 @@ export async function revokeAdminFileShare({
   return { revoked: true };
 }
 
-export async function sendAdminFileShareViaLeeloo({
+export async function sendAdminFileShareViaLeeloo(publicId: string, form: FormData, actorName: string | null) {
+  const keys = [...new Set(form.getAll("recipientKey"))];
+  const lead = await getAdminLeadDetails(publicId);
+  const shareId = form.get("shareId");
+  const share = lead?.files.find(file => file.share?.id === shareId)?.share;
+  if (!lead || !share || !keys.length) throw new Error("Document recipient missing or changed");
+  const selected = keys.map(key => {
+    const recipient = lead.recipients.find(item => item.available && item.key === key);
+    if (!recipient) throw new Error("Document recipient missing or changed");
+    const previous = share.deliveries.find(item => item.accountId === recipient.accountId);
+    if (previous?.status === "sent" && !form.getAll("confirmResend").includes(key)) {
+      throw new Error("Document recipient already sent");
+    }
+    return recipient;
+  });
+  const emails = selected.filter(item => item.email).map(item => item.address?.toLowerCase());
+  if (new Set(emails).size !== emails.length) throw new Error("Document recipient duplicated");
+  const errors: unknown[] = [];
+  for (const recipient of selected) {
+    try {
+      const result = await sendToRecipient({
+        publicId, shareId, actorName, recipientKey: recipient.key,
+        messageText: form.get(recipient.email ? "emailNote" : "messageText"),
+        emailSubject: form.get("emailSubject"),
+        forceResend: form.getAll("confirmResend").includes(recipient.key),
+      });
+      if (result.duplicate) throw new Error("Document recipient busy");
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length) {
+    if (selected.length === 1) throw errors[0];
+    throw new Error("Batch incomplete");
+  }
+}
+
+async function sendToRecipient({
   publicId,
+  recipientKey,
   shareId,
   messageText,
   emailSubject,
@@ -3689,6 +3821,7 @@ export async function sendAdminFileShareViaLeeloo({
   forceResend = false,
 }: {
   publicId: string;
+  recipientKey: unknown;
   shareId: unknown;
   messageText: unknown;
   emailSubject?: unknown;
@@ -3709,9 +3842,8 @@ export async function sendAdminFileShareViaLeeloo({
     throw new Error("Share is required");
   }
 
-  if (!lead.leelooChat) {
-    throw new Error("Leeloo chat is not linked");
-  }
+  const recipient = lead.recipients.find(item => item.available && item.key === recipientKey);
+  if (!recipient) throw new Error("Document recipient missing or changed");
 
   const file = lead.files.find((item) => item.share?.id === cleanShareId);
 
@@ -3729,7 +3861,7 @@ export async function sendAdminFileShareViaLeeloo({
 
   const secureDocumentPath = new URL(file.share.publicUrl).pathname;
 
-  const isEmailChannel = isLeelooEmailChannel(lead.leelooChat.channelType);
+  const isEmailChannel = isLeelooEmailChannel(recipient.channelType);
   const cleanEmailSubject =
     submittedEmailSubject ?? defaultClientDocumentSubject(file.fileCategory, lead.projectTitle);
 
@@ -3737,20 +3869,17 @@ export async function sendAdminFileShareViaLeeloo({
     throw new Error("Message must include the secure link");
   }
 
-  const emailContact = lead.contacts.find(
-    (contact) => contact.type === "email" && contact.isPrimary,
-  ) ?? lead.contacts.find((contact) => contact.type === "email");
   const deliverySummary = isEmailChannel
     ? `${cleanEmailSubject}\n${cleanMessage ? `${cleanMessage}\n` : ""}${file.share.publicUrl}`
     : cleanMessage;
 
   const idempotencyKey = createHash("sha256")
-    .update(`${file.share.id}:${lead.leelooChat.accountId}:${deliverySummary}`)
+    .update(`${file.share.id}:${recipient.accountId}:${deliverySummary}`)
     .digest("hex");
   const existingRows = await selectRows(
     "lead_file_deliveries",
     new URLSearchParams({
-      select: "id,status,attempt_count",
+      select: "id,status,attempt_count,account_id",
       share_id: `eq.${file.share.id}`,
       limit: "1",
     }),
@@ -3758,8 +3887,25 @@ export async function sendAdminFileShareViaLeeloo({
   const existing = existingRows[0];
   let deliveryId = asString(existing?.id);
   const existingStatus = asString(existing?.status);
+  const lastAttempt = file.share.deliveries[0];
+  if (existing && (existing.account_id !== lastAttempt?.accountId ||
+      existing.attempt_count !== lastAttempt.attemptCount || existingStatus !== lastAttempt.status)) {
+    throw new Error("Document recipient busy");
+  }
 
-  if (deliveryId && existingStatus === "sent" && !forceResend) {
+  const previous = file.share.deliveries.find(item => item.accountId === recipient.accountId);
+  // Before multi-recipient sending, only the mutable delivery row held the text.
+  const previousDelivery = lastAttempt && lastAttempt.accountId !== recipient.accountId ? {
+    id: lastAttempt.id,
+    share_id: file.share.id,
+    account_id: lastAttempt.accountId,
+    recipient: lastAttempt.recipient,
+    status: lastAttempt.status,
+    message_text: lastAttempt.messageText,
+    sent_at: lastAttempt.sentAt,
+    created_at: lastAttempt.createdAt,
+  } : undefined;
+  if (previous?.status === "sent" && !forceResend) {
     return { status: existingStatus, duplicate: true };
   }
 
@@ -3768,11 +3914,12 @@ export async function sendAdminFileShareViaLeeloo({
   }
 
   if (deliveryId) {
-    await updateRows(
+    const claimed = await updateRows(
       "lead_file_deliveries",
-      { id: deliveryId },
+      { id: deliveryId, status: String(existingStatus), attempt_count: String(existing?.attempt_count) },
       {
-        account_id: lead.leelooChat.accountId,
+        sent_at: null,
+        account_id: recipient.accountId,
         message_text: deliverySummary,
         idempotency_key: idempotencyKey,
         status: "queued",
@@ -3781,6 +3928,7 @@ export async function sendAdminFileShareViaLeeloo({
         created_by: actor,
       },
     );
+    if (!claimed.length) throw new Error("Document recipient busy");
   } else {
     try {
       const inserted = await insertRows("lead_file_deliveries", {
@@ -3789,7 +3937,7 @@ export async function sendAdminFileShareViaLeeloo({
         file_id: file.id,
         share_id: file.share.id,
         provider: "leeloo",
-        account_id: lead.leelooChat.accountId,
+        account_id: recipient.accountId,
         message_text: deliverySummary,
         idempotency_key: idempotencyKey,
         status: "queued",
@@ -3822,14 +3970,10 @@ export async function sendAdminFileShareViaLeeloo({
     throw new Error("Delivery insert failed");
   }
 
-  const outgoingMessage = prepareLeelooMessageText(deliverySummary, lead.leelooChat.channelType);
+  const outgoingMessage = prepareLeelooMessageText(deliverySummary, recipient.channelType);
 
   try {
     if (isEmailChannel) {
-      if (!emailContact?.value) {
-        throw new Error("Client email is required");
-      }
-
       if (cleanMessage.length > 255) {
         throw new Error("Email manager note must be 255 characters or fewer");
       }
@@ -3846,7 +3990,7 @@ export async function sendAdminFileShareViaLeeloo({
           : timberxDocumentTemplateId;
 
       await updateLeelooPersonCustomFields(
-        lead.leelooChat.personId,
+        recipient.personId,
         [
           { type: "KEYWORD", name: "tx_proposal_subject", value: cleanEmailSubject },
           {
@@ -3857,13 +4001,14 @@ export async function sendAdminFileShareViaLeeloo({
           { type: "KEYWORD", name: "tx_proposal_url", value: file.share.publicUrl },
           { type: "KEYWORD", name: "tx_proposal_expires", value: proposalExpires },
         ],
+        { accountId: recipient.accountId, email: recipient.address ?? "" },
       );
-      await sendLeelooTemplate(lead.leelooChat.accountId, templateId);
+      await sendLeelooTemplate(recipient.accountId, templateId);
     } else {
       const sentAfter = new Date(Date.now() - 5_000);
-      await sendLeelooMessage(lead.leelooChat.accountId, outgoingMessage);
+      await sendLeelooMessage(recipient.accountId, outgoingMessage);
       const linkWasPreserved = await waitForLeelooMessagePath(
-        lead.leelooChat.accountId,
+        recipient.accountId,
         secureDocumentPath,
         sentAfter,
       );
@@ -3888,6 +4033,10 @@ export async function sendAdminFileShareViaLeeloo({
         file_name: file.fileName,
         share_id: file.share.id,
         provider: "leeloo",
+        recipient: recipient.label,
+        account_id: recipient.accountId,
+        previous_delivery: previousDelivery,
+        message_text: outgoingMessage,
         actor,
       },
     });
@@ -3914,7 +4063,10 @@ export async function sendAdminFileShareViaLeeloo({
       file_category: file.fileCategory,
       share_id: file.share.id,
       provider: "leeloo",
-      account_id: lead.leelooChat.accountId,
+      account_id: recipient.accountId,
+      recipient: recipient.label,
+      previous_delivery: previousDelivery,
+      message_text: outgoingMessage,
       actor,
     },
   });
