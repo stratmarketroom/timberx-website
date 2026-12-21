@@ -97,7 +97,8 @@ export async function GET(request: Request, context: {params: Promise<{token:str
       const label = size >= 1048576 ? (size/1048576).toFixed(1)+" МБ" : Math.ceil(size/1024)+" КБ";
       return `<a class="file" href="?file=${i}"><span>${escape(file.file_name)}<small>${label}</small></span><b>Завантажити</b></a>`;
     }).join("");
-    return page(`<h1>Ваші документи</h1><p>Доступ до ${expires.toLocaleString("uk-UA",{timeZone:"Europe/Kyiv",dateStyle:"short",timeStyle:"short"})} за Києвом</p>${rows}`);
+    const notice = files.size < ids.length ? `<p>Доступно файлів — ${files.size} із ${ids.length}. Зверніться до менеджера TimberX за повним комплектом.</p>` : "";
+    return page(`<h1>Ваші документи</h1><p>Доступ до ${expires.toLocaleString("uk-UA",{timeZone:"Europe/Kyiv",dateStyle:"short",timeStyle:"short"})} за Києвом</p>${notice}${rows}`);
   } catch {
     return page("<h1>Спробуйте ще раз за кілька хвилин</h1>",503);
   }

@@ -140,6 +140,9 @@ async function insertClientContact({
   isPrimary: boolean;
 }) {
   try {
+    const primary = isPrimary && await selectSupabaseRows({
+      table:"client_contacts",select:"id",filters:{client_id:clientId,contact_type:contactType,is_primary:true},limit:1,
+    });
     await insertSupabaseRow({
       table: "client_contacts",
       payload: {
@@ -147,7 +150,7 @@ async function insertClientContact({
         contact_type: contactType,
         contact_value: contactValue,
         label,
-        is_primary: isPrimary,
+        is_primary: primary && primary.length===0,
       },
     });
   } catch (error) {

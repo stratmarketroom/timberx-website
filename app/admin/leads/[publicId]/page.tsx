@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { BusinessLetter } from "@/components/admin/business-letter";
 import { FileBundle } from "@/components/admin/file-bundle";
+import { FileGuard } from "@/components/admin/file-guard";
+import { ContactLetter } from "@/components/admin/contact-letter";
+import { editContactAction } from "./actions";
+import { bundleMembers, contactKey, contactTitle, primaryConflicts } from "@/lib/admin/working-card";
 import { shareableCategories } from "@/lib/admin/upload-batch";
 import { revokeBundleAction } from "./actions";
 import { DocumentRecipients } from "@/components/admin/document-recipients";
@@ -23,7 +27,6 @@ import { loginAdmin, logoutAdmin, setLeadArchivedAction } from "../actions";
 import {
   addContactAction,
   createFileShareAction,
-  deleteFileAction,
   addNoteAction,
   updateClientAction,
   updateLeadAction,
@@ -451,9 +454,6 @@ function getContactHref(contact: AdminContact) {
     return `https://wa.me/${contact.value.replace(/\D/g, "")}`;
   }
 
-  if (contact.type === "email") {
-    return `mailto:${contact.value}`;
-  }
 
   return null;
 }
@@ -641,46 +641,69 @@ const selectClass =
 const submitClass =
   "h-14 rounded-[9px] bg-[#F2994A] px-6 text-lg font-bold text-[#25170B] transition hover:bg-[#de8232]";
 
-function ContactPanel({ contacts }: { contacts: AdminContact[] }) {
-  if (!contacts.length) {
-    return <p className="text-lg text-[#6F675E]">Контактів поки немає.</p>;
-  }
-
-  return (
-    <div className="space-y-3">
-      {contacts.map((contact) => {
-        const href = getContactHref(contact);
-        const label = contactActionLabel(contact);
-        const content = (
-          <>
-            <span>{contact.type}</span>
-            <span className="text-[#25201A]">{contact.value}</span>
-            {contact.isPrimary ? <span className="text-[#A95815]">основний</span> : null}
-          </>
-        );
-
-        return href ? (
-          <a
-            key={contact.id}
-            href={href}
-            className="grid gap-1 rounded-[9px] border border-[#E3DBD0] bg-[#FBFAF7] px-4 py-3 text-lg font-semibold text-[#6F675E] transition hover:border-[#F2994A]/55 hover:text-[#A95815]"
-          >
-            {content}
-            <span className="mt-1 inline-flex w-fit rounded-[8px] border border-[#F2994A]/35 bg-white px-3 py-1 text-sm font-bold text-[#A95815]">
-              {label}
-            </span>
-          </a>
-        ) : (
-          <div
-            key={contact.id}
-            className="grid gap-1 rounded-[9px] border border-[#E3DBD0] bg-[#FBFAF7] px-4 py-3 text-lg font-semibold text-[#6F675E]"
-          >
-            {content}
-          </div>
-        );
-      })}
-    </div>
-  );
+function ContactPanel({lead,saved}:{lead:AdminLeadDetails;saved?:string}) {
+  const {publicId,contacts,recipients}=lead;
+  const conflicts=primaryConflicts(contacts);
+  const names:Record<string,string>={email:"Email",phone:"Телефон",telegram:"Telegram",viber:"Viber",whatsapp:"WhatsApp"};
+  const emails=recipients.filter(r=>r.email && r.available && r.address);
+  const matched=(value:string)=>emails.filter(r=>contactKey("email",r.address!)===contactKey("email",value));
+  const types=[...new Set(["phone","email",...contacts.map(c=>c.type)])];
+  return <section id="contacts" className="scroll-mt-5 space-y-4 text-sm">
+    {saved==="duplicate" && <p role="alert">Цей контакт уже зареєстровано. Перевірте наявні контакти перед додаванням.</p>}
+    {saved==="invalid" && <p role="alert">Перевірте формат адреси або номера з кодом країни.</p>}
+    {saved==="contact" && <p role="status">Контакт додано.</p>}
+    {!contacts.length && !emails.length && <p>Контактів поки немає.</p>}
+    {types.map(type=>{
+      const group=contacts.filter(c=>c.type===type);
+      const extra=type==="email"?emails.filter(r=>!group.some(c=>matched(c.value).includes(r))):[];
+      if(!group.length && !extra.length) return null;
+      return <section key={type} className="space-y-2">
+        <h3 className="font-bold">{names[type]??type}</h3>
+        {conflicts.has(type) && <p className="rounded-lg bg-amber-50 p-2 text-amber-900">Кілька основних контактів. Оберіть один для цього каналу клієнта.</p>}
+        {group.map(c=>{
+          const href=getContactHref(c);
+          const title=contactTitle(c.label);
+          const routes=type==="email"?matched(c.value):[];
+          const main=c.isPrimary && !conflicts.has(type);
+          return <article key={c.id} className="space-y-2 rounded-lg border border-[#E3DBD0] bg-[#FBFAF7] p-3">
+            {title && <div className="break-words font-bold">{title}</div>}
+            <div className="break-all text-base font-semibold">{c.value}</div>
+            {main && <strong className="text-green-800">Основний</strong>}
+            {type==="email" && !routes.length && <p>Лише CRM · немає підтвердженого каналу email у Leeloo</p>}
+            {routes.map(r=><div key={r.key} className="space-y-1">
+              <p className="break-all text-stone-700">Leeloo · {r.label}</p>
+              <ContactLetter publicId={publicId} recipient={r.key}/>
+            </div>)}
+            {href && <a className="block font-bold text-[#954605]" href={href}>{contactActionLabel(c)}</a>}
+            {!main && <form action={editContactAction}>
+              <input type="hidden" name="publicId" value={publicId}/>
+              <input type="hidden" name="contactId" value={c.id}/>
+              <button name="operation" value="primary" className="py-1 font-semibold text-[#954605]">Зробити основним</button>
+            </form>}
+            <details><summary className="cursor-pointer">Ім’я та роль</summary>
+              <form action={editContactAction} className="mt-2 grid gap-2">
+                <input type="hidden" name="publicId" value={publicId}/>
+                <input type="hidden" name="contactId" value={c.id}/>
+                <input name="label" aria-label="Ім’я та роль" defaultValue={title} placeholder="Олена · бухгалтер" maxLength={180} className="min-w-0 rounded-lg border bg-white p-2"/>
+                <button name="operation" value="label" className="rounded-lg border bg-white p-2">Зберегти підпис</button>
+              </form>
+            </details>
+          </article>;
+        })}
+        {extra.map(r=><article key={r.key} className="space-y-2 rounded-lg border border-orange-200 p-3">
+          <strong>Leeloo · ще не додано до контактів CRM</strong>
+          <p className="break-all">{r.label}</p>
+          <ContactLetter publicId={publicId} recipient={r.key}/>
+          <form action={addContactAction}>
+            <input type="hidden" name="publicId" value={publicId}/>
+            <input type="hidden" name="contactType" value="email"/>
+            <input type="hidden" name="contactValue" value={r.address!}/>
+            <button className="py-1 font-bold text-[#954605]">Додати до контактів CRM</button>
+          </form>
+        </article>)}
+      </section>;
+    })}
+  </section>;
 }
 
 function LeadEditForm({ lead }: { lead: AdminLeadDetails }) {
@@ -877,10 +900,10 @@ function AddContactForm({ publicId }: { publicId: string }) {
           className={inputClass}
         />
       </div>
-      <input name="label" placeholder="Підпис контакту" className={inputClass} />
+      <input name="label" aria-label="Ім’я та роль" placeholder="Ім’я та роль, наприклад Олена · бухгалтер" maxLength={180} className={inputClass} />
       <label className="flex items-center gap-2 text-lg font-semibold text-[#5F5A54]">
         <input name="isPrimary" type="checkbox" className="h-5 w-5 accent-[#F2994A]" />
-        Основний контакт
+        Зробити основним для цього каналу замість попереднього
       </label>
       <div className="flex justify-end">
         <button type="submit" className={submitClass}>
@@ -1253,16 +1276,7 @@ function FilesPanel({ lead }: { lead: AdminLeadDetails }) {
                     Відкрити
                   </a>
                 ) : null}
-                <form action={deleteFileAction}>
-                  <input type="hidden" name="publicId" value={publicId} />
-                  <input type="hidden" name="fileId" value={file.id} />
-                  <button
-                    type="submit"
-                    className="h-10 rounded-[8px] border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 transition hover:bg-red-100"
-                  >
-                    Видалити
-                  </button>
-                </form>
+                <FileGuard publicId={publicId} id={file.id} name={file.fileName} protection={lead.fileProtection[file.id]} />
               </div>
             </div>
           </div>
@@ -1298,6 +1312,8 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Заявку приєднано до наявного клієнта";
     case "client_merged":
       return "Картки клієнта об’єднано";
+    case "contact_label_changed": return "Оновлено підпис контакту";
+    case "contact_primary_changed": return "Змінено основний контакт";
     case "contact_added":
       return "Додано контакт";
     case "file_uploaded":
@@ -1397,7 +1413,8 @@ function SourcePanel({ lead }: { lead: AdminLeadDetails }) {
   );
 }
 
-function SentEmails({ emails }: { emails: AdminLeadEvent[] }) {
+function SentEmails({ lead }: { lead: AdminLeadDetails }) {
+  const emails = lead.sentEmails;
   if (!emails.length) return null;
   function letter(event: AdminLeadEvent, latest: boolean) {
     const m = event.metadata;
@@ -1406,8 +1423,15 @@ function SentEmails({ emails }: { emails: AdminLeadEvent[] }) {
     const subject = document ? (!m.text_only && lines.length > 1 ? lines.shift() : "Повідомлення") : String(m.subject || "Лист");
     const body = document ? lines.join("\n") : String(m.body ?? "");
     const names = document ? (m.text_only ? [] : [m.file_name]) : m.files;
+    const links = Array.isArray(m.links) ? m.links : [];
+    const bundle = lead.bundles.find(b=>links.some(l=>l.url===b.metadata.url));
+    const members = bundle ? bundleMembers(bundle.metadata) : [];
+    const missing = members.filter(f=>!lead.files.some(file=>file.id===f.id && shareableCategories.includes(file.fileCategory)));
     const heading = <>
       <span className="block font-bold text-[#25201A]">{subject}</span>
+      {bundle && (bundle.type==="document_bundle_revoked" ? <strong>Доступ відкликано</strong> :
+        Date.parse(String(bundle.metadata.expiresAt))<=new Date().getTime() ? <strong>Строк доступу минув</strong> :
+        missing.length>0 && <strong className="block text-red-800">Доступно {members.length-missing.length} із {members.length}. Бракує файлів — {missing.map(f=>f.name).join(", ")}</strong>)}
       <span className="block text-sm">Кому — {String(m.address || m.recipient || "Адресу не збережено")}</span>
       <span className="block text-xs text-stone-600">{formatDate(event.createdAt)}
         {typeof m.actor === "string" && " · " + formatAdminActor(m.actor)} · Передано в Leeloo</span>
@@ -1920,19 +1944,23 @@ function LeadDetail({ lead, bundleIds, saved, archiveError, archiveOpen, uploadE
                     id:f.id,name:f.fileName,size:f.fileSize??0,category:labelFromMap(fileCategoryLabels,f.fileCategory)
                   }))}
                 />
-                <SentEmails emails={lead.sentEmails} />
-                {!!lead.bundles.length && <details className="mb-4 text-sm">
+                <SentEmails lead={lead} />
+                {!!lead.bundles.length && <details id="bundle-history" className="mb-4 text-sm">
                   <summary className="cursor-pointer font-semibold">Комплекти документів ({lead.bundles.length})</summary>
                   {lead.bundles.map(bundle=>{
-                    const {files,url,subject,expiresAt} = bundle.metadata;
+                    const {url,subject,expiresAt} = bundle.metadata;
+                    const files = bundleMembers(bundle.metadata);
+                    const missing = files.filter(f=>!lead.files.some(file=>file.id===f.id && shareableCategories.includes(file.fileCategory)));
                     const revoked = bundle.type==="document_bundle_revoked";
                     const active = !revoked && Date.parse(String(expiresAt)) > new Date().getTime();
                     return <article key={bundle.id} className="mt-2 space-y-2 break-words rounded-lg border p-3">
                       <strong>{String(subject)}</strong>
                       <p>{formatDate(bundle.createdAt)} · {revoked?"Відкликано":active?"Доступ до "+formatDate(String(expiresAt)):"Строк минув"}</p>
-                      <ul className="space-y-2">{Array.isArray(files) && files.map(f=>{
+                      {active && missing.length>0 && <p className="font-bold text-red-800">Доступно {files.length-missing.length} із {files.length}. Створіть новий комплект із повним складом.</p>}
+                      <ul className="space-y-2">{files.map(f=>{
                         const transfer = lead.bundleTransfers.find(t=>t.metadata.bundleId===bundle.id && t.metadata.fileId===f.id);
                         return <li key={f.id}>{f.name}
+                          {missing.includes(f) && <strong className="block text-red-800">Файл недоступний</strong>}
                           <span className={transfer?"block text-green-800":"block text-stone-600"}>
                             {transfer?"✓ Передано за посиланням · "+formatDate(transfer.createdAt):"Завантаження не зафіксовано"}
                           </span>
@@ -1958,7 +1986,7 @@ function LeadDetail({ lead, bundleIds, saved, archiveError, archiveOpen, uploadE
             </Panel>
 
             <Panel title="Контакти">
-              <ContactPanel contacts={lead.contacts} />
+              <ContactPanel lead={lead} saved={saved} />
               <AddContactForm publicId={lead.publicId} />
             </Panel>
 

@@ -14,13 +14,32 @@ export function BusinessLetter({ publicId, recipients, files }: {
   recipients: { key: string; label: string }[];
   files: { id: string; name: string; size:number; category:string }[];
 }) {
+  const [result, setResult] = useState<Awaited<ReturnType<typeof sendBusinessLetterAction>>>();
   const [busy, setBusy] = useState(false);
+  const [selectedKeys,setSelectedKeys] = useState<string[]>([]);
+  useEffect(()=>{
+    function choose(event:Event) {
+      const {publicId:id,recipient} = (event as CustomEvent<{publicId:string;recipient:string}>).detail;
+      if(id!==publicId || !recipients.some(r=>r.key===recipient)) return;
+      if(busy) {window.alert("Дочекайтеся завершення надсилання.");return;}
+      if(selectedKeys.some(k=>k!==recipient) && !window.confirm("Замінити одержувачів у чернетці на "+recipients.find(r=>r.key===recipient)?.label+"?")) return;
+      setSelectedKeys([recipient]);
+      setResult(undefined);
+      const panel=document.querySelector<HTMLDetailsElement>("#business-letter");
+      if (panel) {
+        panel.open=true;
+        panel.querySelector<HTMLInputElement>('[name="subject"]')?.focus({preventScroll:true});
+        panel.scrollIntoView({block:"start"});
+      }
+    }
+    window.addEventListener("timberx-contact-letter",choose);
+    return ()=>window.removeEventListener("timberx-contact-letter",choose);
+  },[busy,publicId,recipients,selectedKeys]);
   const [count, setCount] = useState(0);
   const [queue,setQueue] = useState<Entry[]>([]);
   const [chosen,setChosen] = useState<string[]>([]);
   const [progress,setProgress] = useState("");
   const [days,setDays] = useState("7");
-  const [result, setResult] = useState<Awaited<ReturnType<typeof sendBusinessLetterAction>>>();
   useEffect(()=>{
     function prepare(event:Event) {
       const detail = (event as CustomEvent<{ids:string[];days:string;publicId:string}>).detail;
@@ -99,9 +118,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
         setProgress("Передаємо…");
         const response = await sendBusinessLetterAction(data);
         setResult(response);
-        for (const box of form.querySelectorAll<HTMLInputElement>('input[name="recipient"]')) {
-          if (response.results.some(r => r.ok && r.key === box.value)) box.checked = false;
-        }
+        setSelectedKeys(prev=>prev.filter(k=>!response.results.some(r=>r.ok && r.key===k)));
         if (!response.error && response.results.every(r => r.ok)) {
           form.reset();
           setCount(0);
@@ -118,7 +135,9 @@ export function BusinessLetter({ publicId, recipients, files }: {
         <legend className="mb-2 font-semibold">Одержувачі</legend>
         <input type="hidden" name="publicId" value={publicId}/>
         {recipients.map(r => <label className="flex items-start gap-2 break-all" key={r.key}>
-          <input type="checkbox" className="mt-1" name="recipient" value={r.key}/>{r.label}
+          <input type="checkbox" className="mt-1" name="recipient" value={r.key}
+            checked={selectedKeys.includes(r.key)}
+            onChange={e=>setSelectedKeys(e.target.checked?[...selectedKeys,r.key]:selectedKeys.filter(k=>k!==r.key))}/>{r.label}
         </label>)}
         <label className="block font-semibold">Тема листа<input name="subject" required maxLength={150} className={input}/></label>
         <label className="block font-semibold">Текст листа<textarea name="body" required maxLength={1500} rows={7} className={input} placeholder="Добрий день!"/></label>
@@ -167,6 +186,7 @@ export function BusinessLetter({ publicId, recipients, files }: {
         {problem && <p role="alert" className="text-red-800">{problem}</p>}
         {!!all.length && <button type="button" className="block text-[#A7500B]" onClick={()=>{setQueue([]);setChosen([])}}>Прибрати всі файли з листа</button>}
         <p className="text-xs">До 6 посилань разом із комплектом. Для матеріалів понад 50 МБ додайте посилання на хмарне сховище.</p>
+        {selectedKeys.length>0 && <p className="break-all rounded-lg bg-white p-2 text-sm font-semibold">Кому — {recipients.filter(r=>selectedKeys.includes(r.key)).map(r=>r.label).join(" • ")}</p>}
         <button disabled={busy || !!problem} className="rounded-lg bg-[#E88732] px-4 py-2 font-bold text-[#25201A] disabled:opacity-50">{busy ? progress : "Надіслати лист через Leeloo"}</button>
       </fieldset>
     </form>}

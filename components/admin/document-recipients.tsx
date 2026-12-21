@@ -43,8 +43,7 @@ export function DocumentRecipients({ choices, subject, note, message, proposal }
   message: string;
   proposal: boolean;
 }) {
-  const [keys, setKeys] = useState<string[]>(() =>
-    choices.length === 1 && choices[0].available && !choices[0].sent && !choices[0].notified ? [choices[0].key] : []);
+  const [keys, setKeys] = useState<string[]>([]);
   const [emailPlain, setEmailPlain] = useState(false);
   const [chatPlain, setChatPlain] = useState(false);
   const [chatText, setChatText] = useState("");
@@ -114,6 +113,10 @@ export function DocumentRecipients({ choices, subject, note, message, proposal }
           </label>
         </fieldset>
       )}
+      {selected.length>0 && <div className="space-y-1 break-words rounded-lg border border-orange-200 bg-white p-3 text-sm">
+        <strong>Перевірте одержувачів</strong>
+        {selected.map(item=><p key={item.key}>{item.label} · {(item.email?emailPlain:chatPlain)?"Тільки текст":"З посиланням"}</p>)}
+      </div>}
       <Confirm count={selected.length} />
     </>
   );

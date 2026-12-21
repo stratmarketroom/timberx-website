@@ -1,4 +1,5 @@
 import "server-only";
+import { contactKey, contactTitle, primaryConflicts, protectedFiles } from "./working-card";
 import { checkUploadBatch, maxUploadBytes, uploadExtensions, shareableCategories } from "@/lib/admin/upload-batch";
 import { letterFields } from "@/lib/integrations/leeloo-letter";
 
@@ -237,6 +238,7 @@ export type AdminLeadDetails = AdminLead & {
   recipients: DocumentRecipient[];
   events: AdminLeadEvent[];
   sentEmails: AdminLeadEvent[];
+  fileProtection: ReturnType<typeof protectedFiles>;
   bundles: AdminLeadEvent[];
   bundleTransfers: AdminLeadEvent[];
   chatMessages: AdminChatMessage[];
@@ -1574,7 +1576,16 @@ export async function getAdminLeadDetails(publicId: string) {
     }
   }
 
-  const recipients = await documentRecipients(leelooRows);
+  const conflicts = primaryConflicts(contacts);
+  const recipients = (await documentRecipients(leelooRows)).map(r=>{
+    const type = r.email ? "email" : r.channelType.toLowerCase();
+    const contact = r.address && contacts.find(c=>contactKey(c.type,c.value)===contactKey(type,r.address!));
+    if(!contact) return r;
+    const title = contactTitle(contact.label);
+    const primary = contact.isPrimary && !conflicts.has(type);
+    const label = [r.label, title && !r.label.includes(title) ? title : "",primary?"основний":""].filter(Boolean).join(" · ");
+    return {...r,label,key:createHash("sha256").update(JSON.stringify([r.key,label])).digest("hex")};
+  });
   // One delivery row per share serializes attempts. Events preserve each recipient's result.
   const byShare = new Map<string, Map<string, AdminFileDelivery>>();
   function remember(row: SupabaseRow) {
@@ -1700,6 +1711,7 @@ export async function getAdminLeadDetails(publicId: string) {
       .map(normalizeFullEvent)
       .filter((event): event is AdminLeadEvent => event !== null)
       .sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)),
+    fileProtection: protectedFiles(shareRows,bundleRows),
     bundles: bundleRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[],
     bundleTransfers: transferRows.map(normalizeFullEvent).filter(Boolean) as AdminLeadEvent[],
     chatMessages,
@@ -2722,6 +2734,32 @@ export async function addAdminLeadNote({
   });
 }
 
+async function setMainContact(clientId:string, type:string, id:string) {
+  // Promote the chosen record first. A failed operation must not leave the client with no contact.
+  const selected = await updateRows("client_contacts",{client_id:clientId,contact_type:type,id},{is_primary:true});
+  if (!selected.length) throw new Error("Contact missing");
+  const others = await selectRows("client_contacts",new URLSearchParams({
+    select:"id",client_id:"eq."+clientId,contact_type:"eq."+type,id:"neq."+id,is_primary:"eq.true",
+  }));
+  await Promise.all(others.map(c=>updateRows("client_contacts",{client_id:clientId,contact_type:type,id:String(c.id)},{is_primary:false})));
+}
+
+export async function editAdminContact(publicId:string,form:FormData,actor:string) {
+  const lead = await getAdminLeadDetails(publicId);
+  const contact = lead?.contacts.find(c=>c.id===form.get("contactId"));
+  if(!lead || !contact) throw new Error("Contact missing");
+  const action = form.get("operation");
+  if(action==="primary") await setMainContact(lead.client.id,contact.type,contact.id);
+  else if(action==="label") {
+    const next = cleanString(form.get("label"),180);
+    const handle = contact.type==="telegram" ? contact.label?.match(/@[a-zA-Z0-9_]+/)?.[0] : null;
+    const label = handle && !next?.includes(handle) ? [next,handle].filter(Boolean).join(" ") : next;
+    await updateRows("client_contacts",{id:contact.id,client_id:lead.client.id},{label});
+  } else throw new Error("Unknown contact operation");
+  await insertAdminEvent({lead,eventType:action==="primary"?"contact_primary_changed":"contact_label_changed",
+    metadata:{actor,contact_id:contact.id,contact_type:contact.type}});
+}
+
 export async function addAdminClientContact({
   publicId,
   contactType,
@@ -2754,22 +2792,23 @@ export async function addAdminClientContact({
   }
 
   const normalizedValue = normalizeContactValue(nextContactType, rawValue);
-
+  if (nextContactType==="email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedValue)) return "invalid";
+  if (["phone","viber","whatsapp"].includes(nextContactType) && !/^\+\d{6,15}$/.test(normalizedValue)) return "invalid";
+  if (lead.contacts.some(c=>contactKey(c.type,c.value)===contactKey(nextContactType,normalizedValue))) return "duplicate";
+  let inserted;
   try {
-    await insertRows("client_contacts", {
+    inserted = await insertRows("client_contacts", {
       client_id: lead.client.id,
       contact_type: nextContactType,
       contact_value: normalizedValue,
       label: cleanString(label, 220),
-      is_primary: isPrimary === "on",
+      is_primary: false,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-
-    if (!message.includes("duplicate key")) {
-      throw error;
-    }
+    if (error instanceof Error && error.message.includes("duplicate key")) return "duplicate";
+    throw error;
   }
+  if(isPrimary==="on") await setMainContact(lead.client.id,nextContactType,String(inserted[0].id));
 
   await insertAdminEvent({
     lead,
@@ -2953,12 +2992,15 @@ async function insertClientContactSafely({
   isPrimary: boolean;
 }) {
   try {
+    const primary = isPrimary && await selectRows("client_contacts",new URLSearchParams({
+      select:"id", client_id:"eq."+clientId, contact_type:"eq."+contactType, is_primary:"eq.true",limit:"1",
+    }));
     await insertRows("client_contacts", {
       client_id: clientId,
       contact_type: contactType,
       contact_value: contactValue,
       label,
-      is_primary: isPrimary,
+      is_primary: primary && primary.length===0,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
@@ -3670,6 +3712,20 @@ export async function deleteAdminLeadFile({
   if (!file) {
     throw new Error("File not found");
   }
+
+  // A file can be shared from more than one lead of the same client.
+  const [shares,bundles] = await Promise.all([
+    selectRows("lead_file_shares",new URLSearchParams({
+      select:"file_id,expires_at,revoked_at",file_id:"eq."+file.id,
+      revoked_at:"is.null", expires_at:"gt."+new Date().toISOString(),limit:"1",
+    })),
+    selectRows("lead_events",new URLSearchParams({
+      select:"event_type,metadata",client_id:"eq."+lead.client.id,event_type:"eq.document_bundle",
+      "metadata->files":"cs."+JSON.stringify([{id:file.id}]),
+      "metadata->>expiresAt":"gt."+new Date().toISOString(),limit:"1",
+    })),
+  ]);
+  if (shares.length || bundles.length) return {deleted:false};
 
   await deleteStorageObject(file.storageBucket, file.storagePath);
 

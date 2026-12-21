@@ -6,6 +6,7 @@ import { getAdminActorName, isAdminAuthenticated } from "@/lib/admin/auth";
 import { syncAdminLeadChatHistory } from "@/lib/integrations/leeloo-chat-sync";
 import {
   addAdminClientContact,
+  editAdminContact,
   addAdminLeadNote,
   assignUnresolvedLeelooMessage,
   completeAdminLeadFileUpload,
@@ -259,13 +260,21 @@ export async function assignUnresolvedLeelooMessageAction(formData: FormData) {
   redirectBack(publicId, "telegram-linked");
 }
 
+export async function editContactAction(form:FormData) {
+  await requireAdmin();
+  const publicId = readPublicId(form);
+  await editAdminContact(publicId, form, await getAdminActorName());
+  revalidatePath("/admin/leads");
+  revalidatePath(`/admin/leads/${publicId}`);
+}
+
 export async function addContactAction(formData: FormData) {
   await requireAdmin();
 
   const publicId = readPublicId(formData);
   const actorName = await getAdminActorName();
 
-  await addAdminClientContact({
+  const result = await addAdminClientContact({
     publicId,
     contactType: formData.get("contactType"),
     contactValue: formData.get("contactValue"),
@@ -274,7 +283,9 @@ export async function addContactAction(formData: FormData) {
     actorName,
   });
 
-  redirectBack(publicId, "contact");
+  revalidatePath("/admin/leads");
+  revalidatePath(`/admin/leads/${publicId}`);
+  redirect(`/admin/leads/${publicId}?saved=${result || "contact"}#contacts`);
 }
 
 export async function uploadFileAction(formData: FormData) {
@@ -329,13 +340,15 @@ export async function deleteFileAction(formData: FormData) {
   const publicId = readPublicId(formData);
   const actorName = await getAdminActorName();
 
-  await deleteAdminLeadFile({
+  if(formData.get("confirmation")!=="delete") return {deleted:false};
+  const result = await deleteAdminLeadFile({
     publicId,
     fileId: formData.get("fileId"),
     actorName,
   });
 
-  redirectBack(publicId, "file");
+  revalidatePath(`/admin/leads/${publicId}`);
+  return result;
 }
 
 export async function linkLeelooChatAction(formData: FormData) {
