@@ -1,4 +1,5 @@
 import "server-only";
+import { activeContactFilters } from "./contact-visibility";
 
 import { selectSupabaseRows } from "@/lib/lead-system/supabase-rest";
 
@@ -181,7 +182,7 @@ async function loadActiveClients() {
     selectSupabaseRows({
       table: "client_contacts",
       select: "id,client_id,contact_type,contact_value,label,is_primary",
-      rawFilters: { client_id: clientFilter },
+      rawFilters: { client_id: clientFilter, ...activeContactFilters() },
       order: "is_primary.desc,created_at.desc",
       limit: 5000,
     }),

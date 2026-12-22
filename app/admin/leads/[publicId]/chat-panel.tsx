@@ -11,9 +11,8 @@ import {
   type ChatCommand,
 } from "@/lib/admin/chat-model";
 import type { LeadPreview } from "@/lib/admin/lead-preview";
-import { checkOrSend } from "./review-access";
-import { syncCardChat } from "./review-access";
-import { chatAction } from "./chat-action";
+import { checkOrSend } from "./pilot-message-action";
+import { chatAction, syncCardChat } from "./chat-action";
 import s from "./lead-preview.module.css";
 const listen = (cb: () => void) => {
   window.addEventListener("tx-draft", cb);

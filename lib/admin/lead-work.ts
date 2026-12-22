@@ -1,8 +1,13 @@
 import "server-only";
-import { localCardDemoEnabled, getAdminActorName } from "./auth";
+import { canViewCardPilot, localCardDemoEnabled, getAdminActorName } from "./auth";
 import { kyivTimeZone } from "./kyiv-time";
 
-export function workEnabled() {
+// Enforce the same scope on page reads and each server action.
+// The read-only pilot and local demo switches alone never authorize pilot writes.
+export async function workEnabled() {
+  if (process.env.TIMBERX_CRM_CARD_PILOT === "1") {
+    return process.env.TIMBERX_CRM_PILOT_WORK === "1" && await canViewCardPilot();
+  }
   return (
     localCardDemoEnabled() &&
     process.env.TIMBERX_CRM_TASKS === "1" &&

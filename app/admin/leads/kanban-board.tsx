@@ -78,7 +78,7 @@ function KanbanCard({ lead, pilot }: { lead: AdminLead; pilot: boolean }) {
         {pilot && (
           <Link prefetch={false} href={`/admin/leads/${encodeURIComponent(lead.publicId)}/?view=pilot`}
             className="rounded-md border border-[#D8CFC2] px-2 py-1 text-sm font-semibold text-[#305348]">
-            Нова картка · перегляд
+            Нова картка
           </Link>
         )}
         {lead.unreadMessageCount > 0 ? (

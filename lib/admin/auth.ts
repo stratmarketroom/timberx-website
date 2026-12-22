@@ -136,6 +136,11 @@ export async function isDirectorAuthenticated() {
   return (await getAuthenticatedAccount())?.role === "director";
 }
 
+export async function getContactEditor() {
+  const account = await getAuthenticatedAccount();
+  return account ? account.role + ":" + account.email : null;
+}
+
 export async function getAdminRole() {
   return (await getAuthenticatedAccount())?.role ?? null;
 }

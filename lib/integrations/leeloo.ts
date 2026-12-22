@@ -402,6 +402,7 @@ export async function sendLeelooMessage(accountId: string, text: string) {
 
   const payload = JSON.parse(responseText) as {
     status?: number;
+    data?: {id?: unknown};
     error?: { code?: string; message?: string };
   };
 
@@ -409,6 +410,7 @@ export async function sendLeelooMessage(accountId: string, text: string) {
     const details = payload.error?.message ?? payload.error?.code ?? "invalid response";
     throw new Error(`Leeloo message send failed: ${details}`);
   }
+  return typeof payload.data?.id === "string" ? payload.data.id : undefined;
 }
 
 export async function sendLeelooTemplate(accountId: string, templateId: string) {
@@ -419,7 +421,7 @@ export async function sendLeelooTemplate(accountId: string, templateId: string) 
     throw new Error("Leeloo template send requires accountId and templateId");
   }
 
-  await requestLeelooApi<Record<string, never>>(
+  const result=await requestLeelooApi<{id?:unknown}>(
     "/messages/send-template",
     {
       method: "POST",
@@ -430,6 +432,7 @@ export async function sendLeelooTemplate(accountId: string, templateId: string) 
     },
     "Leeloo template send",
   );
+  return typeof result?.id === "string" ? result.id : undefined;
 }
 
 export async function getLeelooChatMessages({

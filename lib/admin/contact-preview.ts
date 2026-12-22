@@ -1,5 +1,6 @@
 import "server-only";
-import { localCardDemoEnabled, getAdminActorName, getAdminRole } from "./auth";
+import { contactSchemaReady } from "./contact-visibility";
+import { canViewCardPilot, getContactEditor, localCardDemoEnabled, getAdminActorName, getAdminRole } from "./auth";
 export function contactsEnabled() {
   return (
     localCardDemoEnabled() &&
@@ -11,6 +12,11 @@ export function contactsEnabled() {
     ].includes(process.env.NEXT_PUBLIC_SUPABASE_URL || "")
   );
 }
+export async function canManageContacts() {
+  if (contactsEnabled()) return true;
+  return contactSchemaReady() && process.env.TIMBERX_CRM_PILOT_CONTACTS === "1" && await canViewCardPilot();
+}
+
 export type ContactSnapshot = {
   version: string | null;
   contacts: {
@@ -31,9 +37,11 @@ export type ContactSnapshot = {
 export async function contactRpc(code: string, data: Record<string, unknown>) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const role = await getAdminRole();
-  if (!contactsEnabled() || !key || !role || !/^TX-\d+$/.test(code))
+  if (!(await canManageContacts()) || !key || !role || !/^TX-\d+$/.test(code))
     throw Error("access");
   const actor = await getAdminActorName();
+  const editor = contactsEnabled() ? role + ":" + actor : await getContactEditor();
+  if (!editor) throw Error("access");
   const response = await fetch(
     process.env.NEXT_PUBLIC_SUPABASE_URL + "/rest/v1/rpc/crm_contacts",
     {
@@ -48,7 +56,7 @@ export async function contactRpc(code: string, data: Record<string, unknown>) {
       body: JSON.stringify({
         p_code: code,
         p_actor: actor,
-        p_editor: role + ":" + actor,
+        p_editor: editor,
         p_data: data,
       }),
     },
@@ -60,5 +68,5 @@ export async function contactRpc(code: string, data: Record<string, unknown>) {
 export async function contactSnapshot(
   code: string,
 ): Promise<ContactSnapshot | null> {
-  return contactsEnabled() ? await contactRpc(code, { op: "read" }) : null;
+  return (await canManageContacts()) ? await contactRpc(code, { op: "read" }) : null;
 }

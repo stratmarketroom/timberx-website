@@ -1,5 +1,6 @@
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import "server-only";
+import { activeContactFilters, contactSchemaReady, visibleEmail } from "./contact-visibility";
 import { contactKey, contactTitle, primaryConflicts, protectedFiles } from "./working-card";
 import { checkUploadBatch, maxUploadBytes, uploadExtensions, shareableCategories } from "@/lib/admin/upload-batch";
 import { letterFields } from "@/lib/integrations/leeloo-letter";
@@ -127,6 +128,8 @@ export type AdminLeadEvent = {
 };
 
 export type AdminChatMessage = {
+  accountId: string | null;
+  channelType?: string | null;
   id: string;
   externalId: string;
   direction: "incoming" | "outgoing";
@@ -387,6 +390,9 @@ function encodeStoragePath(path: string) {
 
 async function selectRows(table: string, params: URLSearchParams) {
   const { url, serviceRoleKey } = getSupabaseConfig();
+  if (table === "client_contacts") {
+    for (const [k,v] of Object.entries(activeContactFilters())) params.set(k,v);
+  }
   const response = await fetch(`${url}/rest/v1/${table}?${params.toString()}`, {
     method: "GET",
     headers: {
@@ -433,6 +439,9 @@ async function updateRows(table: string, filters: Record<string, string>, payloa
     params.set(key, `eq.${value}`);
   }
 
+  if (table === "client_contacts") {
+    for (const [k,v] of Object.entries(activeContactFilters())) params.set(k,v);
+  }
   const response = await fetch(`${url}/rest/v1/${table}?${params.toString()}`, {
     method: "PATCH",
     headers: {
@@ -447,31 +456,6 @@ async function updateRows(table: string, filters: Record<string, string>, payloa
 
   if (!response.ok) {
     throw new Error(`Supabase admin update failed: ${response.status} ${responseText}`);
-  }
-
-  return responseText ? (JSON.parse(responseText) as SupabaseRow[]) : [];
-}
-
-async function deleteRows(table: string, filters: Record<string, string>) {
-  const { url, serviceRoleKey } = getSupabaseConfig();
-  const params = new URLSearchParams();
-
-  for (const [key, value] of Object.entries(filters)) {
-    params.set(key, `eq.${value}`);
-  }
-
-  const response = await fetch(`${url}/rest/v1/${table}?${params.toString()}`, {
-    method: "DELETE",
-    headers: {
-      apikey: serviceRoleKey,
-      authorization: `Bearer ${serviceRoleKey}`,
-      prefer: "return=representation",
-    },
-  });
-  const responseText = await response.text();
-
-  if (!response.ok) {
-    throw new Error(`Supabase admin delete failed: ${response.status} ${responseText}`);
   }
 
   return responseText ? (JSON.parse(responseText) as SupabaseRow[]) : [];
@@ -783,6 +767,7 @@ function normalizeChatMessage(row: SupabaseRow): AdminChatMessage | null {
   return {
     id,
     externalId,
+    accountId: asString(row.account_id),
     direction,
     messageType,
     text: asString(row.text),
@@ -1082,7 +1067,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
     ? await selectRows(
         "leeloo_communication_channels",
         new URLSearchParams({
-          select: "client_id,last_seen_at,is_primary,updated_at",
+          select: "client_id,account_id,last_seen_at,is_primary,updated_at",
           client_id: inFilter(clientIds),
           order: "is_primary.desc,updated_at.desc",
         }),
@@ -1093,7 +1078,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
     ? await selectRows(
         "leeloo_chat_messages",
         new URLSearchParams({
-          select: "client_id,direction,is_read,message_created_at",
+          select: "client_id,account_id,direction,is_read,message_created_at",
           client_id: inFilter(clientIds),
           order: "message_created_at.desc",
           limit: "5000",
@@ -1131,12 +1116,16 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
     { unreadMessageCount: number; lastMessageAt: string | null }
   >();
   const lastSeenByClient = new Map<string, string | null>();
+  const seenKey = (clientId: string, row: SupabaseRow) =>
+    process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1"
+      ? JSON.stringify([clientId, row.account_id])
+      : clientId;
 
   for (const row of channelRows) {
     const clientId = asString(row.client_id);
 
-    if (clientId && !lastSeenByClient.has(clientId)) {
-      lastSeenByClient.set(clientId, asString(row.last_seen_at));
+    if (clientId && !lastSeenByClient.has(seenKey(clientId, row))) {
+      lastSeenByClient.set(seenKey(clientId, row), asString(row.last_seen_at));
     }
   }
 
@@ -1152,7 +1141,7 @@ export async function getAdminLeads(searchParams: AdminLeadSearchParams = {}) {
       unreadMessageCount: 0,
       lastMessageAt: null,
     };
-    const lastSeenAt = lastSeenByClient.get(messageClientId) ?? null;
+    const lastSeenAt = lastSeenByClient.get(seenKey(messageClientId, row)) ?? null;
 
     if (!current.lastMessageAt && createdAt) {
       current.lastMessageAt = createdAt;
@@ -1480,7 +1469,7 @@ export async function getAdminLeadDetails(publicId: string) {
       "leeloo_chat_messages",
       new URLSearchParams({
         select:
-          "id,external_message_id,direction,message_type,text,is_read,message_created_at,raw_payload",
+          "id,account_id,external_message_id,direction,message_type,text,is_read,message_created_at,raw_payload",
         client_id: `eq.${clientId}`,
         order: "message_created_at.desc",
         limit: "500",
@@ -1555,13 +1544,18 @@ export async function getAdminLeadDetails(publicId: string) {
   const normalizedChatMessages = messageRows
     .map(normalizeChatMessage)
     .filter(Boolean) as AdminChatMessage[];
-  const lastSeenAt = asString(leelooRows[0]?.last_seen_at);
-  const chatMessages = normalizedChatMessages.map((message) => ({
-    ...message,
-    isUnread:
-      message.direction === "incoming" &&
-      (!lastSeenAt || new Date(message.createdAt).getTime() > new Date(lastSeenAt).getTime()),
-  }));
+  const multiChannel = process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1";
+  const channelMap = new Map(leelooRows.map(row => [asString(row.account_id), row]));
+  const chatMessages = normalizedChatMessages.map((message) => {
+    const channel = multiChannel ? channelMap.get(message.accountId) : leelooRows[0];
+    const lastSeenAt = asString(channel?.last_seen_at);
+    return {
+      ...message,
+      channelType: multiChannel ? asString(channel?.channel_type) : null,
+      isUnread: message.direction === "incoming" &&
+        (!lastSeenAt || new Date(message.createdAt).getTime() > new Date(lastSeenAt).getTime()),
+    };
+  });
   const unreadMessageCount = chatMessages.filter(
     (message) => message.isUnread,
   ).length;
@@ -1578,7 +1572,8 @@ export async function getAdminLeadDetails(publicId: string) {
   }
 
   const conflicts = primaryConflicts(contacts);
-  const recipients = (await documentRecipients(leelooRows)).map(r=>{
+  const recipients = (await documentRecipients(leelooRows))
+    .filter(r => !r.email || visibleEmail(r.address, contacts)).map(r=>{
     const type = r.email ? "email" : r.channelType.toLowerCase();
     const contact = r.address && contacts.find(c=>contactKey(c.type,c.value)===contactKey(type,r.address!));
     if(!contact) return r;
@@ -1635,11 +1630,13 @@ export async function getAdminLeadDetails(publicId: string) {
   );
   const latestEvent = events[0] ?? null;
   const quizEvent = events.find((event) => event.type === "quiz_submitted") ?? null;
-  const leelooRow = leelooRows[0];
+  const leelooRow = contactSchemaReady()
+    ? leelooRows.find(row => recipients.some(r => r.accountId === row.account_id))
+    : leelooRows[0];
   const leelooAccountId = asString(leelooRow?.account_id);
   const leelooPersonId = asString(leelooRow?.person_id);
   const leelooChat =
-    leelooAccountId && leelooPersonId
+    leelooRow && leelooAccountId && leelooPersonId
       ? {
           url: buildLeelooChatUrl({
             accountId: leelooAccountId,
@@ -2257,7 +2254,7 @@ async function transitionAdminLeadStatus({
   return { updated: true };
 }
 
-export async function openAdminLeadLeelooChat(publicId: string) {
+export async function openAdminLeadLeelooChat(publicId: string, recipientKey?: string) {
   const lead = await getAdminLeadDetails(publicId);
 
   if (!lead) {
@@ -2268,13 +2265,21 @@ export async function openAdminLeadLeelooChat(publicId: string) {
     throw new Error("Leeloo chat is not linked");
   }
 
+  const multi = process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1";
+  if (multi && lead.recipients.length > 1 && !recipientKey) {
+    throw new Error("Choose a chat recipient");
+  }
+  const target = recipientKey && multi
+    ? lead.recipients.find(r => r.key === recipientKey)
+    : lead.leelooChat;
+  if (!target) throw new Error("Chat recipient changed");
   await updateRows(
     "leeloo_communication_channels",
-    { account_id: lead.leelooChat.accountId },
+    { account_id: target.accountId, client_id: lead.client.id },
     { last_seen_at: new Date().toISOString() },
   );
 
-  return { chatUrl: lead.leelooChat.url };
+  return { chatUrl: buildLeelooChatUrl(target) };
 }
 
 function changedFields(before: SupabaseRow, after: SupabaseRow) {
@@ -2809,6 +2814,7 @@ export async function addAdminClientContact({
     if (error instanceof Error && error.message.includes("duplicate key")) return "duplicate";
     throw error;
   }
+  if (!inserted[0]) return "duplicate";
   if(isPrimary==="on") await setMainContact(lead.client.id,nextContactType,String(inserted[0].id));
 
   await insertAdminEvent({
@@ -3325,7 +3331,7 @@ function validateAdminUploadMetadata({
   fileName: string;
   fileSize: number;
   fileCategory: unknown;
-}) {
+}, allowInternal = false) {
   const category = cleanString(fileCategory, 80) ?? "other";
 
   if (!fileName || fileSize <= 0) {
@@ -3342,7 +3348,7 @@ function validateAdminUploadMetadata({
     throw new Error("File format is not allowed");
   }
 
-  if (!allowedAdminFileCategories.has(category)) {
+  if (!allowedAdminFileCategories.has(category) && !(allowInternal && category === "internal_calculation")) {
     throw new Error("Invalid file category");
   }
 
@@ -3511,16 +3517,16 @@ export async function prepareAdminLeadFileUploads({
   publicId: string;
   files: { name: string; size: number; type: string; category?: string }[];
   fileCategory: string;
-}) {
+}, pilot = false) {
   const { error } = checkUploadBatch(files);
   if (error) throw new Error(error);
   const validated = files.map(file => {
     const fileName = cleanString(file.name, 255) ?? "";
-    const category = validateAdminUploadMetadata({ fileName, fileSize: file.size, fileCategory: file.category ?? fileCategory });
+    const category = validateAdminUploadMetadata({ fileName, fileSize: file.size, fileCategory: file.category ?? fileCategory }, pilot);
     return { fileName, fileSize: file.size, fileType: cleanString(file.type, 255), category };
   });
   const lead = await getAdminLeadDetails(publicId);
-  if (!lead) throw new Error("Lead not found");
+  if (!lead || (pilot && lead.isArchived)) throw new Error("Lead not found");
   const bucket = await ensureLeadFilesBucket();
   const intents = [];
   for (let i = 0; i < validated.length; i += 5) {
@@ -3584,17 +3590,29 @@ async function signAdminUpload(lead: AdminLeadDetails, bucket: string, {
   };
 }
 
+export async function verifyPilotFile(file: AdminLeadFile) {
+  if (!file.fileSize || !file.storageBucket || !file.storagePath) return false;
+  const response = await storageRequest(
+    `/object/info/${encodeURIComponent(file.storageBucket)}/${encodeStoragePath(file.storagePath)}`,
+    { method: "GET", cache: "no-store" },
+  );
+  if (!response.ok) return false;
+  const info = await response.json();
+  return (asNumber(info.size) ?? asNumber(asRecord(info.metadata)?.size)) === file.fileSize;
+}
+
 export async function completeAdminLeadFileUpload({
   receipt,
   actorName,
 }: {
   receipt: unknown;
   actorName?: unknown;
-}) {
+}, pilotCode?: string) {
   const payload = parseAdminUploadReceipt(receipt);
+  if (pilotCode && payload.publicId !== pilotCode) throw new Error("Lead changed");
   const lead = await getAdminLeadDetails(payload.publicId);
 
-  if (!lead || lead.id !== payload.leadId || lead.client.id !== payload.clientId) {
+  if (!lead || (pilotCode && lead.isArchived) || lead.id !== payload.leadId || lead.client.id !== payload.clientId) {
     throw new Error("Lead not found");
   }
 
@@ -3611,6 +3629,7 @@ export async function completeAdminLeadFileUpload({
   const info = JSON.parse(infoText) as Record<string, unknown>;
   const uploadedSize = asNumber(info.size) ?? asNumber(asRecord(info.metadata)?.size);
 
+  if (pilotCode && uploadedSize === null) throw new Error("Unknown file size");
   if (uploadedSize !== null && uploadedSize !== payload.fileSize) {
     await deleteStorageObject(payload.bucket, payload.storagePath);
     throw new Error("Uploaded file size does not match");
@@ -3728,25 +3747,31 @@ export async function deleteAdminLeadFile({
   ]);
   if (shares.length || bundles.length) return {deleted:false};
 
-  await deleteStorageObject(file.storageBucket, file.storagePath);
-
-  await deleteRows("lead_files", {
-    id: file.id,
-  });
-
-  await insertAdminEvent({
-    lead,
-    eventType: "file_deleted",
-    metadata: {
-      file_name: file.fileName,
-      file_type: file.fileType,
-      file_size: file.fileSize,
-      file_category: file.fileCategory,
-      storage_bucket: file.storageBucket,
-      storage_path: file.storagePath,
-      actor,
+  // The RPC rechecks live links under lock and commits the audit entry
+  // before the object can be removed. Never retry a rejected delete directly.
+  const { url, serviceRoleKey } = getSupabaseConfig();
+  const response = await fetch(url + "/rest/v1/rpc/crm_remove_file", {
+    method: "POST",
+    headers: {
+      apikey: serviceRoleKey,
+      authorization: "Bearer " + serviceRoleKey,
+      "content-type": "application/json",
     },
+    cache: "no-store",
+    redirect: "error",
+    body: JSON.stringify({
+      p_code: lead.publicId, p_file: file.id, p_actor: actor,
+      p_bucket: file.storageBucket, p_path: file.storagePath,
+    }),
   });
+  if (!response.ok || await response.json() !== true) return { deleted: false };
+  try {
+    await deleteStorageObject(file.storageBucket, file.storagePath);
+  } catch {
+    // The audit record retains the exact path for storage reconciliation.
+    console.error("CRM storage cleanup pending", file.id);
+    throw new Error("Запис видалено з картки. Потрібна перевірка очищення сховища.");
+  }
 
   return { deleted: true };
 }

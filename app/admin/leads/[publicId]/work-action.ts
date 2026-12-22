@@ -3,7 +3,7 @@ import { isAdminAuthenticated, getAdminActorName } from "@/lib/admin/auth";
 import { workEnabled } from "@/lib/admin/lead-work";
 export async function saveWork(code: string, data: FormData) {
   if (
-    !workEnabled() ||
+    !(await workEnabled()) ||
     !(await isAdminAuthenticated()) ||
     !/^TX-\d+$/.test(code)
   )
@@ -29,6 +29,9 @@ export async function saveWork(code: string, data: FormData) {
     return "Вкажіть завдання, відповідального і строк.";
   if (["note", "agreement"].includes(op) && !body)
     return "Введіть текст нотатки.";
+  if (body.length > 4000) return "Нотатка може містити до 4000 символів.";
+  if (title.length > 300 || owner.length > 120)
+    return "Скоротіть завдання до 300 символів, а ім’я відповідального до 120.";
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) return "Доступ не налаштовано";
   try {

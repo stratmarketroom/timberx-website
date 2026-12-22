@@ -1,4 +1,13 @@
 import "server-only";
+import {
+  pilotMailEnabled,
+  pilotDeliveryEnabled,
+  pilotFileWritesEnabled,
+  pilotDestinations,
+  targets,
+} from "./pilot-message";
+import { getAdminLeadDetails } from "./leads";
+import { pilotChatEnabled, canMarkChat, canSyncChat } from "./pilot-chat";
 import { canViewCardPilot, getAdminActorName } from "./auth";
 import {
   buildLeelooChatUrl,
@@ -12,7 +21,7 @@ import {
   refused,
 } from "./chat-model";
 import { chatEnabled, messagesEnabled } from "./message-access";
-
+import { activeContactFilters, visibleEmail } from "./contact-visibility";
 import { contactSnapshot } from "./contact-preview";
 import { workEnabled, workSummary } from "./lead-work";
 import { selectSupabaseRows } from "@/lib/lead-system/supabase-rest";
@@ -67,8 +76,7 @@ const channels: Record<string, string> = {
 const channel = (value: unknown) =>
   /^(?:sendgrid|mandrill|e-?mail)$/i.test(text(value))
     ? "Email"
-    : (channels[text(value).toLowerCase()] ??
-      (text(value) || "Канал не вказано"));
+    : channels[text(value).toLowerCase()] ?? (text(value) || "Канал не вказано");
 
 // Read every page in stable order, including archived projects. Never use the
 // classic detail loader here: it also resolves recipients and signs file URLs.
@@ -165,17 +173,17 @@ function activity(row: Row, code: string): Activity | null {
           ? text(m.result)
           : status,
     failed,
-    channel:
-      kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
+    channel: kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
   };
 }
 
 export async function getLeadPreview(publicId: string) {
   const demo = messagesEnabled();
-  const readOnly = await canViewCardPilot();
-  const pilotChat = readOnly;
+  const readOnly = (await canViewCardPilot()) && !(await workEnabled()) &&
+    !(await pilotMailEnabled()) && !(await pilotChatEnabled()) && !process.env.TIMBERX_CRM_PILOT_CONTACTS;
+  const pilotChat = readOnly || await pilotChatEnabled();
   const chat = pilotChat || chatEnabled();
-  const mark = false;
+  const mark = pilotChat && canMarkChat();
   const [lead] = await selectSupabaseRows({
     table: "leads",
     filters: { public_id: publicId },
@@ -190,6 +198,17 @@ export async function getLeadPreview(publicId: string) {
     throw Error("Incomplete lead reference");
   const client = { client_id: clientId };
   let directory = await contactSnapshot(publicId);
+  const mailLead =
+    directory && !lead.archived_at && (await pilotMailEnabled())
+      ? await getAdminLeadDetails(publicId)
+      : null;
+  if (
+    mailLead &&
+    (mailLead.id !== id ||
+      mailLead.client.id !== clientId ||
+      mailLead.isArchived)
+  )
+    throw Error("Changed lead");
   const [
     customers,
     projects,
@@ -219,7 +238,7 @@ export async function getLeadPreview(publicId: string) {
       ? Promise.resolve([])
       : all({
           table: "client_contacts",
-
+          rawFilters: activeContactFilters(),
           filters: client,
           select: "id,contact_type,contact_value,label,is_primary",
           order: "is_primary.desc,id.asc",
@@ -290,20 +309,16 @@ export async function getLeadPreview(publicId: string) {
     throw Error("Incomplete client context");
   if (readOnly) {
     directory = {
-      version: null,
-      draft: [],
-      log: [],
-      contacts: contacts.map((c) => ({
-        id: text(c.id),
-        type: text(c.contact_type),
-        value: text(c.contact_value),
-        primary: c.is_primary === true,
-        label: text(c.label),
-        hidden: false,
+      version: null, draft: [], log: [],
+      contacts: contacts.map(c => ({
+        id: text(c.id), type: text(c.contact_type), value: text(c.contact_value),
+        primary: c.is_primary === true, label: text(c.label), hidden: false,
       })),
     };
   }
   const codes = new Map(projects.map((x) => [x.id, text(x.public_id)]));
+  const routes = mailLead && directory ? targets(mailLead, directory) : [];
+  const byAccount = new Map(routes.map((t) => [t.route.accountId, t]));
   const ownerChannel = (x: Row) =>
     isLeelooEmailChannel(text(x.channel_type)) ||
     text(x.channel_type).toLowerCase() === "e-mail"
@@ -363,8 +378,17 @@ export async function getLeadPreview(publicId: string) {
         .map((a) => ({
           id: text(a.account_id),
           channel: ownerChannel(a),
-          destination: "preview-" + text(a.account_id),
-          recipient: text(a.display_name) || "Без підпису",
+          destination: readOnly ? "preview-" + text(a.account_id) : byAccount.get(text(a.account_id))?.id || "",
+          recipient:
+            (pilotChat
+              ? byAccount
+                  .get(text(a.account_id))
+                  ?.label.split(" · ")
+                  .slice(1)
+                  .join(" · ")
+              : undefined) ||
+            text(a.display_name) ||
+            "Без підпису",
           fallback:
             text(a.person_id) &&
             process.env.SUPABASE_SERVICE_ROLE_KEY !== "demo-no-api-key"
@@ -439,54 +463,37 @@ export async function getLeadPreview(publicId: string) {
       (c) => c.isPrimary && !conflicts.has(c.type) && c.type === "email",
     ) ?? people.find((c) => c.isPrimary && !conflicts.has(c.type));
   // Resolve only the email field for this client's matching Leeloo account.
-  const previewEmail = new Map<string, string>();
+  const previewEmail = new Map<string,string>();
   if (readOnly) {
-    await Promise.all(
-      accounts
-        .filter((a) => ownerChannel(a) === "Email")
-        .map(async (a) => {
-          const key = text(a.account_id),
-            person = text(a.person_id);
-          if (!key || !person) return;
-          const [event] = await selectSupabaseRows({
-            table: "integration_webhook_events",
-            select:
-              "address:payload->data->>email,person:payload->data->>person_id",
-            filters: {
-              ...client,
-              provider: "leeloo",
-              "payload->data->>account_id": key,
-            },
-            rawFilters: { "payload->data->>email": "not.is.null" },
-            order: "created_at.desc,id.desc",
-            limit: 1,
-          });
-          const address = text(event?.address).toLowerCase();
-          if (
-            text(event?.person) === person &&
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)
-          )
-            previewEmail.set(key, address);
-        }),
-    );
+    await Promise.all(accounts.filter(a=>ownerChannel(a)==="Email").map(async a=>{
+      const key=text(a.account_id), person=text(a.person_id);
+      if (!key || !person) return;
+      const [event]=await selectSupabaseRows({
+        table:"integration_webhook_events",
+        select:"address:payload->data->>email,person:payload->data->>person_id",
+        filters:{...client,provider:"leeloo","payload->data->>account_id":key},
+        rawFilters:{"payload->data->>email":"not.is.null"},order:"created_at.desc,id.desc",limit:1,
+      });
+      const address=text(event?.address).toLowerCase();
+      if(text(event?.person)===person && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))previewEmail.set(key,address);
+    }));
   }
   const mailAccounts = chat
     ? accounts.flatMap((a) => {
         const accountId = text(a.account_id);
         if (ownerChannel(a) !== "Email" || !accountId) return [];
-
-        const recipient = readOnly
-          ? previewEmail.get(accountId)
+        const route = byAccount.get(accountId);
+        const recipient = readOnly ? previewEmail.get(accountId) : pilotChat
+          ? text(route?.route.address).toLowerCase()
           : text(a.display_name);
         if (
           !recipient ||
-          (!readOnly &&
-            !directory?.contacts.some(
-              (c) =>
-                !c.hidden &&
-                c.type === "email" &&
-                c.value.trim().toLowerCase() === recipient.toLowerCase(),
-            ))
+          !readOnly && !directory?.contacts.some(
+            (c) =>
+              !c.hidden &&
+              c.type === "email" &&
+              c.value.trim().toLowerCase() === recipient.toLowerCase(),
+          )
         )
           return [];
         return [
@@ -495,7 +502,7 @@ export async function getLeadPreview(publicId: string) {
             channel: "Email",
             recipient,
             fallback: "",
-            destination: "preview-" + accountId,
+            destination: readOnly ? "preview-" + accountId : route?.id || "",
           },
         ];
       })
@@ -563,70 +570,57 @@ export async function getLeadPreview(publicId: string) {
   const direction = getProductDirectionLabel(lead.product_interest, "");
   return {
     readOnly,
-    work: readOnly
-      ? await workSummary([])
-      : (await workEnabled())
-        ? await workSummary(
-            await all({
-              table: "lead_work_history",
-              filters: { lead_id: id },
-              order: "created_at.desc,id.desc",
-            }),
-          )
-        : null,
+    work: readOnly ? await workSummary([]) : (await workEnabled())
+      ? await workSummary(
+          await all({
+            table: "lead_work_history",
+            filters: { lead_id: id },
+            order: "created_at.desc,id.desc",
+          }),
+        )
+      : null,
     chat: chat
       ? {
           pilot: pilotChat,
           actor: await getAdminActorName(),
           canMark: !pilotChat || mark,
-          canSync: false,
+          canSync: pilotChat && canSyncChat(),
           accounts: [...mailAccounts, ...chatAccounts],
           entries: [...messagesForChat, ...letters]
             .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
             .map((m) => ({ ...m, time: when(m.time) })),
         }
       : null,
-    pilotMail: readOnly,
-    canEditFiles: demo,
-    canSend: false,
-    dispatch: readOnly
-      ? [
-          ...mailAccounts.map((a) => ({
-            id: a.destination,
-            label: "Email · " + a.recipient,
-            email: true,
-          })),
-          ...chatAccounts.map((a) => ({
-            id: a.destination,
-            label: a.channel + " · " + a.recipient,
-            email: false,
-          })),
-        ]
-      : demo
-        ? accounts.flatMap((a) => {
-            const email = text(a.channel_type).toLowerCase() === "email";
-            const address = text(a.display_name);
-            const contact = directory?.contacts.find(
-              (c) => c.type === "email" && !c.hidden && c.value === address,
-            );
-            if (email && !contact) return [];
-            return [
-              {
-                id: email ? contact!.id : "channel-" + text(a.account_id),
-                email,
-                label: channel(a.channel_type) + " · " + address,
-              },
-            ];
-          })
-        : null,
+    pilotMail: readOnly || !!mailLead,
+    canEditFiles: demo || (!!mailLead && pilotFileWritesEnabled()),
+    canSend: !!mailLead && pilotDeliveryEnabled(),
+    dispatch: readOnly ? [
+      ...mailAccounts.map(a=>({id:a.destination,label:"Email · "+a.recipient,email:true})),
+      ...chatAccounts.map(a=>({id:a.destination,label:a.channel+" · "+a.recipient,email:false}))
+    ] : mailLead && directory
+        ? pilotDestinations(mailLead, directory)
+        : demo
+          ? accounts.flatMap((a) => {
+              const email = text(a.channel_type).toLowerCase() === "email";
+              const address = text(a.display_name);
+              const contact = directory?.contacts.find(
+                (c) => c.type === "email" && !c.hidden && c.value === address,
+              );
+              if (email && !contact) return [];
+              return [
+                {
+                  id: email ? contact!.id : "channel-" + text(a.account_id),
+                  email,
+                  label: channel(a.channel_type) + " · " + address,
+                },
+              ];
+            })
+          : null,
     code: publicId,
-    title:
-      text(lead.project_title) ||
+    title: text(lead.project_title) ||
       (direction && direction !== "Інше" ? direction : "Заявка " + publicId),
     direction,
-    owner: lead.assigned_to
-      ? "Менеджера призначено"
-      : "Менеджера не призначено",
+    owner: lead.assigned_to ? "Менеджера призначено" : "Менеджера не призначено",
     status: text(lead.status),
     priority: text(lead.priority),
     archived: !!lead.archived_at,
@@ -666,11 +660,9 @@ export async function getLeadPreview(publicId: string) {
       customer.relationship_status === "other"
         ? text(customer.relationship_status_other)
         : text(customer.relationship_status),
-    preferred:
-      preferred &&
-      !(preferred.type === "telegram" && /^-?\d+$/.test(preferred.value))
-        ? channel(preferred.type) + " · " + preferred.value
-        : "Переглянути контакти",
+    preferred: preferred && !(preferred.type === "telegram" && /^-?\d+$/.test(preferred.value))
+      ? channel(preferred.type) + " · " + preferred.value
+      : "Переглянути контакти",
     directory: directory
       ? {
           ...directory,
@@ -696,7 +688,7 @@ export async function getLeadPreview(publicId: string) {
           .filter(
             (a) =>
               text(a.channel_type).toLowerCase() !== "email" ||
-              !demo ||
+              (!demo && visibleEmail(text(a.display_name), people)) ||
               directory?.contacts.some(
                 (c) =>
                   !c.hidden && c.type === "email" && c.value === a.display_name,
