@@ -181,3 +181,20 @@ export async function clearAdminSession() {
 
   cookieStore.delete(adminSessionCookie);
 }
+
+// An empty or mismatched allowlist never grants access via a URL alone.
+export async function canViewCardPilot() {
+  const pilot = normalizeEmail(process.env.TIMBERX_CRM_PILOT_MANAGER_EMAIL);
+  if (!pilot || process.env.TIMBERX_CRM_CARD_PILOT !== "1") return false;
+  const account = await getAuthenticatedAccount();
+  return account?.role === "manager" && account.email === pilot;
+}
+
+export function localCardDemoEnabled() {
+  return (
+    process.env.TIMBERX_CRM_CARD_PILOT !== "1" &&
+    process.env.TIMBERX_CRM_CARD_PREVIEW === "1" &&
+    process.env.SUPABASE_SERVICE_ROLE_KEY === "demo-no-api-key" &&
+    /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL || "")
+  );
+}

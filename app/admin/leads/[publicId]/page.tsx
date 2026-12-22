@@ -1,3 +1,5 @@
+import { getLeadPreview } from "@/lib/admin/lead-preview";
+import { LeadPreviewCard } from "./lead-preview-card";
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import { BusinessLetter } from "@/components/admin/business-letter";
@@ -11,7 +13,7 @@ import { revokeBundleAction } from "./actions";
 import { DocumentRecipients } from "@/components/admin/document-recipients";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
+import { canViewCardPilot, localCardDemoEnabled, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { CopyLinkButton } from "@/components/admin/copy-link-button";
 import { LeadFileUploadForm } from "@/components/admin/lead-file-upload-form";
 import { getProductDirectionLabel } from "@/lib/product-catalog";
@@ -509,7 +511,7 @@ function PriorityBadge({ priority }: { priority: string }) {
   );
 }
 
-function LoginPanel({ reason }: { reason?: string }) {
+function LoginPanel({ reason, returnTo }: { reason?: string; returnTo?: string }) {
   const message =
     reason === "missing"
       ? "Додайте TIMBERX_ADMIN_PASSWORD або ADMIN_PASSWORD в env."
@@ -527,6 +529,7 @@ function LoginPanel({ reason }: { reason?: string }) {
         </p>
         <h1 className="mt-3 text-2xl font-bold">Вхід до заявки</h1>
         <form action={loginAdmin} className="mt-6 space-y-4">
+          {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
           <label className="block">
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8A8176]">
               Email
@@ -2021,8 +2024,48 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
     return <AdminSetupPanel />;
   }
 
+  const view = firstValue(rawSearchParams?.view);
+  const pilot = view === "pilot";
+  const preview = view === "preview";
+  if (preview && !localCardDemoEnabled()) notFound();
+  if (pilot && process.env.TIMBERX_CRM_CARD_PILOT !== "1") notFound();
+
+  const classic = "/admin/leads/" + encodeURIComponent(publicId) + "/";
   if (!(await isAdminAuthenticated())) {
-    return <LoginPanel reason={authReason} />;
+    const returnTo = pilot || preview ? classic + "?view=" + view : undefined;
+    return <LoginPanel reason={authReason} returnTo={returnTo} />;
+  }
+
+  // Never fall through to classic synchronization, even when preview data is unavailable.
+  if (pilot || preview) {
+    if (pilot && !(await canViewCardPilot())) notFound();
+    let card;
+    try {
+      card = await getLeadPreview(publicId);
+    } catch (error) {
+      if (!pilot) throw error;
+      return (
+        <main className="mx-auto max-w-xl p-8">
+          <h1 className="text-xl font-semibold">Не вдалося завантажити нову картку</h1>
+          <p className="my-4">Дані заявки не змінено. Можна відкрити чинну картку.</p>
+          <a className="underline" href={classic}>Відкрити чинну картку</a>
+        </main>
+      );
+    }
+    if (!card) notFound();
+    return (
+      <LeadPreviewCard
+        key={publicId}
+        data={card}
+        pilot={pilot}
+        initialChat={firstValue(rawSearchParams?.section) === "chat"}
+        initialAccount={firstValue(rawSearchParams?.reply) || ""}
+        labels={{
+          status: statusLabels, priority: priorityLabels, files: fileCategoryLabels,
+          clients: clientTypeLabels, relationships: relationshipStatusLabels,
+        }}
+      />
+    );
   }
 
   try {

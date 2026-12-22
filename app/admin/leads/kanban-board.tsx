@@ -57,7 +57,7 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-function KanbanCard({ lead }: { lead: AdminLead }) {
+function KanbanCard({ lead, pilot }: { lead: AdminLead; pilot: boolean }) {
   const primaryContact = getPrimaryContact(lead.contacts);
   const contactHref = primaryContact ? getContactHref(primaryContact) : null;
   const clientName = lead.client.company ?? lead.client.name ?? "Клієнт без імені";
@@ -75,6 +75,12 @@ function KanbanCard({ lead }: { lead: AdminLead }) {
         <Link href={`/admin/leads/${lead.publicId}`} className="break-words text-base font-bold text-[#A95815] hover:text-[#F2994A]">
           {lead.publicId}{lead.projectTitle ? ` · ${lead.projectTitle}` : ""}
         </Link>
+        {pilot && (
+          <Link prefetch={false} href={`/admin/leads/${encodeURIComponent(lead.publicId)}/?view=pilot`}
+            className="rounded-md border border-[#D8CFC2] px-2 py-1 text-sm font-semibold text-[#305348]">
+            Нова картка · перегляд
+          </Link>
+        )}
         {lead.unreadMessageCount > 0 ? (
           <span className="inline-flex min-h-6 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-2 text-xs font-bold text-[#8B4B13]">
             Нових: {lead.unreadMessageCount}
@@ -111,7 +117,7 @@ function KanbanCard({ lead }: { lead: AdminLead }) {
   );
 }
 
-export function LeadsKanbanBoard({ leads }: { leads: AdminLead[] }) {
+export function LeadsKanbanBoard({ leads, pilot }: { leads: AdminLead[]; pilot: boolean }) {
   const [items, setItems] = useState(leads);
   const [pendingPublicId, setPendingPublicId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -195,7 +201,7 @@ export function LeadsKanbanBoard({ leads }: { leads: AdminLead[] }) {
             <div className="grid gap-2.5 p-2.5">
               {column.leads.map((lead) => (
                 <div key={lead.id} className={pendingPublicId === lead.publicId ? "opacity-55" : undefined}>
-                  <KanbanCard lead={lead} />
+                  <KanbanCard lead={lead} pilot={pilot} />
                 </div>
               ))}
               {!column.leads.length ? (

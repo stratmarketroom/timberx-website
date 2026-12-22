@@ -1,7 +1,7 @@
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
+import { canViewCardPilot, getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { getAdminLeads, type AdminContact, type AdminLead } from "@/lib/admin/leads";
 import { getProductDirectionLabel, productDirectionOptions } from "@/lib/product-catalog";
 import { LeadsKanbanBoard } from "./kanban-board";
@@ -600,7 +600,7 @@ function ViewSwitcher({ view, returnTo }: { view: string; returnTo: string }) {
   );
 }
 
-function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
+function LeadRow({ lead, returnTo, pilot }: { pilot: boolean; lead: AdminLead; returnTo: string }) {
   const primaryContact = getPrimaryContact(lead.contacts);
   const clientName = lead.client.company ?? lead.client.name ?? "Клієнт без імені";
   const project = lead.projectType ?? "Не уточнено";
@@ -612,6 +612,12 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
           <Link href={`/admin/leads/${lead.publicId}`} className="break-words text-lg font-bold text-[#A95815] hover:text-[#F2994A]">
             {lead.publicId}{lead.projectTitle ? ` · ${lead.projectTitle}` : ""}
           </Link>
+          {pilot && (
+            <Link prefetch={false} href={`/admin/leads/${encodeURIComponent(lead.publicId)}/?view=pilot`}
+              className="rounded-md border border-[#D8CFC2] px-2 py-1 text-sm font-semibold text-[#305348]">
+              Нова картка · перегляд
+            </Link>
+          )}
           {lead.unreadMessageCount > 0 ? (
             <span className="inline-flex min-h-7 items-center rounded-full border border-[#F2994A]/45 bg-[#FFF0DF] px-2.5 text-xs font-bold text-[#8B4B13]">
               Нових: {lead.unreadMessageCount}
@@ -688,7 +694,7 @@ function LeadRow({ lead, returnTo }: { lead: AdminLead; returnTo: string }) {
   );
 }
 
-function LeadsTable({ leads, returnTo }: { leads: AdminLead[]; returnTo: string }) {
+function LeadsTable({ leads, returnTo, pilot }: { pilot: boolean; leads: AdminLead[]; returnTo: string }) {
   if (!leads.length) {
     return (
       <div className="rounded-[10px] border border-[#E1D7C8] bg-white px-5 py-10 text-center text-[#25201A]">
@@ -709,7 +715,7 @@ function LeadsTable({ leads, returnTo }: { leads: AdminLead[]; returnTo: string 
         <span>Джерело</span>
       </div>
       {leads.map((lead) => (
-        <LeadRow key={lead.id} lead={lead} returnTo={returnTo} />
+        <LeadRow pilot={pilot} key={lead.id} lead={lead} returnTo={returnTo} />
       ))}
     </section>
   );
@@ -727,6 +733,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
     return <LoginPanel reason={authReason} />;
   }
 
+  const pilot = await canViewCardPilot();
   const adminRole = await getAdminRole();
   const actorName = await getAdminActorName();
 
@@ -848,9 +855,9 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
               {errorMessage}
             </section>
           ) : view === "kanban" ? (
-            <LeadsKanbanBoard key={returnTo} leads={leads} />
+            <LeadsKanbanBoard pilot={pilot} key={returnTo} leads={leads} />
           ) : (
-            <LeadsTable leads={leads} returnTo={returnTo} />
+            <LeadsTable pilot={pilot} leads={leads} returnTo={returnTo} />
           )}
         </div>
       </div>
