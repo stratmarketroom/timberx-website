@@ -1,4 +1,5 @@
 "use client";
+import { Editor } from "./card-editor";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { LeadPreview } from "@/lib/admin/lead-preview";
@@ -86,6 +87,7 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
   }
   return (
     <div className={s.directory}>
+      <Editor card={card} op="add" />
       <p className={s.caption}>
         Спільні для всіх заявок клієнта. Зміни не впливають на історію
         листування.
@@ -119,6 +121,7 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
                 </div>
                 {!card.archived && (
                   <div className={s.row}>
+                    <Editor card={card} op="label" id={x.id} value={x.label} />
                     {(!x.primary || primaries !== 1) && (
                       <button
                         disabled={pending || card.readOnly}

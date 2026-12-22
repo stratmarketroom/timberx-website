@@ -1,0 +1,120 @@
+.trigger.trigger {
+  color: #924309;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 650;
+  padding: 6px 4px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.box {
+  margin: auto;
+  border: 0;
+  border-radius: 16px;
+  background: white;
+  color: #232925;
+  width: min(560px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.box::backdrop {
+  background: #15261fb0;
+}
+.box h2 {
+  font-size: 21px;
+  font-weight: 700;
+  padding: 20px 22px 4px;
+}
+.box fieldset,
+.grid,
+.money {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.box fieldset {
+  padding: 16px 22px;
+}
+.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.money {
+  grid-template-columns: minmax(0, 1fr) 108px;
+}
+.box label {
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.box input,
+.box select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #c8cfc8;
+  border-radius: 8px;
+  background: #fafaf7;
+  padding: 10px;
+  font-size: 16px;
+  font-weight: 400;
+  height: 46px;
+}
+.box p {
+  color: #516158;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.box footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  position: sticky;
+  bottom: 0;
+  background: white;
+  border-top: 1px solid #ddd;
+}
+.box button {
+  border-radius: 9px;
+  font-weight: 600;
+  padding: 10px 14px;
+  background: #f2f2ef;
+  cursor: pointer;
+}
+.box button[type="submit"],
+.toast {
+  background: #25362e;
+  color: white;
+}
+.box button:disabled {
+  opacity: 0.6;
+}
+.box [role="alert"] {
+  color: #a12719;
+  width: 100%;
+}
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  border-radius: 10px;
+  z-index: 100;
+  max-width: 92vw;
+  width: max-content;
+}
+@media (max-width: 520px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .box fieldset {
+    padding: 12px;
+  }
+  .box footer {
+    padding: 10px;
+  }
+}

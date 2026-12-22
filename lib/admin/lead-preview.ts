@@ -8,7 +8,7 @@ import {
 } from "./pilot-message";
 import { getAdminLeadDetails } from "./leads";
 import { pilotChatEnabled, canMarkChat, canSyncChat } from "./pilot-chat";
-import { canViewCardPilot, getAdminActorName } from "./auth";
+import { cardIsDefault, crmOwners, canViewCardPilot, getAdminActorName } from "./auth";
 import {
   buildLeelooChatUrl,
   isLeelooEmailChannel,
@@ -288,7 +288,7 @@ export async function getLeadPreview(publicId: string) {
       rawFilters: {
         event_type: "in.(document_bundle,document_bundle_revoked)",
       },
-      select: "lead_id,event_type,created_at,metadata",
+      select: "id,lead_id,event_type,created_at,metadata",
       order: "created_at.desc,id.asc",
     }),
     chat
@@ -568,6 +568,9 @@ export async function getLeadPreview(publicId: string) {
   const protection = protectedFiles(shares, bundles);
   const fileIds = new Set(files.map((x) => x.id));
   const direction = getProductDirectionLabel(lead.product_interest, "");
+  const editable = cardIsDefault() && !readOnly && await canViewCardPilot();
+  const owners = editable ? crmOwners() : [];
+  const ownerId = text(lead.assigned_to);
   return {
     readOnly,
     work: readOnly ? await workSummary([]) : (await workEnabled())
@@ -620,7 +623,16 @@ export async function getLeadPreview(publicId: string) {
     title: text(lead.project_title) ||
       (direction && direction !== "Інше" ? direction : "Заявка " + publicId),
     direction,
-    owner: lead.assigned_to ? "Менеджера призначено" : "Менеджера не призначено",
+    edit: editable ? {
+      owners, ownerId, version: text(lead.updated_at), clientId,
+      title: text(lead.project_title), product: text(lead.product_interest),
+      productOther: text(lead.product_interest_other),
+      name: text(customer.name), type: text(customer.client_type) || "unknown",
+      typeOther: text(customer.client_type_other),
+      relation: text(customer.relationship_status) || "regular",
+      relationOther: text(customer.relationship_status_other),
+    } : null,
+    owner: owners.find(x=>x.id===ownerId)?.name || (lead.assigned_to ? "Менеджера призначено" : "Менеджера не призначено"),
     status: text(lead.status),
     priority: text(lead.priority),
     archived: !!lead.archived_at,
@@ -752,6 +764,7 @@ export async function getLeadPreview(publicId: string) {
       .map((b) => {
         const members = bundleMembers(metadata(b));
         return {
+          id: text(b.id),
           time: when(b.created_at),
           revoked: b.event_type === "document_bundle_revoked",
           names: members.map((f) => f.name),

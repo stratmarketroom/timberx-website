@@ -239,6 +239,7 @@ export type AdminFileDelivery = {
 };
 
 export type AdminLeadDetails = AdminLead & {
+  ownerId: string | null;
   recipients: DocumentRecipient[];
   events: AdminLeadEvent[];
   sentEmails: AdminLeadEvent[];
@@ -1417,7 +1418,7 @@ export async function getAdminLeadDetails(publicId: string) {
     "leads",
     new URLSearchParams({
       select:
-        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_title,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+        "id,public_id,client_id,source_page,source_cta,initial_channel,product_interest,product_interest_other,project_title,project_type,scale,location,timeline,status,priority,proposal_amount,proposal_currency,special_terms_value,special_terms_unit,won_amount,won_currency,archived_at,archived_by,archive_reason,archive_note,created_at,updated_at,assigned_to,clients(id,public_id,name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
       public_id: `eq.${publicId}`,
       limit: "1",
     }),
@@ -1654,6 +1655,7 @@ export async function getAdminLeadDetails(publicId: string) {
     publicId,
     createdAt,
     updatedAt,
+    ownerId: asString(leadRow.assigned_to),
     archivedAt: asString(leadRow.archived_at),
     archivedBy: asString(leadRow.archived_by),
     archiveReason: asString(leadRow.archive_reason),
@@ -2411,6 +2413,11 @@ export async function updateAdminLeadWorkingFields({
     won_amount: nextWonAmount,
     won_currency: nextWonCurrency,
   };
+  return saveWorkingFields(lead, before, after, note, actorName);
+}
+
+async function saveWorkingFields(lead: AdminLeadDetails, before: SupabaseRow, after: SupabaseRow,
+  note: unknown, actorName: unknown, version?: string) {
   const fields = changedFields(before, after);
   const managerNote = cleanString(note, 1200);
 
@@ -2419,7 +2426,9 @@ export async function updateAdminLeadWorkingFields({
   }
 
   if (fields.length) {
-    await updateRows("leads", { id: lead.id }, after);
+    const rows = await updateRows("leads", version ? { id: lead.id, updated_at: version } : { id: lead.id },
+      Object.fromEntries(fields.map(key => [key, after[key]])));
+    if (version && rows.length !== 1) throw Error("Stale card");
   }
 
   await insertAdminEvent({
@@ -2446,10 +2455,59 @@ export async function updateAdminLeadWorkingFields({
   ]);
 
   if (fields.some((field) => leelooRelevantFields.has(field))) {
-    await syncAdminLeadDealToLeeloo(lead.publicId);
+    return { updated: true, leelooSync: await syncAdminLeadDealToLeeloo(lead.publicId) };
   }
 
   return { updated: true };
+}
+
+// Each dialog writes only its own fields, using the version displayed when it opened.
+export async function saveCardSection(lead: AdminLeadDetails, section: "project" | "finance",
+  form: FormData, actor: string, owner: string | null) {
+  const value = (key: string) => {
+    const raw = form.get(key);
+    if (typeof raw !== "string") throw Error("Incomplete card");
+    return raw.trim();
+  };
+  if (section === "finance") {
+    const proposal = cleanMoneyAmount(value("proposalAmount"));
+    const won = cleanMoneyAmount(value("wonAmount"));
+    const terms = cleanMoneyAmount(value("specialTermsValue"));
+    const unit = normalizeSpecialTermsUnit(value("specialTermsUnit"));
+    const currency = cleanCurrency(value("proposalCurrency"));
+    const wonCurrency = cleanCurrency(value("wonCurrency"));
+    if (!currency || !wonCurrency || !unit || (unit === "percent" && (terms ?? 0) > 100)) throw Error("Invalid finance");
+    return saveWorkingFields(lead, {
+      proposal_amount: lead.proposalAmount, proposal_currency: lead.proposalCurrency,
+      won_amount: lead.wonAmount, won_currency: lead.wonCurrency,
+      special_terms_value: lead.specialTermsValue, special_terms_unit: lead.specialTermsUnit,
+    }, {
+      proposal_amount: proposal, proposal_currency: proposal === null ? null : currency,
+      won_amount: won, won_currency: won === null ? null : wonCurrency,
+      special_terms_value: terms, special_terms_unit: terms === null ? null : unit,
+    }, null, actor, lead.updatedAt);
+  }
+  const status = value("status"), priority = value("priority");
+  if (!allowedLeadStatuses.has(status) || !allowedPriorities.has(priority)) throw Error("Invalid status");
+  const before = {
+    project_title: lead.projectTitle, location: lead.location, scale: lead.scale,
+    timeline: lead.timeline, priority: lead.priority, status: lead.status, assigned_to: lead.ownerId,
+    product_interest: lead.productInterest, product_interest_other: lead.productInterestOther, project_type: lead.projectType,
+  };
+  const after: SupabaseRow = {
+    ...before, project_title: cleanString(value("projectTitle"),220), location: cleanString(value("location"),220),
+    scale: cleanString(value("scale"),220), timeline: cleanString(value("timeline"),220), status, priority, assigned_to: owner,
+  };
+  if (owner !== lead.ownerId) after.assigned_at = owner ? new Date().toISOString() : null;
+  if (form.has("productInterest")) {
+    const product = canonicalizeProductDirection(value("productInterest"));
+    if (!product) throw Error("Invalid product");
+    after.product_interest = product;
+    after.product_interest_other = cleanRequiredOtherDetail(form.get("productInterestOther"),product==="Інше","Product");
+    const model = cleanString(form.get("projectType"),220);
+    after.project_type = model==="Інше" ? "Інше: "+cleanRequiredOtherDetail(form.get("projectTypeOther"),true,"Model") : model;
+  }
+  return saveWorkingFields(lead, before, after, null, actor, lead.updatedAt);
 }
 
 export async function updateAdminLeadStatus({

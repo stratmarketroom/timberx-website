@@ -1,4 +1,5 @@
 "use client";
+import { Editor } from "./card-editor";
 
 import { WorkPanel, PinAction, NoteComposer } from "./work-panel";
 import { ContactPanel } from "./contact-panel";
@@ -174,6 +175,7 @@ function Documents({ card, labels }: { card: LeadPreview; labels: Labels }) {
                     " із " +
                     b.total}
               </b>
+              {b.active && <Editor card={card} op="revoke" id={b.id} value={b.time+" · "+b.names.join(", ")} />}
               {card.dispatch && (
                 <>
                   <p>
@@ -388,6 +390,7 @@ export function LeadPreviewCard({
         </div>
         <div className={s.meta}>
           <span>{d.owner}</span>
+          <Editor card={d} op={d.archived ? "restore" : "archive"} />
           <button onClick={() => setTab(3)}>{d.preferred}</button>
           <span>Остання взаємодія · {d.last || "—"}</span>
         </div>
@@ -454,7 +457,7 @@ export function LeadPreviewCard({
           </div>
           <aside>
             <section className={s.panel}>
-              <h2>Клієнт</h2>
+              <div className={s.row}><h2>Клієнт</h2><Editor card={d} op="client" labels={l}>Змінити</Editor></div>
               <Pair name="Ім’я">{d.name}</Pair>
               {d.company !== d.name && <Pair name="Компанія">{d.company}</Pair>}
               <Pair name="Тип">{l.clients[d.segment] || d.segment}</Pair>
@@ -466,7 +469,7 @@ export function LeadPreviewCard({
               </Pair>
             </section>
             <section className={s.panel}>
-              <h2>Заявка {d.code}</h2>
+              <div className={s.row}><h2>Заявка {d.code}</h2><Editor card={d} op="project" labels={l}>Змінити</Editor></div>
               <Pair name="Пріоритет">
                 {l.priority[d.priority] || d.priority}
               </Pair>
@@ -486,7 +489,7 @@ export function LeadPreviewCard({
               </details>
             </section>
             <section className={s.panel}>
-              <h2>Фінанси</h2>
+              <div className={s.row}><h2>Фінанси</h2><Editor card={d} op="finance" labels={l}>Змінити</Editor></div>
               <Pair name="КП">{money(d.proposal, d.proposalCurrency)}</Pair>
               <Pair name="Угода">{money(d.won, d.wonCurrency)}</Pair>
               {d.won !== null &&
