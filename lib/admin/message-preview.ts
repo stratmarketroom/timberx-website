@@ -109,6 +109,16 @@ const escapeText = (s: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+// The existing Leeloo business letter has six link slots and eight text slots.
+export function letterContent(body: string, urls: string[], until: string, address: string) {
+  const links = urls.map((url) => ({ url, label: url }));
+  if (until && address) {
+    links.unshift({ url: address, label: "Переглянути документи · до " + until + " за Києвом" });
+    body = body.trim() + "\n\nЯкщо посилання на документи не відкривається, скопіюйте адресу в браузер:\n" + address;
+  }
+  return { body, links };
+}
+
 export function letterHtml(
   template: string,
   d: Draft,
@@ -117,34 +127,14 @@ export function letterHtml(
   packUrl: string,
   preview = false,
 ) {
-  const address = escapeText(packUrl);
-  const extras =
-    (until && address
-      ? `<a target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#ffae52;color:#192336;padding:14px 18px;font-weight:bold;text-decoration:none" href="${address}">Переглянути документи</a>
-        <p style="margin:14px 0 4px;font:14px/21px Arial,sans-serif;color:#505967">Якщо кнопка не працює, скопіюйте це посилання й відкрийте його в браузері.</p>
-        <a target="_blank" rel="noopener noreferrer" style="display:block;font:14px/21px Arial,sans-serif;color:#245681;text-decoration:underline;word-break:break-all;overflow-wrap:anywhere" href="${address}">${address}</a>
-        <p style="margin:10px 0 0;font:14px/21px Arial,sans-serif">Доступ до ${escapeText(until)} за Києвом</p>`
-      : "") +
-    urls
-      .map(
-        (u) =>
-          '<p><a target="_blank" rel="noopener noreferrer" href="' +
-          escapeText(u) +
-          '">' +
-          escapeText(u) +
-          "</a></p>",
-      )
-      .join("");
-  const renderedExtras = preview
-    ? extras.replace(/ href="[^"]*"/g, ' aria-disabled="true"')
-    : extras;
-  return template.replace(
-    /\{tx_letter_(subject|body|extras)\}/g,
-    (_, key: string) =>
-      key === "subject"
-        ? escapeText(d.subject)
-        : key === "body"
-          ? escapeText(d.body)
-          : renderedExtras,
+  const { body, links } = letterContent(d.body, urls, until, packUrl);
+  return template.replace(/\{tx_letter_(subject|body|extras)\}/g, (_, key: string) =>
+    key === "subject" ? escapeText(d.subject.trim()) :
+    key === "body" ? escapeText(body.trim()) :
+    links.map(({url,label}) =>
+      '<a ' + (preview ? 'aria-disabled="true"' : 'target="_blank" rel="noopener noreferrer" href="' + escapeText(url) + '"') +
+      ' style="display:block;color:#245681;font-weight:bold;text-decoration:underline;line-height:1.75;overflow-wrap:anywhere">' +
+      escapeText(label) + '</a>'
+    ).join("")
   );
 }
