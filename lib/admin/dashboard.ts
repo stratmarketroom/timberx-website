@@ -1,3 +1,4 @@
+import { kyivDateKey } from "@/lib/admin/kyiv-time";
 import "server-only";
 
 import { getMarketingAnalyticsMetrics, type DashboardTrafficMetrics } from "@/lib/admin/marketing-analytics";
@@ -185,11 +186,7 @@ function getRangeStart(range: DashboardRange) {
     return null;
   }
 
-  const start = new Date();
-  start.setDate(start.getDate() - Number(range));
-  start.setHours(0, 0, 0, 0);
-
-  return start;
+  return kyivDateKey(new Date(), Number(range) - 1);
 }
 
 function percent(count: number, total: number) {
@@ -407,7 +404,7 @@ export async function getAdminDashboardMetrics(input?: {
   const leadRows = await selectRows("leads", leadParams);
   const allLeads = leadRows.map(mapLead).filter((lead): lead is DashboardLead => Boolean(lead));
   const leads = rangeStart
-    ? allLeads.filter((lead) => new Date(lead.createdAt).getTime() >= rangeStart.getTime())
+    ? allLeads.filter((lead) => kyivDateKey(new Date(lead.createdAt)) >= rangeStart)
     : allLeads;
   const leadIds = leads.map((lead) => lead.id);
   let events: DashboardEvent[] = [];
@@ -449,8 +446,7 @@ export async function getAdminDashboardMetrics(input?: {
   const averageFirstActionHours = actionDurations.length
     ? actionDurations.reduce((sum, value) => sum + value, 0) / actionDurations.length
     : null;
-  const staleBorder = new Date();
-  staleBorder.setDate(staleBorder.getDate() - 7);
+  const staleBorder = new Date(Date.now() - 7 * 86400000);
   const staleLeads = leads
     .filter((lead) => !terminalStatuses.has(lead.status))
     .map((lead) => ({

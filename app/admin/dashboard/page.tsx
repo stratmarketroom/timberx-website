@@ -1,3 +1,4 @@
+import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -79,6 +80,7 @@ function formatMoneyValue(value: number) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: kyivTimeZone,
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -92,6 +94,7 @@ function formatAnalyticsRefreshDate(value: string | null) {
   }
 
   return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: kyivTimeZone,
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",

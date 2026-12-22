@@ -1,3 +1,4 @@
+import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import { BusinessLetter } from "@/components/admin/business-letter";
 import { FileBundle } from "@/components/admin/file-bundle";
@@ -216,6 +217,7 @@ function firstValue(value: string | string[] | undefined) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: kyivTimeZone,
     day: "2-digit",
     month: "2-digit",
     year: "2-digit",
@@ -1003,7 +1005,7 @@ function DocumentSendPanel({ lead, file, wizard = false }: {
         proposal={proposal}
         subject={proposal ? `Комерційна пропозиція TimberX${title}` : defaultDocumentEmailSubject(file.fileCategory, lead.projectTitle)}
         note={proposal ? "" : defaultDocumentEmailNote(file.fileCategory)}
-        message={`Добрий день! Надсилаємо ${documentName} TimberX${title}.\n\nДокумент: ${share.publicUrl}\n\nПосилання дійсне до ${formatDate(share.expiresAt)}.`}
+        message={`Добрий день! Надсилаємо ${documentName} TimberX${title}.\n\nДокумент: ${share.publicUrl}\n\nПосилання дійсне до ${formatDate(share.expiresAt)} за Києвом.`}
       />
     </form>
   );
@@ -1570,7 +1572,7 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
             ) : null}
           </div>
           <p className="mt-2 text-lg leading-8 text-[#6F675E]">
-            {clientName} · створено {formatDate(lead.createdAt)} · оновлено {formatDate(lead.updatedAt)}
+            {clientName} · створено {formatDate(lead.createdAt)} · оновлено {formatDate(lead.updatedAt)} · Час за Києвом
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

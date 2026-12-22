@@ -1,3 +1,4 @@
+import { kyivDateKey } from "@/lib/admin/kyiv-time";
 import "server-only";
 
 import type { DashboardRange } from "@/lib/admin/dashboard";
@@ -82,33 +83,15 @@ function getCacheKey(range: DashboardRange) {
   return `ga4_director_dashboard:${range}`;
 }
 
-function getPragueDateKey() {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone: "Europe/Prague",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
 function getUsageKey() {
-  return `ga4_refresh_usage:${getPragueDateKey()}`;
+  return `ga4_refresh_usage:${kyivDateKey()}`;
 }
 
 function rangeToGa4DateRange(range: DashboardRange) {
-  if (range === "all") {
-    return {
-      startDate: "2020-01-01",
-      endDate: "today",
-    };
-  }
-
+  const now = new Date();
   return {
-    startDate: `${Number(range) - 1}daysAgo`,
-    endDate: "today",
+    startDate: range === "all" ? "2020-01-01" : kyivDateKey(now, Number(range) - 1),
+    endDate: kyivDateKey(now),
   };
 }
 
@@ -214,7 +197,7 @@ async function getRefreshesToday() {
 async function incrementRefreshesToday(currentCount: number) {
   await upsertCacheRow(getUsageKey(), {
     count: currentCount + 1,
-    date: getPragueDateKey(),
+    date: kyivDateKey(),
   });
 }
 

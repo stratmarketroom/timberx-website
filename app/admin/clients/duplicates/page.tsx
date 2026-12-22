@@ -1,3 +1,4 @@
+import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -68,6 +69,7 @@ function firstValue(value: string | string[] | undefined) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: kyivTimeZone,
     day: "2-digit",
     month: "2-digit",
     year: "2-digit",

@@ -1,5 +1,6 @@
 "use client";
 
+import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import type { AdminContact, AdminLead } from "@/lib/admin/leads";
@@ -48,6 +49,7 @@ function getPrimaryContact(contacts: AdminContact[]) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: kyivTimeZone,
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",

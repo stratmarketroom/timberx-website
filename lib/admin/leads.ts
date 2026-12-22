@@ -1,3 +1,4 @@
+import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import "server-only";
 import { contactKey, contactTitle, primaryConflicts, protectedFiles } from "./working-card";
 import { checkUploadBatch, maxUploadBytes, uploadExtensions, shareableCategories } from "@/lib/admin/upload-batch";
@@ -294,7 +295,7 @@ function prepareBundle(lead: AdminLeadDetails, form: FormData, actor: string, su
     }
     const batch = checkUploadBatch(files.map(f => ({name: f.fileName, size: f.fileSize ?? 0})));
     if (batch.error) return {error: batch.error, results: []};
-    const date = expiresAt.toLocaleString("uk-UA", {timeZone:"Europe/Kyiv", dateStyle:"short", timeStyle:"short"});
+    const date = expiresAt.toLocaleString("uk-UA", {timeZone:kyivTimeZone, dateStyle:"short", timeStyle:"short"});
     const link = {url, label: `Відкрити документи (${ids.length}) · до ${date} за Києвом`};
     const save = () => insertAdminEvent({lead, eventType:"document_bundle", metadata:{
       token, url, actor, subject, expiresAt:expiresAt.toISOString(),
@@ -4174,6 +4175,7 @@ async function sendToRecipient({
       }
 
       const proposalExpires = new Intl.DateTimeFormat("uk-UA", {
+        timeZone: kyivTimeZone,
         day: "2-digit",
         month: "2-digit",
         year: "numeric",

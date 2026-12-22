@@ -1,3 +1,4 @@
+import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import "server-only";
 
 import {
@@ -116,7 +117,7 @@ export async function syncLeelooDeal(input: LeelooDealSyncInput): Promise<Leeloo
       );
     }
 
-    const archivedDealName = `${dealName} · архів · ${existing.sales_plan_name ?? existing.sales_plan_id} · ${new Date().toISOString().slice(0, 19)}`;
+    const archivedDealName = `${dealName} · архів · ${existing.sales_plan_name ?? existing.sales_plan_id} · ${new Date().toLocaleString("uk-UA", {timeZone: kyivTimeZone})}`;
     const isFinalDeal =
       previousStatus?.is_failure === true ||
       ["виграна", "втрачена"].includes(

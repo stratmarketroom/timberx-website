@@ -1,3 +1,4 @@
+import { kyivDateKey, kyivTimeZone } from "@/lib/admin/kyiv-time";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -111,10 +112,10 @@ function detectFile(buffer: Buffer, responseContentType: string | null, sourceUr
 
 function buildDisplayName(file: DetectedFile, createdAt: string | null) {
   const date = createdAt && !Number.isNaN(new Date(createdAt).getTime())
-    ? new Intl.DateTimeFormat("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric" })
+    ? new Intl.DateTimeFormat("uk-UA", { timeZone: kyivTimeZone, day: "2-digit", month: "2-digit", year: "numeric" })
         .format(new Date(createdAt))
         .replaceAll(".", "-")
-    : new Date().toISOString().slice(0, 10);
+    : kyivDateKey();
 
   return `${file.label} ${date}.${file.extension}`;
 }
