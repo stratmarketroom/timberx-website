@@ -1,13 +1,19 @@
 import "server-only";
-import { buildLeelooChatUrl } from "@/lib/integrations/leeloo";
+import { canViewCardPilot, getAdminActorName } from "./auth";
+import {
+  buildLeelooChatUrl,
+  isLeelooEmailChannel,
+} from "@/lib/integrations/leeloo";
 import {
   isChatChannel,
+  chatKey,
   uniqueMessages,
   failed as chatFailed,
   refused,
 } from "./chat-model";
 import { chatEnabled, messagesEnabled } from "./message-access";
-import { contactSnapshot, contactsEnabled } from "./contact-preview";
+
+import { contactSnapshot } from "./contact-preview";
 import { workEnabled, workSummary } from "./lead-work";
 import { selectSupabaseRows } from "@/lib/lead-system/supabase-rest";
 import { getProductDirectionLabel } from "@/lib/product-catalog";
@@ -59,7 +65,10 @@ const channels: Record<string, string> = {
   instagram: "Instagram",
 };
 const channel = (value: unknown) =>
-  channels[text(value).toLowerCase()] ?? (text(value) || "Канал не вказано");
+  /^(?:sendgrid|mandrill|e-?mail)$/i.test(text(value))
+    ? "Email"
+    : (channels[text(value).toLowerCase()] ??
+      (text(value) || "Канал не вказано"));
 
 // Read every page in stable order, including archived projects. Never use the
 // classic detail loader here: it also resolves recipients and signs file URLs.
@@ -79,6 +88,7 @@ async function all(query: Query) {
 }
 
 const eventLabels: Record<string, string> = {
+  chat_assigned: "Повідомлення прив’язано до заявки",
   quiz_submitted: "Отримано анкету",
   manual_lead_created: "Створено вручну",
   lead_updated: "Зміни заявки",
@@ -148,15 +158,24 @@ function activity(row: Row, code: string): Activity | null {
       .join(" · "),
     body: displayText(m.body || m.message_text || m.text || m.note),
     time: text(row.created_at),
-    status: m.demo === true ? text(m.result) : status,
+    status:
+      m.outcome === "unknown"
+        ? "Статус невідомий · перевірте перед повтором"
+        : m.demo === true
+          ? text(m.result)
+          : status,
     failed,
-    channel: m.demo === true ? text(m.channel) : "",
+    channel:
+      kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
   };
 }
 
 export async function getLeadPreview(publicId: string) {
   const demo = messagesEnabled();
-  const chat = chatEnabled();
+  const readOnly = await canViewCardPilot();
+  const pilotChat = readOnly;
+  const chat = pilotChat || chatEnabled();
+  const mark = false;
   const [lead] = await selectSupabaseRows({
     table: "leads",
     filters: { public_id: publicId },
@@ -170,6 +189,7 @@ export async function getLeadPreview(publicId: string) {
   if (!id || !clientId || text(lead.public_id) !== publicId)
     throw Error("Incomplete lead reference");
   const client = { client_id: clientId };
+  let directory = await contactSnapshot(publicId);
   const [
     customers,
     projects,
@@ -180,6 +200,7 @@ export async function getLeadPreview(publicId: string) {
     files,
     shares,
     bundles,
+    mailEvents,
   ] = await Promise.all([
     selectSupabaseRows({
       table: "clients",
@@ -194,10 +215,11 @@ export async function getLeadPreview(publicId: string) {
       select: "id,public_id,project_title,product_interest,status,archived_at",
       order: "created_at.desc,id.asc",
     }),
-    contactsEnabled()
+    directory
       ? Promise.resolve([])
       : all({
           table: "client_contacts",
+
           filters: client,
           select: "id,contact_type,contact_value,label,is_primary",
           order: "is_primary.desc,id.asc",
@@ -213,14 +235,19 @@ export async function getLeadPreview(publicId: string) {
       filters: client,
       select:
         "lead_id,account_id,direction,text,message_type,message_created_at" +
-        (chat ? ",external_message_id,author,status,unread" : ""),
+        (pilotChat
+          ? ",external_message_id,is_read" + (mark ? ",crm_read_at" : "")
+          : chat
+            ? ",external_message_id,author,status,unread"
+            : ""),
       order: "message_created_at.desc,id.asc",
     }),
     all({
       table: "leeloo_communication_channels",
       filters: client,
       select:
-        "account_id,channel_type,display_name" + (chat ? ",person_id" : ""),
+        "account_id,channel_type,display_name" +
+        (pilotChat ? ",person_id,last_seen_at" : chat ? ",person_id" : ""),
     }),
     all({
       table: "lead_files",
@@ -245,14 +272,44 @@ export async function getLeadPreview(publicId: string) {
       select: "lead_id,event_type,created_at,metadata",
       order: "created_at.desc,id.asc",
     }),
+    chat
+      ? all({
+          table: "lead_events",
+          filters: client,
+          rawFilters: {
+            event_type:
+              "in.(business_letter_sent,file_sent_via_leeloo,file_delivery_failed,sendgrid_bounce,sendgrid_dropped)",
+          },
+          select: "id,lead_id,event_type,created_at,metadata",
+          order: "created_at.desc,id.asc",
+        })
+      : Promise.resolve([]),
   ]);
   const customer = customers[0];
   if (!customer || !projects.some((x) => x.id === id))
     throw Error("Incomplete client context");
+  if (readOnly) {
+    directory = {
+      version: null,
+      draft: [],
+      log: [],
+      contacts: contacts.map((c) => ({
+        id: text(c.id),
+        type: text(c.contact_type),
+        value: text(c.contact_value),
+        primary: c.is_primary === true,
+        label: text(c.label),
+        hidden: false,
+      })),
+    };
+  }
   const codes = new Map(projects.map((x) => [x.id, text(x.public_id)]));
-  const types = new Map(
-    accounts.map((x) => [x.account_id, channel(x.channel_type)]),
-  );
+  const ownerChannel = (x: Row) =>
+    isLeelooEmailChannel(text(x.channel_type)) ||
+    text(x.channel_type).toLowerCase() === "e-mail"
+      ? "Email"
+      : channel(x.channel_type);
+  const types = new Map(accounts.map((x) => [x.account_id, ownerChannel(x)]));
   const items = events
     .map((row) => activity(row, publicId))
     .filter((v): v is Activity => !!v);
@@ -273,24 +330,63 @@ export async function getLeadPreview(publicId: string) {
         ),
       )
     : [];
+  const echoes = new Map<string, Row>();
+  for (const row of mailEvents) {
+    const data = metadata(row);
+    if (
+      data.outcome === "accepted" &&
+      text(data.account_id) &&
+      text(data.external_message_id) &&
+      codes.has(row.lead_id)
+    )
+      echoes.set(
+        chatKey(text(data.account_id), text(data.external_message_id)),
+        row,
+      );
+  }
+  const mirrored = new Set<Row>();
+  for (const msg of thread) {
+    const row =
+      msg.direction === "outgoing" &&
+      echoes.get(chatKey(msg.account_id, msg.external_message_id));
+    if (row && (!msg.lead_id || msg.lead_id === row.lead_id)) {
+      msg.lead_id = text(row.lead_id);
+      msg.author = metadata(row).actor;
+      msg.status = "Передано в Leeloo";
+      msg.subject = metadata(row).subject;
+      mirrored.add(row);
+    }
+  }
   const chatAccounts = chat
     ? accounts
-        .filter(
-          (a) => isChatChannel(text(a.channel_type)) && text(a.account_id),
-        )
+        .filter((a) => isChatChannel(ownerChannel(a)) && text(a.account_id))
         .map((a) => ({
           id: text(a.account_id),
-          channel: channel(a.channel_type),
+          channel: ownerChannel(a),
+          destination: "preview-" + text(a.account_id),
           recipient: text(a.display_name) || "Без підпису",
-          fallback: text(a.person_id)
-            ? buildLeelooChatUrl({
-                personId: text(a.person_id),
-                accountId: text(a.account_id),
-              })
-            : "",
+          fallback:
+            text(a.person_id) &&
+            process.env.SUPABASE_SERVICE_ROLE_KEY !== "demo-no-api-key"
+              ? buildLeelooChatUrl({
+                  personId: text(a.person_id),
+                  accountId: text(a.account_id),
+                })
+              : "",
         }))
     : [];
   for (const msg of chat ? thread : messages) {
+    if (
+      pilotChat &&
+      msg.direction === "outgoing" &&
+      msg.lead_id === id &&
+      mirrored.has(
+        echoes.get(
+          chatKey(text(msg.account_id), text(msg.external_message_id)),
+        )!,
+      )
+    )
+      continue;
     const provider = types.get(msg.account_id) ?? "Канал невідомий";
     items.push({
       kind: "Чат",
@@ -320,7 +416,6 @@ export async function getLeadPreview(publicId: string) {
         e.event_type === "manual_lead_created",
     ),
   );
-  const directory = await contactSnapshot(publicId);
   const people = directory
     ? directory.contacts
         .filter((c) => !c.hidden)
@@ -343,58 +438,195 @@ export async function getLeadPreview(publicId: string) {
     people.find(
       (c) => c.isPrimary && !conflicts.has(c.type) && c.type === "email",
     ) ?? people.find((c) => c.isPrimary && !conflicts.has(c.type));
+  // Resolve only the email field for this client's matching Leeloo account.
+  const previewEmail = new Map<string, string>();
+  if (readOnly) {
+    await Promise.all(
+      accounts
+        .filter((a) => ownerChannel(a) === "Email")
+        .map(async (a) => {
+          const key = text(a.account_id),
+            person = text(a.person_id);
+          if (!key || !person) return;
+          const [event] = await selectSupabaseRows({
+            table: "integration_webhook_events",
+            select:
+              "address:payload->data->>email,person:payload->data->>person_id",
+            filters: {
+              ...client,
+              provider: "leeloo",
+              "payload->data->>account_id": key,
+            },
+            rawFilters: { "payload->data->>email": "not.is.null" },
+            order: "created_at.desc,id.desc",
+            limit: 1,
+          });
+          const address = text(event?.address).toLowerCase();
+          if (
+            text(event?.person) === person &&
+            /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)
+          )
+            previewEmail.set(key, address);
+        }),
+    );
+  }
+  const mailAccounts = chat
+    ? accounts.flatMap((a) => {
+        const accountId = text(a.account_id);
+        if (ownerChannel(a) !== "Email" || !accountId) return [];
+
+        const recipient = readOnly
+          ? previewEmail.get(accountId)
+          : text(a.display_name);
+        if (
+          !recipient ||
+          (!readOnly &&
+            !directory?.contacts.some(
+              (c) =>
+                !c.hidden &&
+                c.type === "email" &&
+                c.value.trim().toLowerCase() === recipient.toLowerCase(),
+            ))
+        )
+          return [];
+        return [
+          {
+            id: accountId,
+            channel: "Email",
+            recipient,
+            fallback: "",
+            destination: "preview-" + accountId,
+          },
+        ];
+      })
+    : [];
+  const seen = new Map(
+    accounts.map((a) => [a.account_id, Date.parse(text(a.last_seen_at)) || 0]),
+  );
+  const messagesForChat = thread.map((m) => ({
+    id: m.external_message_id,
+    account: m.account_id,
+    project: codes.get(m.lead_id) || "",
+    incoming: m.direction === "incoming",
+    author:
+      text(m.author) || (m.direction === "incoming" ? "Клієнт" : "Leeloo"),
+    channel: types.get(m.account_id) || "Канал невідомий",
+    time: text(m.message_created_at),
+    subject: displayText(m.subject),
+    email: types.get(m.account_id) === "Email",
+    body: displayText(m.text) || text(m.message_type) || "Без тексту",
+    status: text(m.status),
+    unread: pilotChat
+      ? m.direction === "incoming" &&
+        m.is_read !== true &&
+        !m.crm_read_at &&
+        Date.parse(text(m.message_created_at)) > (seen.get(m.account_id) || 0)
+      : m.unread === true,
+  }));
+  const letters = mailEvents.flatMap((row, index) => {
+    const data = metadata(row);
+    const address = text(data.address).replace(/^Email · /i, "");
+    if (mirrored.has(row)) return [];
+    const accountId = text(data.account_id);
+    const account = mailAccounts.find(
+      (a) =>
+        a.recipient.toLowerCase() === address.toLowerCase() &&
+        (!accountId || accountId === a.id),
+    );
+    const messenger =
+      pilotChat && !address && accountId && types.get(accountId) !== "Email";
+    const project = codes.get(row.lead_id);
+    if (!project || (!address && !messenger)) return [];
+    const event = activity(row, project);
+    if (!event || (!messenger && event.kind !== "Листи")) return [];
+    return [
+      {
+        id: "letter-" + String(row.id ?? index),
+        account: messenger ? accountId : account?.id || "",
+        channel: messenger
+          ? types.get(accountId) || channel(data.channel)
+          : "Email",
+        project,
+        incoming: false,
+        author: text(data.actor) || "Менеджер",
+        subject: messenger ? "" : displayText(event.title),
+        email: !messenger,
+        time: event.time,
+        body: event.body,
+        status: event.status,
+        unread: false,
+      },
+    ];
+  });
   const protection = protectedFiles(shares, bundles);
   const fileIds = new Set(files.map((x) => x.id));
   const direction = getProductDirectionLabel(lead.product_interest, "");
   return {
-    work: workEnabled()
-      ? await workSummary(
-          await all({
-            table: "lead_work_history",
-            filters: { lead_id: id },
-            order: "created_at.desc,id.desc",
-          }),
-        )
-      : null,
+    readOnly,
+    work: readOnly
+      ? await workSummary([])
+      : (await workEnabled())
+        ? await workSummary(
+            await all({
+              table: "lead_work_history",
+              filters: { lead_id: id },
+              order: "created_at.desc,id.desc",
+            }),
+          )
+        : null,
     chat: chat
       ? {
-          accounts: chatAccounts,
-          entries: thread
-            .map((m) => ({
-              id: m.external_message_id,
-              account: m.account_id,
-              project: codes.get(m.lead_id) || "",
-              incoming: m.direction === "incoming",
-              author: text(m.author) || "Клієнт",
-              time: when(m.message_created_at),
-              body: displayText(m.text) || text(m.message_type) || "Без тексту",
-              status: text(m.status),
-              unread: m.unread === true,
-            }))
-            .reverse(),
+          pilot: pilotChat,
+          actor: await getAdminActorName(),
+          canMark: !pilotChat || mark,
+          canSync: false,
+          accounts: [...mailAccounts, ...chatAccounts],
+          entries: [...messagesForChat, ...letters]
+            .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
+            .map((m) => ({ ...m, time: when(m.time) })),
         }
       : null,
-    dispatch: demo
-      ? accounts.flatMap((a) => {
-          const email = text(a.channel_type).toLowerCase() === "email";
-          const address = text(a.display_name);
-          const contact = directory?.contacts.find(
-            (c) => c.type === "email" && !c.hidden && c.value === address,
-          );
-          if (email && !contact) return [];
-          return [
-            {
-              id: email ? contact!.id : "channel-" + text(a.account_id),
-              email,
-              label: channel(a.channel_type) + " · " + address,
-            },
-          ];
-        })
-      : null,
+    pilotMail: readOnly,
+    canEditFiles: demo,
+    canSend: false,
+    dispatch: readOnly
+      ? [
+          ...mailAccounts.map((a) => ({
+            id: a.destination,
+            label: "Email · " + a.recipient,
+            email: true,
+          })),
+          ...chatAccounts.map((a) => ({
+            id: a.destination,
+            label: a.channel + " · " + a.recipient,
+            email: false,
+          })),
+        ]
+      : demo
+        ? accounts.flatMap((a) => {
+            const email = text(a.channel_type).toLowerCase() === "email";
+            const address = text(a.display_name);
+            const contact = directory?.contacts.find(
+              (c) => c.type === "email" && !c.hidden && c.value === address,
+            );
+            if (email && !contact) return [];
+            return [
+              {
+                id: email ? contact!.id : "channel-" + text(a.account_id),
+                email,
+                label: channel(a.channel_type) + " · " + address,
+              },
+            ];
+          })
+        : null,
     code: publicId,
-    title: text(lead.project_title) || direction || "Проєкт без назви",
+    title:
+      text(lead.project_title) ||
+      (direction && direction !== "Інше" ? direction : "Заявка " + publicId),
     direction,
-    owner: lead.assigned_to ? "Призначено · ім’я недоступне" : "Не призначено",
+    owner: lead.assigned_to
+      ? "Менеджера призначено"
+      : "Менеджера не призначено",
     status: text(lead.status),
     priority: text(lead.priority),
     archived: !!lead.archived_at,
@@ -435,10 +667,10 @@ export async function getLeadPreview(publicId: string) {
         ? text(customer.relationship_status_other)
         : text(customer.relationship_status),
     preferred:
-      preferred?.value ??
-      (conflicts.size
-        ? "Конфлікт основних контактів"
-        : "Основний контакт не визначено"),
+      preferred &&
+      !(preferred.type === "telegram" && /^-?\d+$/.test(preferred.value))
+        ? channel(preferred.type) + " · " + preferred.value
+        : "Переглянути контакти",
     directory: directory
       ? {
           ...directory,
@@ -455,25 +687,32 @@ export async function getLeadPreview(publicId: string) {
       primary: c.isPrimary,
       conflict: conflicts.has(c.type),
     })),
-    accounts: accounts
-      .filter(
-        (a) =>
-          !demo ||
-          text(a.channel_type).toLowerCase() !== "email" ||
-          directory?.contacts.some(
-            (c) =>
-              !c.hidden && c.type === "email" && c.value === a.display_name,
-          ),
-      )
-      .map((a) => ({
-        type: channel(a.channel_type),
-        name: text(a.display_name),
-      })),
+    accounts: pilotChat
+      ? [...mailAccounts, ...chatAccounts].map((a) => ({
+          type: a.channel,
+          name: a.recipient,
+        }))
+      : accounts
+          .filter(
+            (a) =>
+              text(a.channel_type).toLowerCase() !== "email" ||
+              !demo ||
+              directory?.contacts.some(
+                (c) =>
+                  !c.hidden && c.type === "email" && c.value === a.display_name,
+              ),
+          )
+          .map((a) => ({
+            type: channel(a.channel_type),
+            name: text(a.display_name),
+          })),
     projects: projects.map((x) => ({
       code: text(x.public_id),
       title:
         text(x.project_title) ||
-        getProductDirectionLabel(x.product_interest, "Проєкт без назви"),
+        (text(x.product_interest) === "Інше"
+          ? "Проєкт без назви"
+          : getProductDirectionLabel(x.product_interest, "Проєкт без назви")),
       status: text(x.status),
       archived: !!x.archived_at,
     })),
@@ -499,7 +738,15 @@ export async function getLeadPreview(publicId: string) {
     ],
     files: files.map((f) => ({
       id: text(f.id),
-      version: Number(f.version) || 1,
+      version:
+        Number(f.version) ||
+        1 +
+          files.filter(
+            (x) =>
+              x.file_name === f.file_name &&
+              x.file_category === f.file_category &&
+              text(x.created_at) < text(f.created_at),
+          ).length,
       uploaded: demo && f.uploaded === true,
       name: text(f.file_name),
       category: text(f.file_category),

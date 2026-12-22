@@ -1,5 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useImperativeHandle, useEffect, useRef, useState } from "react";
+import {
+  checkOrSend,
+  pilotFile,
+  preparePilotFile,
+  completePilotFile,
+} from "./review-access";
+
+import { uploadWithTus } from "@/components/admin/lead-file-upload-form";
+import { checkUploadBatch } from "@/lib/admin/upload-batch";
 import { useRouter } from "next/navigation";
 import {
   allowed,
@@ -32,7 +41,7 @@ const snippets = [
     "Надсилаю рахунок на оплату. Якщо потрібні додаткові документи, дайте знати.",
   ],
   [
-    "Запитані матеріали",
+    "Інші матеріали",
     "Матеріали до проєкту",
     "Надсилаю матеріали, про які ми домовилися. Які деталі ви хотіли б обговорити?",
   ],
@@ -78,7 +87,18 @@ export function FileTools({
               const data = new FormData();
               data.set("file", file);
               data.set("category", String(entries.get("category" + i)));
-              await request(card.code, data);
+              if (card.pilotMail) {
+                const check = checkUploadBatch([file]);
+                if (check.error || file.size > limit)
+                  throw Error(check.error || "Файл перевищує 50 МБ.");
+                const [intent] = await preparePilotFile(
+                  card.code,
+                  { name: file.name, size: file.size, type: file.type },
+                  String(data.get("category")),
+                );
+                await uploadWithTus({ ...intent, file, onProgress: () => {} });
+                await completePilotFile(card.code, intent.receipt);
+              } else await request(card.code, data);
               count++;
             }
             setNotice("Додано файлів · " + count);
@@ -100,8 +120,9 @@ export function FileTools({
         }}
       >
         <small>
-          Лише тестові матеріали. Файли зберігаються в пам’яті локального
-          сервера до перезапуску.
+          {card.pilotMail
+            ? "Файли зберігаються у приватному сховищі CRM."
+            : "Лише тестові матеріали. Файли зберігаються в пам’яті локального сервера до перезапуску."}
         </small>
         <input
           aria-label="Обрати файли"
@@ -120,11 +141,13 @@ export function FileTools({
               defaultValue=""
             >
               <option value="">Виберіть категорію</option>
-              {Object.entries(labels).map(([v, n]) => (
-                <option key={v} value={v}>
-                  {n}
-                </option>
-              ))}
+              {Object.entries(labels)
+
+                .map(([v, n]) => (
+                  <option key={v} value={v}>
+                    {n}
+                  </option>
+                ))}
             </select>
           </label>
         ))}
@@ -152,14 +175,34 @@ export function FileActions({
     <div className={s.row}>
       <small>
         Версія {file.version}
-        {file.uploaded ? "" : " · демозразок"}
+        {file.uploaded || card.pilotMail ? "" : " · демозразок"}
       </small>
+      {card.pilotMail && !card.readOnly && (
+        <button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              const url = await pilotFile(card.code, file.id, false);
+              if (!url) throw Error();
+              window.location.assign(url);
+            } catch {
+              setError("Файл недоступний. Оновіть картку.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Завантажити
+        </button>
+      )}
       {file.uploaded && (
         <a download={file.name} href={endpoint(card.code) + "?file=" + file.id}>
           Завантажити
         </a>
       )}
-      {!file.protected && !card.archived && (
+      {card.canEditFiles && !file.protected && !card.archived && (
         <button
           className={s.removeContact}
           disabled={busy}
@@ -170,13 +213,20 @@ export function FileActions({
                   file.name +
                   " · v" +
                   file.version +
-                  " з демозаявки та чернетки?",
+                  (card.pilotMail
+                    ? " із заявки та чернетки?"
+                    : " з демозаявки та чернетки?"),
               )
             )
               return;
             setBusy(true);
             try {
-              await request(card.code, { op: "delete", id: file.id });
+              if (card.pilotMail) {
+                if (!(await pilotFile(card.code, file.id, true)))
+                  throw Error(
+                    "Видалення заблоковано. Перевірте чинні посилання й комплекти.",
+                  );
+              } else await request(card.code, { op: "delete", id: file.id });
               router.refresh();
             } catch (e) {
               setError(e instanceof Error ? e.message : "Не вдалося видалити");
@@ -192,7 +242,11 @@ export function FileActions({
     </div>
   );
 }
-export function MessagePanel({ card, labels }: Props) {
+export function MessagePanel({
+  card,
+  labels,
+  mail,
+}: Props & { mail: React.Ref<(address: string, subject: string) => void> }) {
   const router = useRouter(),
     dialog = useRef<HTMLDialogElement>(null);
   const channels = card.dispatch!;
@@ -214,6 +268,33 @@ export function MessagePanel({ card, labels }: Props) {
     [failed, setFailed] = useState(false),
     [previous, setPrevious] =
       useState<Pick<Draft, "subject" | "body" | "messenger">>();
+  const originalDraft = useRef<Draft | null>(null);
+  const responses = useRef(new Map<string, Draft>());
+  const replyKey = useRef("");
+  useImperativeHandle(mail, () => (address: string, subject: string) => {
+    const target = channels.find(
+      (c) => c.email && c.label === "Email · " + address,
+    );
+    if (!target || busy || dialog.current?.open) return;
+    originalDraft.current = draft;
+    replyKey.current = JSON.stringify([target.id, subject]);
+    const prior = responses.current.get(replyKey.current);
+    setDraft(
+      prior
+        ? { ...prior, to: [target.id] }
+        : {
+            ...initial(),
+            to: [target.id],
+            subject: subject ? "Re: " + subject.replace(/^re:\s*/i, "") : "",
+          },
+    );
+    setPrevious(undefined);
+    setPreview(0);
+    setError("");
+    setMode("ok");
+    dialog.current?.showModal();
+  });
+  const signature = useRef("");
   const attempt = useRef("");
   const files = card.files
     .filter((f) => allowed.includes(f.category))
@@ -259,17 +340,30 @@ export function MessagePanel({ card, labels }: Props) {
     setDraft((d) => ({ ...d, ...changes }));
     setError("");
   }
-  async function simulate() {
-    if (busy || r.error) return;
+  async function submitMessage() {
+    if (card.readOnly || busy || r.error) return;
     setBusy(true);
     try {
-      const response = await request(card.code, {
-        ...draft,
-        op: "simulate",
-        requestId: attempt.current,
-        mode,
-        version,
-      });
+      const response = card.pilotMail
+        ? await checkOrSend(
+            card.code,
+            draft,
+            version,
+            {
+              id: attempt.current,
+              time: preview,
+              signature: signature.current,
+            },
+            true,
+          )
+        : await request(card.code, {
+            ...draft,
+            op: "simulate",
+            requestId: attempt.current,
+            mode,
+            version,
+          });
+      if (response.error) throw Error(response.error);
       setReceipt(response.notice);
       setFailed(response.failed);
       setPreview(0);
@@ -316,7 +410,9 @@ export function MessagePanel({ card, labels }: Props) {
     draft,
     r.urls,
     until,
-    "https://timberx.example.invalid/documents/demo",
+    card.pilotMail
+      ? "https://www.timberx.com.ua/files/…/"
+      : "https://timberx.example.invalid/documents/demo",
     true,
   ).replace('src="https://www.timberx.com.ua/images/', 'src="/images/');
   return (
@@ -333,11 +429,17 @@ export function MessagePanel({ card, labels }: Props) {
         >
           Надіслати повідомлення
         </button>
-        <small>Демо · без реального надсилання</small>
+        <small>
+          {card.pilotMail
+            ? card.canSend
+              ? "Надсилання через Leeloo"
+              : "Доступний перегляд без надсилання"
+            : "Демо · без реального надсилання"}
+        </small>
       </div>
       {receipt && (
         <div role={failed ? "alert" : "status"} className={s.receipt}>
-          <b>Результат імітації</b>
+          <b>{card.pilotMail ? "Результат передачі" : "Результат імітації"}</b>
           <p>{receipt}</p>
           {failed && (
             <small>
@@ -350,6 +452,14 @@ export function MessagePanel({ card, labels }: Props) {
       <dialog
         ref={dialog}
         aria-labelledby="mail-title"
+        onClose={() => {
+          if (!originalDraft.current) return;
+          if (draft.to.length) responses.current.set(replyKey.current, draft);
+          else responses.current.delete(replyKey.current);
+          setDraft(originalDraft.current);
+          originalDraft.current = null;
+          setPrevious(undefined);
+        }}
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
@@ -363,10 +473,11 @@ export function MessagePanel({ card, labels }: Props) {
           </button>
         </div>
         <small>
-          {card.code} · {card.title} · Лише імітація
+          {card.code} · {card.title}
+          {!card.pilotMail ? " · Лише імітація" : ""}
         </small>
         {!preview ? (
-          <>
+          <fieldset disabled={busy}>
             <section>
               <h3>Одержувачі Leeloo</h3>
               {channels.map((c) => (
@@ -383,11 +494,13 @@ export function MessagePanel({ card, labels }: Props) {
                 <summary>Лише CRM · недоступні для передачі</summary>
                 {card
                   .directory!.contacts.filter(
-                    (c) => !c.hidden && !channels.some((x) => x.id === c.id),
+                    (c) => !c.hidden && !channels.some((x) => x.id === c.id ||
+                      (card.readOnly && x.email && c.type === "email" &&
+                        x.label.toLowerCase() === "email · " + c.value.trim().toLowerCase())),
                   )
                   .map((c) => (
                     <p key={c.id}>
-                      {c.type} · {c.value}
+                      {({phone:"Телефон",email:"Email",telegram:"Telegram",viber:"Viber",whatsapp:"WhatsApp"} as Record<string,string>)[c.type] || c.type} · {c.type === "telegram" && /^-?\d+$/.test(c.value) ? "ID " : ""}{c.value}
                     </p>
                   ))}
               </details>
@@ -478,19 +591,44 @@ export function MessagePanel({ card, labels }: Props) {
             {error && <p role="alert">{error}</p>}
             <button
               className={s.cta}
-              onClick={() => {
+              disabled={busy}
+              onClick={async () => {
                 if (r.error) {
                   setError(r.error);
                   return;
                 }
                 attempt.current = crypto.randomUUID();
-                setPreview(Date.now());
+                const time = Date.now();
+                if (card.pilotMail && !card.readOnly) {
+                  setBusy(true);
+                  try {
+                    const check = await checkOrSend(
+                      card.code,
+                      draft,
+                      version,
+                      { id: attempt.current, time },
+                      false,
+                    );
+                    if ("error" in check) {
+                      setError(check.error);
+                      return;
+                    }
+                    signature.current = check.signature;
+                  } catch {
+                    setError("Перевірка не вдалася. Спробуйте ще раз.");
+                    return;
+                  } finally {
+                    setBusy(false);
+                  }
+                }
+                setError("");
+                setPreview(time);
                 dialog.current?.scrollTo(0, 0);
               }}
             >
               Попередній перегляд
             </button>
-          </>
+          </fieldset>
         ) : (
           <>
             <section>
@@ -506,7 +644,9 @@ export function MessagePanel({ card, labels }: Props) {
                       {labels[f.category]} · {describeFile(f)}
                     </p>
                   ))}
-                  <small>До {until} за Києвом · демо</small>
+                  <small>
+                    До {until} за Києвом{card.pilotMail ? "" : " · демо"}
+                  </small>
                 </>
               ) : (
                 <small>Без комплекту документів</small>
@@ -541,21 +681,23 @@ export function MessagePanel({ card, labels }: Props) {
                 />
               </>
             )}
-            <label>
-              Результат тестової передачі
-              <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option value="ok">Усі прийняті</option>
-                {r.recipients.length > 1 && (
-                  <option value="partial">Останньому відмовлено</option>
-                )}
-                <option value="fail">Відмова всім</option>
-                {r.email && (
-                  <option value="bounce">
-                    Перший лист не доставлено після передачі
-                  </option>
-                )}
-              </select>
-            </label>
+            {!card.pilotMail && (
+              <label>
+                Результат тестової передачі
+                <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                  <option value="ok">Усі прийняті</option>
+                  {r.recipients.length > 1 && (
+                    <option value="partial">Останньому відмовлено</option>
+                  )}
+                  <option value="fail">Відмова всім</option>
+                  {r.email && (
+                    <option value="bounce">
+                      Перший лист не доставлено після передачі
+                    </option>
+                  )}
+                </select>
+              </label>
+            )}
             {(r.error || error) && <p role="alert">{error || r.error}</p>}
             <div className={s.row}>
               <button
@@ -571,10 +713,16 @@ export function MessagePanel({ card, labels }: Props) {
               </button>
               <button
                 className={s.cta}
-                disabled={busy || !!r.error}
-                onClick={simulate}
+                disabled={
+                  busy || !!r.error || (card.pilotMail && !card.canSend)
+                }
+                onClick={submitMessage}
               >
-                Імітувати надсилання
+                {card.pilotMail
+                  ? card.canSend
+                    ? "Надіслати"
+                    : "Надсилання вимкнено"
+                  : "Імітувати надсилання"}
               </button>
             </div>
           </>

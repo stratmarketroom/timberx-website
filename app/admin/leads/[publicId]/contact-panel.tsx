@@ -50,6 +50,7 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
     modal.current?.showModal();
   }
   function run(data: FormData, action: string) {
+    if (card.readOnly) return;
     data.set("op", action);
     data.set("version", (dialog ? dialog.version : version) || "");
     if (c) data.set("target", c.id);
@@ -120,14 +121,14 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
                   <div className={s.row}>
                     {(!x.primary || primaries !== 1) && (
                       <button
-                        disabled={pending}
+                        disabled={pending || card.readOnly}
                         onClick={() => open(x, "primary")}
                       >
                         Зробити основним
                       </button>
                     )}
                     <button
-                      disabled={pending}
+                      disabled={pending || card.readOnly}
                       className={s.removeContact}
                       onClick={() => open(x, "hide")}
                     >
@@ -144,7 +145,7 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
         .filter((x) => !["email", "phone"].includes(x.type))
         .map((x) => (
           <p key={x.id}>
-            {x.type} · {x.value}
+            {x.type === "telegram" ? "Telegram" : x.type === "viber" ? "Viber" : x.type === "whatsapp" ? "WhatsApp" : x.type} · {x.type==="telegram" && /^-?\d+$/.test(x.value) ? "ID " : ""}{x.value}
           </p>
         ))}
       {!!hidden.length && (
@@ -159,7 +160,7 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
                 </div>
               </div>
               {!card.archived && (
-                <button disabled={pending} onClick={() => open(x, "restore")}>
+                <button disabled={pending || card.readOnly} onClick={() => open(x, "restore")}>
                   Відновити
                 </button>
               )}
@@ -184,6 +185,7 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
             <label key={x.id}>
               <input
                 type="checkbox"
+                disabled={card.readOnly}
                 name="ids"
                 value={x.id}
                 defaultChecked={draft.includes(x.id)}
@@ -193,10 +195,10 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
           ))}
           {email.length ? (
             <div className={s.row}>
-              <button value="recipients" disabled={pending}>
+              <button value="recipients" disabled={pending || card.readOnly}>
                 Зберегти вибір
               </button>
-              <button value="validate" disabled={pending}>
+              <button value="validate" disabled={pending || card.readOnly}>
                 Перевірити адресатів
               </button>
             </div>
@@ -276,14 +278,14 @@ export function ContactPanel({ card }: { card: LeadPreview }) {
             <div className={s.row}>
               <button
                 type="button"
-                disabled={pending}
+                disabled={pending || card.readOnly}
                 onClick={() => modal.current?.close()}
               >
                 Скасувати
               </button>
               <button
                 className={op === "hide" ? s.removeContact : ""}
-                disabled={pending}
+                disabled={pending || card.readOnly}
               >
                 {op === "hide"
                   ? "Видалити"

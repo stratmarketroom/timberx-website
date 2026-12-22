@@ -1,11 +1,11 @@
 "use client";
 
-import { WorkPanel, PinAction } from "./work-panel";
+import { WorkPanel, PinAction, NoteComposer } from "./work-panel";
 import { ContactPanel } from "./contact-panel";
 import { MessagePanel, FileTools, FileActions } from "./message-panel";
 import { ChatPanel } from "./chat-panel";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { LeadPreview } from "@/lib/admin/lead-preview";
@@ -57,14 +57,14 @@ function Filters({
 function History({ card, chat }: { card: LeadPreview; chat: boolean }) {
   const all = chat ? "Усі канали" : "Усі";
   const [filter, setFilter] = useState(all);
-  const entries = card.activity.filter((e) => !chat || e.kind === "Чат");
+  const entries = card.activity.filter((e) => !chat || e.kind === "Чат" || e.kind === "Листи");
   const options = chat
     ? [
         ...new Set([
           ...card.accounts.map((a) => a.type),
           ...entries.map((e) => e.channel),
         ]),
-      ].filter((k) => k !== "Email")
+      ]
     : [
         "Листи",
         "Чат",
@@ -102,6 +102,17 @@ function History({ card, chat }: { card: LeadPreview; chat: boolean }) {
         value={filter}
         onChange={setFilter}
       />
+      {!chat &&
+        filter === "Нотатки" &&
+        (card.archived ? (
+          <p className={s.caption}>
+            Заявка в архіві. Додавання нотаток вимкнено.
+          </p>
+        ) : card.work ? (
+          <NoteComposer card={card} />
+        ) : (
+          <p className={s.caption}>Тут доступний лише перегляд нотаток.</p>
+        ))}
       {!rows.length && (
         <p className={s.empty}>Немає записів для цього фільтра.</p>
       )}
@@ -116,7 +127,7 @@ function History({ card, chat }: { card: LeadPreview; chat: boolean }) {
               className={
                 e.kind === "Чат"
                   ? s.chat
-                  : s.kind === "Нотатки"
+                  : e.kind === "Нотатки"
                     ? s.note
                     : s.mail
               }
@@ -146,7 +157,7 @@ function Documents({ card, labels }: { card: LeadPreview; labels: Labels }) {
   return (
     <>
       <h2>Документи · {card.code}</h2>
-      {card.dispatch && !card.archived && (
+      {card.dispatch && card.canEditFiles && !card.archived && (
         <FileTools card={card} labels={labels.files} />
       )}
       {card.bundles.length > 0 && (
@@ -167,7 +178,9 @@ function Documents({ card, labels }: { card: LeadPreview; labels: Labels }) {
                 <>
                   <p>
                     {b.active
-                      ? "Доступ у демо до " + b.until + " за Києвом"
+                      ? (card.pilotMail ? "Доступ до " : "Доступ у демо до ") +
+                        b.until +
+                        " за Києвом"
                       : "Доступ завершено"}{" "}
                     · доступно {b.active ? b.total - b.missing.length : 0} із{" "}
                     {b.total}
@@ -274,6 +287,9 @@ export function LeadPreviewCard({
   initialAccount: string;
   labels: Labels;
 }) {
+  const mail = useRef<((address: string, subject: string) => void) | null>(
+    null,
+  );
   const [historyKey, setHistoryKey] = useState(0);
   const [tab, setTab] = useState(initialChat ? 1 : 0);
   const router = useRouter();
@@ -301,9 +317,21 @@ export function LeadPreviewCard({
             Timber<i>X</i> <small>CRM</small>
           </span>
           <span>
-            {d.work
-              ? "Локальне демо · " + d.code
-              : pilot ? "Пілот · лише перегляд" : "Нова картка · лише перегляд"}
+            {d.readOnly ? "Пілот · лише перегляд" : d.pilotMail
+              ? d.canSend
+                ? "Пілот · надсилання ввімкнено"
+                : "Пілот · без надсилання"
+              : pilot && d.directory && !d.archived
+                ? d.work
+                  ? "Пілот · нотатки, завдання й контакти"
+                  : "Пілот · контакти"
+                : pilot && d.work && !d.archived
+                  ? "Пілот · нотатки й завдання"
+                  : d.work && !pilot
+                    ? "Локальне демо · " + d.code
+                    : pilot
+                      ? "Пілот · лише перегляд"
+                      : "Нова картка · лише перегляд"}
           </span>
         </div>
       </header>
@@ -325,7 +353,9 @@ export function LeadPreviewCard({
                   href={
                     route(x.code) +
                     (pilot ? "?view=pilot" : "?view=preview") +
-                    (tab === 1 && (pilot || live) ? "&section=chat#communication" : "")
+                    (tab === 1 && (pilot || live)
+                      ? "&section=chat#communication"
+                      : "")
                   }
                 >
                   <b>
@@ -350,7 +380,7 @@ export function LeadPreviewCard({
           </Link>
         </div>
         <div className={s.meta}>
-          <span>Веде · {d.owner}</span>
+          <span>{d.owner}</span>
           <button onClick={() => setTab(3)}>{d.preferred}</button>
           <span>Остання взаємодія · {d.last || "—"}</span>
         </div>
@@ -359,6 +389,7 @@ export function LeadPreviewCard({
             Архівна заявка {d.archive && "· " + d.archive}
           </p>
         )}
+        {d.readOnly && !d.archived && <p className={s.caption}>Можна підготувати й переглянути повідомлення. Для збереження змін і надсилання відкрийте чинну картку.</p>}
         {d.work && (
           <WorkPanel
             key={d.code}
@@ -370,7 +401,7 @@ export function LeadPreviewCard({
           />
         )}
         {d.dispatch && !d.archived && (
-          <MessagePanel card={d} labels={l.files} />
+          <MessagePanel mail={mail} card={d} labels={l.files} />
         )}
         <div className={s.grid}>
           <div id="communication">
@@ -394,7 +425,13 @@ export function LeadPreviewCard({
             </nav>
             <section className={s.panel}>
               {tab === 1 && d.chat ? (
-                <ChatPanel card={d} initial={initialAccount} />
+                <ChatPanel
+                  openMail={(address, subject) =>
+                    mail.current?.(address, subject)
+                  }
+                  card={d}
+                  initial={initialAccount}
+                />
               ) : tab < 2 ? (
                 <History
                   key={tab + "-" + historyKey}

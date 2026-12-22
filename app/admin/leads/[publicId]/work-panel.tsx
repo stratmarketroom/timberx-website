@@ -10,6 +10,7 @@ function useSave(card: LeadPreview) {
   const [busy, start] = useTransition();
   const router = useRouter();
   function submit(data: FormData, done?: () => void) {
+    if (card.readOnly) return;
     setError("");
     start(async () => {
       const message = await saveWork(card.code, data);
@@ -32,7 +33,7 @@ export function PinAction({ card, note }: { card: LeadPreview; note: string }) {
       <input type="hidden" name="op" value={active ? "unpin" : "pin"} />
       <input type="hidden" name="target" value={note} />
       <input type="hidden" name="version" value={card.work?.version} />
-      <button className={s.workLink} disabled={busy}>
+      <button className={s.workLink} disabled={busy || card.readOnly}>
         {active ? "Домовленість · Відкріпити" : "Закріпити як домовленість"}
       </button>
       {error && <p role="alert">{error}</p>}
@@ -160,7 +161,7 @@ export function WorkPanel({
             </div>
           </>
         ) : (
-          <p>Ще немає закріпленої нотатки</p>
+          <p>{card.readOnly ? "Закріплення нотаток доступне після ввімкнення редагування" : "Ще немає закріпленої нотатки"}</p>
         )}
         {!card.archived && (
           <button onClick={() => edit("note")}>+ Додати нотатку</button>
@@ -168,7 +169,7 @@ export function WorkPanel({
       </div>
       <div>
         <div className={s.row}>
-          <h2>Завдання · {open.length}</h2>
+          <h2>Завдання{!card.readOnly && " · " + open.length}</h2>
           {!card.archived && (
             <button
               className={s.addTask}
@@ -179,7 +180,7 @@ export function WorkPanel({
             </button>
           )}
         </div>
-        {!open.length && <p>Немає відкритих завдань</p>}
+        {!open.length && <p>{card.readOnly ? "Завдання ще не підключені в перегляді" : "Немає відкритих завдань"}</p>}
         {open.slice(0, 2).map(row)}
         {open.length > 2 && (
           <details>
@@ -213,9 +214,7 @@ export function WorkPanel({
                   ? task
                     ? "edit"
                     : "create"
-                  : data.has("pin")
-                    ? "agreement"
-                    : "note",
+                  : noteOperation(data),
               );
               data.set(
                 "version",
@@ -272,17 +271,11 @@ export function WorkPanel({
                   Текст нотатки
                   <textarea name="body" required rows={4} maxLength={4000} />
                 </label>
-                <label>
-                  <input
-                    name="pin"
-                    type="checkbox"
-                    defaultChecked={editor === "agreement"}
-                  />{" "}
-                  Закріпити як домовленість
-                </label>
-                <small>
-                  Попередня нотатка залишиться в історії. Завдання не зміняться.
-                </small>
+                <AgreementOption
+                  key={editor}
+                  initial={editor === "agreement"}
+                  busy={busy}
+                />
               </>
             )}
             {error && <p role="alert">{error}</p>}
@@ -294,7 +287,7 @@ export function WorkPanel({
               >
                 Скасувати
               </button>
-              <button className={s.addTask} disabled={busy}>
+              <button className={s.addTask} disabled={busy || card.readOnly}>
                 {busy ? "Зберігаємо…" : "Зберегти"}
               </button>
             </div>
@@ -302,5 +295,92 @@ export function WorkPanel({
         )}
       </dialog>
     </section>
+  );
+}
+
+function AgreementOption({
+  initial = false,
+  busy,
+}: {
+  initial?: boolean;
+  busy: boolean;
+}) {
+  return (
+    <>
+      <label>
+        <input
+          name="pin"
+          type="checkbox"
+          defaultChecked={initial}
+          disabled={busy}
+        />{" "}
+        Закріпити як домовленість
+      </label>
+      <small>
+        Попередня нотатка залишиться в історії. Завдання не зміняться.
+      </small>
+    </>
+  );
+}
+
+function noteOperation(data: FormData) {
+  return data.has("pin") ? "agreement" : "note";
+}
+
+export function NoteComposer({ card }: { card: LeadPreview }) {
+  const { submit, error, busy } = useSave(card);
+  const [body, setBody] = useState("");
+  const [saved, setSaved] = useState("");
+  return (
+    <form
+      className={s.noteComposer}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy || !body.trim()) return;
+        const data = new FormData(event.currentTarget);
+        const form = event.currentTarget;
+        const op = noteOperation(data);
+        data.set("op", op);
+        data.set("version", card.work?.version || "");
+        submit(data, () => {
+          setBody("");
+          form.reset();
+          setSaved(
+            op === "agreement"
+              ? "Нотатку збережено й закріплено як домовленість"
+              : "Нотатку збережено",
+          );
+        });
+      }}
+    >
+      <label>
+        Нова нотатка · {card.code}
+        <textarea
+          name="body"
+          placeholder="Напишіть нотатку…"
+          required
+          rows={3}
+          value={body}
+          maxLength={4000}
+          readOnly={busy}
+          onChange={(event) => {
+            setSaved("");
+            setBody(event.target.value);
+          }}
+        />
+      </label>
+      <AgreementOption busy={busy} />
+      <div className={s.row}>
+        <button
+          type="submit"
+          className={s.addTask}
+          disabled={busy || card.readOnly || !body.trim()}
+        >
+          {busy ? "Зберігаємо…" : "Зберегти нотатку"}
+        </button>
+        {saved && <span role="status">{saved}</span>}
+        {error && <span role="alert">{error}</span>}
+      </div>
+    </form>
   );
 }
