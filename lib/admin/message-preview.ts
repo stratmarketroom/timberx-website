@@ -109,16 +109,6 @@ const escapeText = (s: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-// The existing Leeloo business letter has six link slots and eight text slots.
-export function letterContent(body: string, urls: string[], until: string, address: string) {
-  const links = urls.map((url) => ({ url, label: url }));
-  if (until && address) {
-    links.unshift({ url: address, label: "Переглянути документи · до " + until + " за Києвом" });
-    body = body.trim() + "\n\nЯкщо посилання на документи не відкривається, скопіюйте адресу в браузер:\n" + address;
-  }
-  return { body, links };
-}
-
 export function letterHtml(
   template: string,
   d: Draft,
@@ -127,14 +117,22 @@ export function letterHtml(
   packUrl: string,
   preview = false,
 ) {
-  const { body, links } = letterContent(d.body, urls, until, packUrl);
-  return template.replace(/\{tx_letter_(subject|body|extras)\}/g, (_, key: string) =>
-    key === "subject" ? escapeText(d.subject.trim()) :
-    key === "body" ? escapeText(body.trim()) :
-    links.map(({url,label}) =>
-      '<a ' + (preview ? 'aria-disabled="true"' : 'target="_blank" rel="noopener noreferrer" href="' + escapeText(url) + '"') +
-      ' style="display:block;color:#245681;font-weight:bold;text-decoration:underline;line-height:1.75;overflow-wrap:anywhere">' +
-      escapeText(label) + '</a>'
-    ).join("")
-  );
+  const withFiles = Boolean(until && packUrl);
+  const links = urls.map((url) => ({ url, label: url }));
+  const rendered = template.replace(/\{tx_(?:letter_(?:subject|body|extras)|pack_(?:display|url|until))\}/g, (field) => {
+    switch (field) {
+      case "{tx_letter_subject}": return escapeText(d.subject.trim());
+      case "{tx_letter_body}": return escapeText(d.body.trim());
+      case "{tx_pack_display}": return withFiles ? "block" : "none";
+      case "{tx_pack_until}": return withFiles ? escapeText(until) : "";
+      case "{tx_pack_url}": return withFiles ? escapeText(packUrl) : "";
+      default: return links.map(({url,label}) =>
+        '<a target="_blank" rel="noopener noreferrer" href="' + escapeText(url) +
+        '" style="display:block;color:#245681;font-weight:bold;text-decoration:underline;line-height:1.75;overflow-wrap:anywhere">' +
+        escapeText(label) + '</a>'
+      ).join("");
+    }
+  });
+  return preview ? rendered.replace(/<a ([^>]*target="_blank"[^>]*)>/g,
+    (_, attrs: string) => '<a ' + attrs.replace(/href="[^"]*"/, 'aria-disabled="true"') + '>') : rendered;
 }

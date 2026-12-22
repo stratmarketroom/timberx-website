@@ -304,7 +304,7 @@ function prepareBundle(lead: AdminLeadDetails, form: FormData, actor: string, su
       token, url, actor, subject, expiresAt:expiresAt.toISOString(),
       files: files.map(f => ({id:f.id, name:f.fileName})),
     }});
-    return {link, files, save};
+    return {link, files, save, until:date};
   } else if (form.has("share")) {
     return {error: "Оновіть картку й виберіть файли для комплекту.", results: []};
   }
@@ -337,11 +337,11 @@ export async function sendBusinessLetter(publicId: string, form: FormData, actor
   })).filter(item => item.url || item.label);
   const bundle = form.has("fileId") || form.has("share") ? prepareBundle(lead,form,actor,subject) : null;
   if (bundle && !bundle.save) return {error:bundle.error,results:[]};
-  if (bundle?.link) links.unshift(bundle.link);
+
   const files = bundle?.files ?? [];
   let fields;
   try {
-    fields = letterFields(subject, body, links);
+    fields = letterFields(subject, body, links, bundle?.link ? {url:bundle.link.url, until:bundle.until} : undefined);
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Перевірте лист.", results: [] };
   }

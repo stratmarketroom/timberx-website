@@ -12,7 +12,7 @@ import {
   verifyPilotFile,
   type AdminLeadDetails,
 } from "./leads";
-import { letterContent, reviewMessage, kyiv, type Draft } from "./message-preview";
+import { reviewMessage, kyiv, type Draft } from "./message-preview";
 import { checkUploadBatch } from "./upload-batch";
 import { letterFields } from "../integrations/leeloo-letter";
 import {
@@ -176,10 +176,10 @@ export async function pilotMessage(
   const pack = r.files.length
     ? { token, url, expiresAt, files: r.files, subject: d.subject }
     : undefined;
-  const letter = letterContent(
-    d.body, r.urls, pack ? kyiv(Date.parse(expiresAt)) : "", pack?.url ?? "",
-  );
-  const fields = r.email ? letterFields(d.subject, letter.body, letter.links) : [];
+  const fields = r.email ? letterFields(
+    d.subject, d.body, r.urls.map((url) => ({url, label: url})),
+    pack ? {url, until: kyiv(Date.parse(expiresAt))} : undefined,
+  ) : [];
   const message = [
     d.messenger.trim(),
     ...r.urls,

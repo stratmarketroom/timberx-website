@@ -5,11 +5,17 @@ function escapeText(text: string) {
     .replaceAll("{", "&#123;").replaceAll("}", "&#125;");
 }
 
-export function letterFields(subject: string, body: string, links: LetterLink[] = []) {
+export function letterFields(subject: string, body: string, links: LetterLink[] = [], pack?: {url: string; until: string}) {
   if (!subject.trim() || /[\r\n]/.test(subject) || !body.trim()) {
     throw new Error("Заповніть тему й текст листа.");
   }
   const fields: Record<string, string> = { tx_letter_subject: escapeText(subject.trim()) };
+  if (pack && (!/^https:\/\/(www\.)?timberx\.com\.ua\/files\/[\w-]{24}\/$/.test(pack.url) || !pack.until))
+    throw new Error("Перевірте посилання й строк доступу до документів.");
+  // Clear a previous recipient-specific bundle even for text-only mail.
+  fields.tx_pack_display = pack ? "block" : "none";
+  fields.tx_pack_url = pack?.url ?? "";
+  fields.tx_pack_until = pack ? escapeText(pack.until) : "";
   const chunks = [""];
   for (const char of body.trim().replace(/\r\n?/g, "\n")) {
     const part = escapeText(char);
