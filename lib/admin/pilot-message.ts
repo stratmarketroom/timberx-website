@@ -55,7 +55,13 @@ export function targets(lead: AdminLeadDetails, directory: ContactSnapshot) {
       {
         id: r.email ? found[0].id : "channel-" + r.key,
         email: r.email,
-        label: r.email ? "Email · " + address : r.label,
+        label: r.email
+          ? "Email · " + address
+          : r.label.replace(/^(telegram|whatsapp|viber)(?= · |$)/i, (name) =>
+              name.toLowerCase() === "telegram"
+                ? "Telegram"
+                : name.toLowerCase() === "whatsapp" ? "WhatsApp" : "Viber",
+            ),
         route: r,
       },
     ];
