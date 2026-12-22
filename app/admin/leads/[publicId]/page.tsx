@@ -13,7 +13,7 @@ import { revokeBundleAction } from "./actions";
 import { DocumentRecipients } from "@/components/admin/document-recipients";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { canViewCardPilot, localCardDemoEnabled, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
+import { cardIsDefault, canViewCardPilot, localCardDemoEnabled, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { CopyLinkButton } from "@/components/admin/copy-link-button";
 import { LeadFileUploadForm } from "@/components/admin/lead-file-upload-form";
 import { getProductDirectionLabel } from "@/lib/product-catalog";
@@ -1551,6 +1551,11 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
             <Link href="/admin/leads" className="text-base font-semibold text-[#6F675E] transition hover:text-[#A95815]">
               ← До списку заявок
             </Link>
+            {cardIsDefault() && (
+              <Link prefetch={false} href={`/admin/leads/${encodeURIComponent(lead.publicId)}/`} className="font-semibold text-[#305348]">
+                Нова картка
+              </Link>
+            )}
             {lead.isArchived ? (
               <Link href="/admin/leads?archive=archived" className="text-base font-semibold text-[#A95815] transition hover:text-[#7C3F0F]">
                 До архіву
@@ -2025,14 +2030,23 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
   }
 
   const view = firstValue(rawSearchParams?.view);
-  const pilot = view === "pilot";
+  const primary = cardIsDefault();
+  const created = saved === "manual_created" || saved === "manual_reused";
+  // Keep the original forms and their success and error messages together.
+  const legacyAction = (saved && !created) || archiveOpen || archiveError ||
+    uploadError || integrationError || shareError || sendError ||
+    firstValue(rawSearchParams?.bundle) || firstValue(rawSearchParams?.refresh);
+  const pilot = view === "pilot" || (primary && !view && !legacyAction);
   const preview = view === "preview";
   if (preview && !localCardDemoEnabled()) notFound();
   if (pilot && process.env.TIMBERX_CRM_CARD_PILOT !== "1") notFound();
 
-  const classic = "/admin/leads/" + encodeURIComponent(publicId) + "/";
+  const detail = "/admin/leads/" + encodeURIComponent(publicId) + "/";
+  const classic = detail + "?view=classic";
   if (!(await isAdminAuthenticated())) {
-    const returnTo = pilot || preview ? classic + "?view=" + view : undefined;
+    const returnTo = view === "classic" ? classic
+      : view === "pilot" || preview ? detail + "?view=" + view
+      : primary ? detail : undefined;
     return <LoginPanel reason={authReason} returnTo={returnTo} />;
   }
 
@@ -2047,8 +2061,8 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
       return (
         <main className="mx-auto max-w-xl p-8">
           <h1 className="text-xl font-semibold">Не вдалося завантажити нову картку</h1>
-          <p className="my-4">Дані заявки не змінено. Можна відкрити чинну картку.</p>
-          <a className="underline" href={classic}>Відкрити чинну картку</a>
+          <p className="my-4">Дані заявки не змінено. Можна відкрити попередню картку.</p>
+          <a className="underline" href={classic}>Відкрити попередню картку</a>
         </main>
       );
     }
@@ -2058,6 +2072,8 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
         key={publicId}
         data={card}
         pilot={pilot}
+        primary={primary}
+        notice={created ? savedMessage(saved) ?? undefined : undefined}
         initialChat={firstValue(rawSearchParams?.section) === "chat"}
         initialAccount={firstValue(rawSearchParams?.reply) || ""}
         labels={{

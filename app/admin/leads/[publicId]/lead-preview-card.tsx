@@ -277,12 +277,16 @@ function Contacts({ card }: { card: LeadPreview }) {
 export function LeadPreviewCard({
   data: d,
   pilot,
+  primary,
+  notice,
   initialChat,
   initialAccount,
   labels: l,
 }: {
   data: LeadPreview;
   pilot: boolean;
+  primary: boolean;
+  notice?: string;
   initialChat: boolean;
   initialAccount: string;
   labels: Labels;
@@ -317,7 +321,9 @@ export function LeadPreviewCard({
             Timber<i>X</i> <small>CRM</small>
           </span>
           <span>
-            {d.readOnly ? "Пілот · лише перегляд" : d.pilotMail
+            {primary
+              ? d.archived ? "Архів" : d.readOnly ? "Лише перегляд" : d.canSend ? "Картка заявки" : "Надсилання вимкнено"
+              : d.readOnly ? "Пілот · лише перегляд" : d.pilotMail
               ? d.canSend
                 ? "Пілот · надсилання ввімкнено"
                 : "Пілот · без надсилання"
@@ -336,6 +342,7 @@ export function LeadPreviewCard({
         </div>
       </header>
       <div className={s.wrap}>
+        {notice && <p role="status">{notice}</p>}
         <div className={s.row}>
           <Link prefetch={false} href="/admin/leads/">
             ‹ Заявки
@@ -375,8 +382,8 @@ export function LeadPreviewCard({
             {d.title} <span className={s.status}>{status(d.status)}</span>{" "}
             {d.archived && <span className={s.error}>Архів</span>}
           </h1>
-          <Link href={route(d.code)} prefetch={false} className={s.classic}>
-            Чинна картка
+          <Link href={route(d.code) + "?view=classic"} prefetch={false} className={s.classic}>
+            Попередня картка
           </Link>
         </div>
         <div className={s.meta}>
@@ -389,7 +396,7 @@ export function LeadPreviewCard({
             Архівна заявка {d.archive && "· " + d.archive}
           </p>
         )}
-        {d.readOnly && !d.archived && <p className={s.caption}>Можна підготувати й переглянути повідомлення. Для збереження змін і надсилання відкрийте чинну картку.</p>}
+        {d.readOnly && !d.archived && <p className={s.caption}>Можна підготувати й переглянути повідомлення. Для збереження змін і надсилання відкрийте попередню картку.</p>}
         {d.work && (
           <WorkPanel
             key={d.code}

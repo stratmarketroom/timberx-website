@@ -187,8 +187,17 @@ export async function clearAdminSession() {
   cookieStore.delete(adminSessionCookie);
 }
 
-// An empty or mismatched allowlist never grants access via a URL alone.
+// Turning off the default restores the original manager-only pilot.
+export function cardIsDefault() {
+  return process.env.TIMBERX_CRM_CARD_PILOT === "1" &&
+    process.env.TIMBERX_CRM_CARD_DEFAULT === "1";
+}
+
 export async function canViewCardPilot() {
+  if (cardIsDefault()) {
+    const role = await getAdminRole();
+    return role === "manager" || role === "director";
+  }
   const pilot = normalizeEmail(process.env.TIMBERX_CRM_PILOT_MANAGER_EMAIL);
   if (!pilot || process.env.TIMBERX_CRM_CARD_PILOT !== "1") return false;
   const account = await getAuthenticatedAccount();

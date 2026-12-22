@@ -1,7 +1,7 @@
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { canViewCardPilot, getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
+import { cardIsDefault, canViewCardPilot, getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { getAdminLeads, type AdminContact, type AdminLead } from "@/lib/admin/leads";
 import { getProductDirectionLabel, productDirectionOptions } from "@/lib/product-catalog";
 import { LeadsKanbanBoard } from "./kanban-board";
@@ -733,7 +733,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
     return <LoginPanel reason={authReason} />;
   }
 
-  const pilot = await canViewCardPilot();
+  const pilot = !cardIsDefault() && await canViewCardPilot();
   const adminRole = await getAdminRole();
   const actorName = await getAdminActorName();
 
