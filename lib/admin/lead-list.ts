@@ -139,6 +139,28 @@ async function batch(leads: Row[]) {
       city: str(l.location),
       stage: str(l.status),
       priority: str(l.priority),
+      channel: str(l.initial_channel),
+      direction: getProductDirectionLabel(
+        l.product_interest,
+        str(l.product_interest),
+      ),
+      clientType: str(c.client_type),
+      relation: str(c.relationship_status),
+      keywords: [
+        l.project_type,
+        l.product_interest,
+        l.product_interest_other,
+        c.client_type_other,
+        c.relationship_status_other,
+        ...byClient(clientId)
+          .filter((x) => !["email", "phone"].includes(str(x.contact_type)))
+          .map((x) => x.contact_value),
+      ]
+        .map(str)
+        .join(" "),
+      deal: l.won_amount == null ? null : Number(l.won_amount),
+      dealCurrency: str(l.won_currency),
+      archived: !!l.archived_at,
       phone: contact("phone"),
       email: contact("email"),
       amount: amount == null ? null : Number(amount),
@@ -150,20 +172,26 @@ async function batch(leads: Row[]) {
     };
   });
 }
-async function listRows() {
+async function listRows(archive: boolean) {
   const leads = await pages(
     "leads",
-    "id,public_id,client_id,updated_at,created_at,status,priority,assigned_to,project_title,product_interest,location,proposal_amount,proposal_currency,won_amount,won_currency,clients!inner(name,company)",
-    { archived_at: "is.null" },
+    "id,public_id,client_id,updated_at,created_at,status,priority,assigned_to,archived_at,initial_channel,project_title,project_type,product_interest,product_interest_other,location,proposal_amount,proposal_currency,won_amount,won_currency,clients!inner(name,company,client_type,client_type_other,relationship_status,relationship_status_other)",
+    { archived_at: archive ? "not.is.null" : "is.null" },
     "created_at.desc,id.asc",
   );
   const result: Awaited<ReturnType<typeof batch>> = [];
-  for (let i = 0; i < leads.length; i += 75)
-    result.push(...(await batch(leads.slice(i, i + 75))));
+  // Bound concurrent REST calls even for a long history.
+  for (let i = 0; i < leads.length; i += 150) {
+    const groups = [
+      leads.slice(i, i + 75),
+      leads.slice(i + 75, i + 150),
+    ].filter((g) => g.length);
+    result.push(...(await Promise.all(groups.map(batch))).flat());
+  }
   return result;
 }
 export type ListLead = Awaited<ReturnType<typeof listRows>>[number];
 
-export async function listSnapshot() {
-  return { items: await listRows(), initialTime: Date.now() };
+export async function listSnapshot(archive: boolean) {
+  return { items: await listRows(archive), initialTime: Date.now() };
 }

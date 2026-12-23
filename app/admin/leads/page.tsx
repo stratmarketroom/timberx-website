@@ -753,12 +753,13 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const archive = firstValue(rawSearchParams.archive) === "archived" ? "archived" : "active";
   const view = archive === "active" && firstValue(rawSearchParams.view) === "kanban" ? "kanban" : "list";
   if (process.env.TIMBERX_CRM_SIMPLE_LIST === "1" && cardIsDefault() && adminRole &&
-      archive === "active" && view === "list" && !firstValue(rawSearchParams.view) &&
+      (!firstValue(rawSearchParams.view) || view==="kanban") &&
       ![status, priority, channel, direction, clientType, relationshipStatus, q].some(Boolean) &&
       await workEnabled() && await pilotChatEnabled()) {
-    const snapshot = await listSnapshot().catch(() => null);
-    if (!snapshot) return <main className="p-8">Не вдалося завантажити список. <a className="underline" href="?view=list">Відкрити попередній список</a></main>;
-    return <LeadList {...snapshot} owners={crmOwners()} role={adminRole} actor={actorName} stages={statusLabels} />;
+    const snapshot = await listSnapshot(archive==="archived").catch(() => null);
+    if (!snapshot) return <main className="p-8">Не вдалося завантажити список. <a className="underline" href={archive==="archived"?"?view=list&archive=archived":"?view=list"}>Відкрити попередній список</a></main>;
+    return <LeadList key={archive+view} archived={archive==="archived"} initialBoard={view==="kanban"}
+      labels={{channel:channelLabels,priority:priorityLabels,clientType:clientTypeLabels,relation:relationshipStatusLabels}} {...snapshot} owners={crmOwners()} role={adminRole} actor={actorName} stages={statusLabels} />;
   }
   const returnTo = createReturnTo({
     status,

@@ -1,15 +1,23 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import type { ListLead as Lead } from "@/lib/admin/lead-list";
 import { kyivDateKey, kyivTimeZone } from "@/lib/admin/kyiv-time";
+import { CloseFields } from "./close-fields";
+import { completeTask, saveListWork } from "./list-action";
 import { logoutAdmin } from "./actions";
-import { saveWork } from "./[publicId]/work-action";
+
 import { saveCard } from "./[publicId]/card-action";
 import s from "./lead-list.module.css";
 type Task = Lead["tasks"][number];
 type Props = {
+  archived: boolean;
+  initialBoard: boolean;
+  labels: Record<
+    "channel" | "priority" | "clientType" | "relation",
+    Record<string, string>
+  >;
   items: Lead[];
   owners: { id: string; name: string; role: string }[];
   role: string;
@@ -49,7 +57,42 @@ function Icon({ name }: { name: keyof typeof paths }) {
     </svg>
   );
 }
-const empty = { stage: "", owner: "", city: "", hot: false, missing: false };
+const empty = {
+  stage: "",
+  owner: "",
+  city: "",
+  priority: "",
+  channel: "",
+  clientType: "",
+  relation: "",
+  direction: "",
+  missing: false,
+};
+const extra = {
+  priority: "Пріоритет",
+  channel: "Канал",
+  clientType: "Тип клієнта",
+  relation: "Відносини",
+  direction: "Напрям",
+} as const;
+const extraKeys = Object.keys(extra) as (keyof typeof extra)[];
+// A one-use, in-memory return point. Never store customer search text in the URL or on disk.
+let returnPoint:
+  | {
+      user: string;
+      expires: number;
+      q: string;
+      mode: number;
+      tab: number;
+      sort: string;
+      filters: typeof empty;
+      board: boolean;
+      y: number;
+      x: number;
+      archived: boolean;
+    }
+  | undefined;
+
 const tabs = [
   "Нові",
   "Непрочитані",
@@ -69,16 +112,21 @@ const names = {
   owner: "Відповідальний",
   stage: "Етап заявки",
   free: "Без відповідального",
+  archive: "Архівація",
+  restore: "Відновлення",
+  priority: "Пріоритет",
 };
 export function LeadList({
   items,
+  archived,
+  initialBoard,
+  labels,
   owners,
   role,
   actor,
   initialTime,
   stages,
 }: Props) {
-  const router = useRouter();
   const [busy, start] = useTransition();
   const [now, tick] = useState(initialTime);
   useEffect(() => {
@@ -95,8 +143,90 @@ export function LeadList({
     [task, edit] = useState<Task>(),
     [error, fail] = useState(""),
     [notice, tell] = useState("");
+  const [epoch, reset] = useState(0),
+    [stage, setStage] = useState(""),
+    [board, setBoard] = useState(initialBoard),
+    [call, setCall] = useState(false);
+  const [undo, setUndo] = useState<{
+    lead: Lead;
+    task: Task;
+    version: string;
+  }>();
+  const lane = useRef<HTMLDivElement>(null);
+  const user = owners.find((o) => o.role === role)?.id || role;
+  function remember() {
+    returnPoint = {
+      user,
+      expires: Date.now() + 900000,
+      q,
+      mode,
+      tab,
+      sort,
+      filters,
+      board,
+      y: window.scrollY,
+      x: lane.current?.scrollLeft ?? 0,
+      archived,
+    };
+  }
+  useEffect(() => {
+    const r = returnPoint;
+    if (
+      !r ||
+      r.user !== user ||
+      r.archived !== archived ||
+      r.expires < Date.now()
+    )
+      return;
+    const id = requestAnimationFrame(() => {
+      returnPoint = undefined;
+      search(r.q);
+      scope(r.mode);
+      choose(r.tab);
+      order(r.sort);
+      filter(r.filters);
+      setBoard(r.board);
+      requestAnimationFrame(() => {
+        window.scrollTo(0, r.y);
+        if (lane.current) lane.current.scrollLeft = r.x;
+      });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [user, archived]);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(undefined), 9000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  function finish(l: Lead, t: Task, version?: string) {
+    if (busy) return;
+    start(async () => {
+      try {
+        const result = await completeTask(
+          l.code,
+          l.clientId,
+          t.id,
+          version || t.version,
+          version ? "undo" : "finish",
+        );
+        if (!result.version) throw Error();
+        setUndo(
+          version ? undefined : { lead: l, task: t, version: result.version },
+        );
+        close();
+        tell(version ? "Завдання відновлено" : "");
+      } catch {
+        const msg = "Не вдалося підтвердити дію. Оновіть сторінку.";
+        if (version) tell(msg);
+        else fail(msg);
+      }
+    });
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   function open(key: keyof typeof names, l?: Lead, t?: Task) {
+    reset((n) => n + 1);
+    setStage(l?.stage || "");
+    setCall(false);
     setPanel(key);
     select(l);
     edit(t);
@@ -109,7 +239,7 @@ export function LeadList({
   }
   const originals = new Map(items.map((item) => [item.code, item]));
   const me = owners.find((o) => o.role === role && o.name === actor)?.id;
-  const free = items.filter((l) => !l.owner);
+  const free = archived ? [] : items.filter((l) => !l.owner);
   const today = date(now),
     tomorrow = kyivDateKey(new Date(now), -1);
   const when = (t: number) =>
@@ -130,12 +260,26 @@ export function LeadList({
       (filters.owner && filters.owner !== l.owner) ||
       (filters.stage && filters.stage !== l.stage) ||
       (filters.city && filters.city !== l.city) ||
-      (filters.hot && l.priority !== "hot") ||
+      extraKeys.some((k) => filters[k] && l[k] !== filters[k]) ||
       (filters.missing && !missing(l))
     )
       return [];
     const found =
-      [l.code, l.name, l.person, l.project, l.city, ...l.email, ...l.phone]
+      [
+        l.code,
+        l.name,
+        l.person,
+        l.project,
+        l.city,
+        l.keywords,
+        l.direction,
+        l.clientType,
+        l.relation,
+        labels.clientType[l.clientType],
+        labels.relation[l.relation],
+        ...l.email,
+        ...l.phone,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(text) ||
@@ -204,7 +348,7 @@ export function LeadList({
     start(async () => {
       try {
         let message = "Збережено";
-        if (op.startsWith("list-")) {
+        if (op.startsWith("list-") || op === "archive" || op === "restore") {
           data.set("version", l.version);
           data.set("clientId", l.clientId);
           data.set("publicId", l.code);
@@ -216,16 +360,115 @@ export function LeadList({
             data.set("target", t.id);
             data.set("version", t.version);
           }
-          const problem = await saveWork(l.code, data);
+          const problem = await saveListWork(l.code, data);
           if (problem) return fail(problem);
         }
         close();
         tell(message);
-        router.refresh();
       } catch {
         fail("Збереження не підтверджено. Оновіть сторінку.");
       }
     });
+  }
+  function row(l: Lead) {
+    const t = l.tasks[0],
+      source = originals.get(l.code)!;
+    return (
+      <article
+        draggable={board && !archived}
+        onDragStart={(e) => e.dataTransfer.setData("text/x-timberx", l.code)}
+        key={l.code + (mode === 2 ? t.id : "")}
+      >
+        <div className={s.person}>
+          <Link prefetch={false} onNavigate={remember} href={url(l)}>
+            <strong>{l.name}</strong>
+            {l.priority === "hot" && (
+              <span
+                className={s.hot}
+                title="Гаряча заявка"
+                aria-label="Гаряча заявка"
+              >
+                ●
+              </span>
+            )}{" "}
+            <small>{l.code}</small>
+            <span>
+              {l.project} ·{" "}
+              {owners.find((o) => o.id === l.owner)?.name ||
+                (l.owner ? "Призначено" : "Не призначено")}
+            </span>
+          </Link>
+          {l.pin && (
+            <button
+              aria-label={"Закріплена нотатка " + l.code}
+              onClick={() => open("pin", source)}
+            >
+              <Icon name="pin" />
+            </button>
+          )}
+        </div>
+        <button
+          className={s.stage}
+          disabled={archived}
+          data-stage={l.stage}
+          onClick={() => open("stage", source)}
+        >
+          {stages[l.stage] || l.stage} ﹀
+        </button>
+        <strong title={l.stage === "won" ? "Сума угоди" : "Сума КП"}>
+          {l.amount === null
+            ? "—"
+            : l.amount.toLocaleString("uk-UA") +
+              " " +
+              ({ UAH: "₴", USD: "$", EUR: "€" }[l.currency] || l.currency)}
+        </strong>
+        <button
+          className={s.task}
+          disabled={archived}
+          onClick={() => open(t ? "tasks" : "task", source, t)}
+        >
+          {t ? (
+            <>
+              <strong>{t.title}</strong>
+              <small className={late(t) ? s.late : ""}>
+                {when(t.due)}
+                {t.owner !== actor ? " · " + t.owner : ""}
+                {l.tasks.length > 1 ? " · +" + (l.tasks.length - 1) : ""}
+              </small>
+            </>
+          ) : archived ? (
+            "—"
+          ) : (
+            "＋ Додати завдання"
+          )}
+        </button>
+        <div className={s.actions}>
+          <Link
+            prefetch={false}
+            onNavigate={remember}
+            aria-label={"Чат " + l.code}
+            className={l.unread ? s.unread : ""}
+            href={url(l) + "?section=chat"}
+          >
+            <Icon name="chat" />
+            {l.unread || ""}
+          </Link>
+          <button
+            aria-label={"Телефон " + l.code}
+            onClick={() => open("phone", source)}
+            disabled={!l.phone.length}
+          >
+            <Icon name="phone" />
+          </button>
+          <button
+            aria-label={"Дії " + l.code}
+            onClick={() => open("actions", source)}
+          >
+            •••
+          </button>
+        </div>
+      </article>
+    );
   }
   const ownerOptions = owners.map((o) => (
     <option key={o.id} value={o.id}>
@@ -252,10 +495,14 @@ export function LeadList({
           CRM <b>{actor}</b>
         </div>
       </header>
-      <div className={s.wrap}>
+      <div className={s.wrap} inert={busy} aria-busy={busy}>
         <div className={s.line}>
-          <h1>Заявки</h1>
-          <Link className={s.primary} href="/admin/leads/new/">
+          <h1>{archived ? "Архів" : board ? "Дошка" : "Заявки"}</h1>
+          <Link
+            onNavigate={remember}
+            className={s.primary}
+            href="/admin/leads/new/"
+          >
             ＋ Нова заявка
           </Link>
           <button aria-label="Вигляд списку" onClick={() => open("options")}>
@@ -278,45 +525,80 @@ export function LeadList({
             {!!free.length && <b>{free.length}</b>}
           </button>
         </div>
-        <div className={s.tools}>
-          <div>
-            {["Усі", "Мої заявки", "Мої завдання"].map((x, i) => (
-              <button
-                key={x}
-                aria-pressed={mode === i}
-                onClick={() => {
-                  scope(i);
-                  choose(-1);
-                  filter({ ...filters, owner: "", missing: false });
-                }}
-              >
-                {x}
-              </button>
-            ))}
+        {!archived && (
+          <div className={s.tools}>
+            <div>
+              {["Усі", "Мої заявки", "Мої завдання"].map((x, i) => (
+                <button
+                  key={x}
+                  aria-pressed={mode === i}
+                  onClick={() => {
+                    scope(i);
+                    choose(-1);
+                    filter({ ...filters, owner: "", missing: false });
+                  }}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+            <nav>
+              {(mode === 2 ? [2, 3, 4] : [0, 1, 2, 3]).map((i) => {
+                const subset = rows.filter((l) => match(l, i));
+                return (
+                  <button
+                    key={i}
+                    aria-pressed={tab === i}
+                    className={i === 2 ? s.late : ""}
+                    onClick={() => choose(tab === i ? -1 : i)}
+                  >
+                    {tabs[i]}{" "}
+                    <b>
+                      {i === 1
+                        ? new Set(subset.map((l) => l.clientId)).size
+                        : subset.length}
+                    </b>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-          <nav>
-            {(mode === 2 ? [2, 3, 4] : [0, 1, 2, 3]).map((i) => {
-              const subset = rows.filter((l) => match(l, i));
+        )}
+        <div className={s.chips}>
+          {(Object.keys(filters) as (keyof typeof empty)[])
+            .filter((k) => filters[k])
+            .map((k) => {
+              const v = filters[k];
+              const label =
+                k === "missing"
+                  ? "Без завдання"
+                  : k === "owner"
+                    ? owners.find((o) => o.id === v)?.name
+                    : k === "stage"
+                      ? stages[filters.stage]
+                      : k === "city" || k === "direction"
+                        ? v
+                        : labels[k][String(v)] || v;
               return (
                 <button
-                  key={i}
-                  aria-pressed={tab === i}
-                  className={i === 2 ? s.late : ""}
-                  onClick={() => choose(tab === i ? -1 : i)}
+                  key={k}
+                  onClick={() => filter({ ...filters, [k]: empty[k] })}
                 >
-                  {tabs[i]}{" "}
-                  <b>
-                    {i === 1
-                      ? new Set(subset.map((l) => l.clientId)).size
-                      : subset.length}
-                  </b>
+                  {label} ×
                 </button>
               );
             })}
-          </nav>
         </div>
-        {Object.values(filters).some(Boolean) && (
-          <button onClick={() => filter(empty)}>Скинути фільтри ×</button>
+        {undo && (
+          <div className={s.undo}>
+            Виконано · {undo.task.title}
+            <button
+              disabled={busy}
+              onClick={() => finish(undo.lead, undo.task, undo.version)}
+            >
+              Скасувати
+            </button>
+          </div>
         )}
         {notice && (
           <p role="status">
@@ -333,96 +615,43 @@ export function LeadList({
           </p>
         )}
         <section className={s.list}>
-          <div className={s.head}>
+          <div hidden={board} className={board ? undefined : s.head}>
             <span>Клієнт / проєкт</span>
             <span>Етап</span>
             <span>Сума</span>
             <span>Завдання</span>
             <span>Зв’язок</span>
           </div>
-          {shown.map((l) => {
-            const t = l.tasks[0],
-              source = originals.get(l.code)!;
-            return (
-              <article key={l.code + (mode === 2 ? t.id : "")}>
-                <div className={s.person}>
-                  <a href={url(l)}>
-                    <strong>{l.name}</strong> <small>{l.code}</small>
-                    <span>
-                      {l.project} ·{" "}
-                      {owners.find((o) => o.id === l.owner)?.name ||
-                        (l.owner ? "Призначено" : "Не призначено")}
-                    </span>
-                  </a>
-                  {l.pin && (
-                    <button
-                      aria-label={"Закріплена нотатка " + l.code}
-                      onClick={() => open("pin", source)}
-                    >
-                      <Icon name="pin" />
-                    </button>
-                  )}
-                </div>
-                <button
-                  className={s.stage}
-                  data-stage={l.stage}
-                  onClick={() => open("stage", source)}
-                >
-                  {stages[l.stage] || l.stage} ﹀
-                </button>
-                <strong title={l.stage === "won" ? "Сума угоди" : "Сума КП"}>
-                  {l.amount === null
-                    ? "—"
-                    : l.amount.toLocaleString("uk-UA") +
-                      " " +
-                      ({ UAH: "₴", USD: "$", EUR: "€" }[l.currency] ||
-                        l.currency)}
-                </strong>
-                <button
-                  className={s.task}
-                  onClick={() => open(t ? "tasks" : "task", source, t)}
-                >
-                  {t ? (
-                    <>
-                      <strong>{t.title}</strong>
-                      <small className={late(t) ? s.late : ""}>
-                        {when(t.due)}
-                        {t.owner !== actor ? " · " + t.owner : ""}
-                        {l.tasks.length > 1
-                          ? " · +" + (l.tasks.length - 1)
-                          : ""}
-                      </small>
-                    </>
-                  ) : (
-                    "＋ Додати завдання"
-                  )}
-                </button>
-                <div className={s.actions}>
-                  <a
-                    aria-label={"Чат " + l.code}
-                    className={l.unread ? s.unread : ""}
-                    href={url(l) + "?section=chat"}
+          {board ? (
+            <div className={s.board} ref={lane}>
+              {Object.entries(stages).map(([id, label]) => {
+                const group = shown.filter((l) => l.stage === id);
+                return (
+                  <section
+                    key={id}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const l = originals.get(
+                        e.dataTransfer.getData("text/x-timberx"),
+                      );
+                      if (l && l.stage !== id) {
+                        open("stage", l);
+                        setStage(id);
+                      }
+                    }}
                   >
-                    <Icon name="chat" />
-                    {l.unread || ""}
-                  </a>
-                  <button
-                    aria-label={"Телефон " + l.code}
-                    onClick={() => open("phone", source)}
-                    disabled={!l.phone.length}
-                  >
-                    <Icon name="phone" />
-                  </button>
-                  <button
-                    aria-label={"Дії " + l.code}
-                    onClick={() => open("actions", source)}
-                  >
-                    •••
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+                    <h3>
+                      {label} · {group.length}
+                    </h3>
+                    {group.map(row)}
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            shown.map(row)
+          )}
           {!shown.length && (
             <p>
               Нічого не знайдено.{" "}
@@ -456,7 +685,7 @@ export function LeadList({
             ×
           </button>
         </div>
-        <fieldset disabled={busy} key={panel + lead?.version + task?.id}>
+        <fieldset disabled={busy} key={epoch}>
           {panel === "options" && (
             <>
               <label>
@@ -473,9 +702,30 @@ export function LeadList({
                   <option value="due">За строком завдання</option>
                 </select>
               </label>
-              <a href="?view=kanban">Дошка</a>
-              <a href="?archive=archived">Архів</a>
-              <a href="?view=list">Попередній список</a>
+              {!archived && (
+                <button
+                  onClick={() => {
+                    setBoard(!board);
+                    close();
+                  }}
+                >
+                  {board ? "Список" : "Дошка"}
+                </button>
+              )}
+              <Link
+                prefetch={false}
+                onNavigate={() => {
+                  if (!archived) remember();
+                }}
+                href={
+                  archived ? "/admin/leads/" : "/admin/leads/?archive=archived"
+                }
+              >
+                {archived ? "Активні заявки" : "Архів"}
+              </Link>
+              <a href={archived ? "?view=list&archive=archived" : "?view=list"}>
+                Попередній список
+              </a>
               {role === "director" && (
                 <>
                   <a href="/admin/dashboard/">Дашборд</a>
@@ -500,7 +750,11 @@ export function LeadList({
                     stage: String(data.get("stage") || ""),
                     city: String(data.get("city") || ""),
                     owner: String(data.get("owner") || ""),
-                    hot: data.has("hot"),
+                    priority: String(data.get("priority") || ""),
+                    relation: String(data.get("relation") || ""),
+                    clientType: String(data.get("clientType") || ""),
+                    channel: String(data.get("channel") || ""),
+                    direction: String(data.get("direction") || ""),
                     missing: data.has("missing"),
                   });
                   choose(-1);
@@ -534,14 +788,24 @@ export function LeadList({
                       ))}
                   </select>
                 </label>
-                <label>
-                  <input
-                    name="hot"
-                    type="checkbox"
-                    defaultChecked={filters.hot}
-                  />{" "}
-                  Гарячі
-                </label>
+                <details open={extraKeys.some((k) => !!filters[k])}>
+                  <summary>Додаткові фільтри</summary>
+                  {extraKeys.map((k) => (
+                    <label key={k}>
+                      {extra[k]}
+                      <select name={k} defaultValue={filters[k]}>
+                        <option value="">Усі</option>
+                        {[...new Set(items.map((l) => l[k]).filter(Boolean))]
+                          .sort()
+                          .map((v) => (
+                            <option value={v} key={v}>
+                              {k === "direction" ? v : labels[k][v] || v}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  ))}
+                </details>
                 {mode !== 2 && (
                   <label>
                     <input
@@ -564,9 +828,9 @@ export function LeadList({
             ))}
           {lead && (
             <>
-              <a href={url(lead)}>
+              <Link prefetch={false} onNavigate={remember} href={url(lead)}>
                 {lead.name} · {lead.code}
-              </a>
+              </Link>
               {panel === "phone" &&
                 lead.phone.map((v, i) => (
                   <a key={i} href={"tel:" + v.replace(/[^\d+]/g, "")}>
@@ -574,7 +838,111 @@ export function LeadList({
                   </a>
                 ))}
               {panel === "pin" && <p>{lead.pin}</p>}
-              {panel === "actions" && (
+              {panel === "phone" && (
+                <>
+                  {lead.person && <strong>{lead.person}</strong>}
+                  {lead.phone.map((v, i) => (
+                    <button
+                      key={i}
+                      onClick={async (e) => {
+                        const b = e.currentTarget;
+                        try {
+                          await navigator.clipboard.writeText(v);
+                          b.textContent = "Скопійовано";
+                        } catch {
+                          fail("Виділіть номер і скопіюйте його вручну.");
+                        }
+                      }}
+                    >
+                      Скопіювати {v}
+                    </button>
+                  ))}
+                  {!archived && (
+                    <button
+                      onClick={() => {
+                        open("task", lead);
+                        setCall(true);
+                      }}
+                    >
+                      Запланувати дзвінок
+                    </button>
+                  )}
+                </>
+              )}
+              {panel === "actions" && archived && (
+                <button onClick={() => open("restore", lead)}>
+                  Повернути в роботу
+                </button>
+              )}
+              {panel === "priority" && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    save(new FormData(e.currentTarget), lead, "list-priority");
+                  }}
+                >
+                  <select
+                    aria-label="Пріоритет"
+                    name="priority"
+                    defaultValue={lead.priority}
+                  >
+                    {Object.entries(labels.priority).map(([v, n]) => (
+                      <option key={v} value={v}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                  {submit}
+                </form>
+              )}
+              {(panel === "archive" || panel === "restore") && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    save(new FormData(e.currentTarget), lead, panel);
+                  }}
+                >
+                  {panel === "archive" && (
+                    <>
+                      <label>
+                        Причина
+                        <select required defaultValue="" name="reason">
+                          <option value="">Оберіть причину</option>
+                          <option value="temporary">
+                            Тимчасово · зберегти етап
+                          </option>
+                          {lead.stage === "won" ? (
+                            <option value="completed">Завершено</option>
+                          ) : (
+                            <>
+                              <option value="lost">Втрачена</option>
+                              <option value="duplicate">
+                                Дубль · втрачена
+                              </option>
+                              <option value="test">Тестова · втрачена</option>
+                              <option value="spam">Спам</option>
+                              <option value="wrong_contact">
+                                Помилковий контакт · втрачена
+                              </option>
+                              <option value="non_target">
+                                Нецільова · втрачена
+                              </option>
+                            </>
+                          )}
+                        </select>
+                      </label>
+                      <label>
+                        Коментар
+                        <textarea name="note" maxLength={500} />
+                      </label>
+                    </>
+                  )}
+                  <button className={s.primary}>
+                    {panel === "archive" ? "Архівувати" : "Відновити заявку"}
+                  </button>
+                </form>
+              )}
+              {panel === "actions" && !archived && (
                 <>
                   <button onClick={() => open("tasks", lead)}>
                     Завдання · {lead.tasks.length}
@@ -582,10 +950,22 @@ export function LeadList({
                   <button onClick={() => open("note", lead)}>
                     Додати нотатку
                   </button>
+                  <button onClick={() => open("priority", lead)}>
+                    Пріоритет · {labels.priority[lead.priority]}
+                  </button>
+                  <button onClick={() => open("archive", lead)}>
+                    Архівувати заявку
+                  </button>
                   <button onClick={() => open("owner", lead)}>
                     Відповідальний
                   </button>
-                  <a href={url(lead) + "?section=chat"}>Спільний чат</a>
+                  <Link
+                    prefetch={false}
+                    onNavigate={remember}
+                    href={url(lead) + "?section=chat"}
+                  >
+                    Спільний чат
+                  </Link>
                 </>
               )}
               {panel === "owner" && (
@@ -621,14 +1001,18 @@ export function LeadList({
                   <select
                     aria-label="Етап"
                     name="status"
-                    defaultValue={lead.stage}
+                    value={stage}
+                    onChange={(e) => setStage(e.target.value)}
                   >
                     {stagesOptions}
                   </select>
-                  <small>
-                    Зміна етапу залишає завдання відкритими. Суму угоди можна
-                    вказати в картці.
-                  </small>
+                  <CloseFields
+                    status={stage}
+                    previous={lead.stage}
+                    amount={lead.deal}
+                    currency={lead.dealCurrency || lead.currency}
+                    tasks={lead.tasks}
+                  />
                   {submit}
                 </form>
               )}
@@ -671,11 +1055,7 @@ export function LeadList({
                         <button onClick={() => open("task", lead, t)}>
                           Змінити
                         </button>{" "}
-                        <button
-                          onClick={() =>
-                            save(new FormData(), lead, "finish", t)
-                          }
-                        >
+                        <button onClick={() => finish(lead, t)}>
                           Виконано
                         </button>
                       </section>
@@ -701,14 +1081,23 @@ export function LeadList({
                     Завдання
                     <input
                       name="title"
-                      defaultValue={task?.title}
+                      defaultValue={
+                        task?.title || (call ? "Зателефонувати" : "")
+                      }
                       maxLength={300}
                       required
                     />
                   </label>
                   <label>
                     Виконавець
-                    <select name="owner" defaultValue={task?.owner || actor}>
+                    <select
+                      name="owner"
+                      defaultValue={
+                        task?.owner ||
+                        owners.find((o) => o.id === lead.owner)?.name ||
+                        actor
+                      }
+                    >
                       {[
                         ...new Set([
                           ...owners.map((o) => o.name),
@@ -725,7 +1114,9 @@ export function LeadList({
                       type="datetime-local"
                       name="due"
                       required
-                      defaultValue={fieldTime(task?.due ?? now + 3600000)}
+                      defaultValue={
+                        task ? fieldTime(task.due) : tomorrow + "T10:00"
+                      }
                     />
                   </label>
                   {submit}

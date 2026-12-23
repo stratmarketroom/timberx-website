@@ -144,7 +144,7 @@ function ClientMatchPanel({ candidates, loading }: { candidates: AdminClientLook
   );
 }
 
-export function ManualLeadForm() {
+export function ManualLeadForm({owners=[]}:{owners?:{name:string;id:string}[]}) {
   const [clientType, setClientType] = useState("");
   const [relationshipStatus, setRelationshipStatus] = useState("");
   const [sourceKind, setSourceKind] = useState("");
@@ -243,6 +243,12 @@ export function ManualLeadForm() {
               />
             </FormField>
           </div>
+          {!!owners.length && <FormField label="Відповідальний">
+            <select name="owner" defaultValue="" className={selectClass}>
+              <option value="">Не призначено</option>
+              {owners.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          </FormField>}
           <FormField label="Поточний статус">
             <select name="status" required defaultValue="" className={selectClass}>
               <option value="">Оберіть статус</option>

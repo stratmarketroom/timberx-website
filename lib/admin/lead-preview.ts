@@ -624,6 +624,7 @@ export async function getLeadPreview(publicId: string) {
       (direction && direction !== "Інше" ? direction : "Заявка " + publicId),
     direction,
     edit: editable ? {
+      listEnabled:process.env.TIMBERX_CRM_SIMPLE_LIST==="1",
       owners, ownerId, version: text(lead.updated_at), clientId,
       title: text(lead.project_title), product: text(lead.product_interest),
       productOther: text(lead.product_interest_other),

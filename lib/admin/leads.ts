@@ -1,5 +1,6 @@
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import "server-only";
+import {listMutation} from "./list-rpc";
 import { activeContactFilters, contactSchemaReady, visibleEmail } from "./contact-visibility";
 import { contactKey, contactTitle, primaryConflicts, protectedFiles } from "./working-card";
 import { checkUploadBatch, maxUploadBytes, uploadExtensions, shareableCategories } from "@/lib/admin/upload-batch";
@@ -2461,10 +2462,31 @@ async function saveWorkingFields(lead: AdminLeadDetails, before: SupabaseRow, af
   return { updated: true };
 }
 
-export async function saveListField(lead: AdminLeadDetails, actor: string, change: {status:string}|{owner:string|null}) {
+async function saveStage(lead:AdminLeadDetails,before:SupabaseRow,after:SupabaseRow,actor:string,form:FormData){
+  if(process.env.TIMBERX_CRM_SIMPLE_LIST!=="1" || before.status===after.status || !["won","lost"].includes(String(after.status)))
+    return saveWorkingFields(lead,before,after,null,actor,lead.updatedAt);
+  const won=after.status==="won";
+  const reason=won?null:cleanString(form.get("lossReason"),1200);
+  if(won){
+    const amount=cleanMoneyAmount(form.get("closeAmount")), currency=cleanCurrency(form.get("closeCurrency"));
+    if(!amount||!currency)throw Error("Invalid close amount");
+    after={...after,won_amount:amount,won_currency:currency};
+  }else if(!reason)throw Error("Missing loss reason");
+  const patch=Object.fromEntries(changedFields(before,after).map(k=>[k,after[k]]));
+  const result=await listMutation(lead.publicId,actor,{op:"close",version:lead.updatedAt,client:lead.client.id,
+    patch,reason,...(form.has("finishAll")?{finish:form.getAll("taskVersion")}:{})});
+  if(!result.updated)throw Error("Missing confirmation");
+  return {updated:true,leelooSync:await syncAdminLeadDealToLeeloo(lead.publicId)};
+}
+
+export async function saveListField(lead: AdminLeadDetails, actor: string, change: {status:string}|{owner:string|null}|{priority:string},form:FormData) {
+  if ("priority" in change) {
+    if (!allowedPriorities.has(change.priority)) throw Error("Invalid priority");
+    return saveWorkingFields(lead,{priority:lead.priority},change,null,actor,lead.updatedAt);
+  }
   if ("status" in change) {
     if (!allowedLeadStatuses.has(change.status)) throw Error("Invalid status");
-    return saveWorkingFields(lead, {status:lead.status}, change, null, actor, lead.updatedAt);
+    return saveStage(lead, {status:lead.status}, change, actor, form);
   }
   const after: SupabaseRow = {assigned_to:change.owner};
   if (lead.ownerId !== change.owner) after.assigned_at = change.owner ? new Date().toISOString() : null;
@@ -2517,7 +2539,7 @@ export async function saveCardSection(lead: AdminLeadDetails, section: "project"
     const model = cleanString(form.get("projectType"),220);
     after.project_type = model==="Інше" ? "Інше: "+cleanRequiredOtherDetail(form.get("projectTypeOther"),true,"Model") : model;
   }
-  return saveWorkingFields(lead, before, after, null, actor, lead.updatedAt);
+  return saveStage(lead, before, after, actor, form);
 }
 
 export async function updateAdminLeadStatus({
@@ -2572,12 +2594,14 @@ export async function updateAdminLeadStatus({
 export async function setAdminLeadArchived({
   publicId,
   archived,
+  expectedVersion,
   reason,
   note,
   actorName,
 }: {
   publicId: string;
   archived: boolean;
+  expectedVersion?:string;
   reason?: unknown;
   note?: unknown;
   actorName?: unknown;
@@ -2588,6 +2612,7 @@ export async function setAdminLeadArchived({
     throw new Error("Lead not found");
   }
 
+  if (expectedVersion && lead.updatedAt!==expectedVersion)throw Error("Stale card");
   if (lead.isArchived === archived) {
     return { updated: false, leelooSync: null };
   }
@@ -2611,7 +2636,7 @@ export async function setAdminLeadArchived({
     throw new Error("Won lead requires a non-status-changing archive reason");
   }
 
-  await updateRows("leads", { id: lead.id }, {
+  const saved = await updateRows("leads", { id: lead.id, ...(expectedVersion?{updated_at:expectedVersion}:{}) }, {
     archived_at: archived ? changedAt : null,
     archived_by: archived ? actor : null,
     archive_reason: archived ? archiveReason : null,
@@ -2619,6 +2644,7 @@ export async function setAdminLeadArchived({
     ...(nextStatus ? { status: nextStatus } : {}),
   });
 
+  if(expectedVersion && saved.length!==1)throw Error("Stale card");
   await insertAdminEvent({
     lead,
     eventType: archived ? "lead_archived" : "lead_restored",
@@ -3087,6 +3113,7 @@ async function insertClientContactSafely({
 }
 
 export async function createManualAdminLead({
+  ownerId,
   name,
   company,
   clientType,
@@ -3117,6 +3144,7 @@ export async function createManualAdminLead({
   wonCurrency,
   note,
 }: {
+  ownerId?: string;
   name: unknown;
   company: unknown;
   clientType: unknown;
@@ -3336,6 +3364,7 @@ export async function createManualAdminLead({
   const leadRows = await insertRows("leads", {
     public_id: await createLeadPublicId(),
     client_id: client.id,
+    ...(ownerId ? {assigned_to:ownerId,assigned_at:new Date().toISOString()} : {}),
     source_page: "manual",
     source_cta: "manual_create",
     initial_channel: "admin",

@@ -9,6 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import type { LeadPreview } from "@/lib/admin/lead-preview";
 import { LeadProductFields } from "./lead-product-fields";
+import { CloseFields } from "../close-fields";
 import { saveCard } from "./card-action";
 import s from "./card-editor.module.css";
 
@@ -106,6 +107,7 @@ function Dialog({
   const [error, setError] = useState("");
   const [product, setProduct] = useState(false);
   const e = c.edit!;
+  const [nextStage,setStage]=useState(c.status);
   const [kind, setKind] = useState(e.type),
     [relation, setRelation] = useState(e.relation);
   const [type, setType] = useState("phone");
@@ -248,7 +250,7 @@ function Dialog({
             <>
               {input("projectTitle", "Назва проєкту", e.title)}
               <div className={s.grid}>
-                {select("status", "Етап угоди", c.status, l.status)}
+                {select("status", "Етап угоди", c.status, l.status,setStage)}
                 {select("priority", "Пріоритет", c.priority, l.priority)}
                 {select("owner", "Відповідальний", e.ownerId, {
                   "": "Не призначено",
@@ -259,6 +261,7 @@ function Dialog({
                 {input("scale", "Масштаб", c.scale)}
                 {input("timeline", "Строки", c.timeline)}
               </div>
+              {e.listEnabled&&<CloseFields status={nextStage} previous={c.status} amount={c.won} currency={c.wonCurrency||c.proposalCurrency} tasks={c.work?.tasks.filter(t=>!t.done)??[]}/>}
               <button type="button" onClick={() => setProduct(!product)}>
                 {product
                   ? "Залишити попередні напрям і тип"

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
+import { crmOwners, canViewCardPilot, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { loginAdmin, logoutAdmin } from "../actions";
 import { ManualLeadForm } from "./manual-lead-form";
 
@@ -86,7 +86,7 @@ export default async function NewAdminLeadPage({ searchParams }: PageProps) {
             <button type="submit" className="h-12 rounded-[9px] border border-[#D8CFC2] bg-white px-5 text-lg font-semibold text-[#5F5A54] transition hover:border-[#F2994A]/60 hover:text-[#A95815]">Вийти</button>
           </form>
         </header>
-        <div className="mt-5"><ManualLeadForm /></div>
+        <div className="mt-5"><ManualLeadForm owners={process.env.TIMBERX_CRM_SIMPLE_LIST==="1" && await canViewCardPilot()?crmOwners():[]} /></div>
       </div>
     </main>
   );

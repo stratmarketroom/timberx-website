@@ -428,3 +428,93 @@
     gap: 4px;
   }
 }
+.board {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  background: #e6ece5;
+  padding: 12px;
+  scroll-snap-type: x proximity;
+}
+.board > section {
+  flex: 0 0 min(330px, 88vw);
+  min-height: 180px;
+  scroll-snap-align: start;
+}
+.board h3 {
+  padding: 10px;
+  font-size: 15px;
+  font-weight: bold;
+}
+.list .board article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  grid-template-areas: "who stage" "who money" "task actions";
+  border-radius: 12px;
+  margin-bottom: 9px;
+  padding: 12px;
+  gap: 6px;
+  border: 1px solid #cad6cc;
+  background: white;
+}
+.board .person {
+  grid-area: who;
+  min-width: 0;
+}
+.board .stage {
+  grid-area: stage;
+  justify-self: end;
+}
+.board article > strong {
+  grid-area: money;
+}
+.board .task {
+  grid-area: task;
+}
+.board .actions {
+  grid-area: actions;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chips button {
+  background: #e2ede6;
+  min-height: 32px;
+}
+.undo {
+  position: fixed;
+  bottom: 18px;
+  right: 5%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  padding: 8px 14px;
+  background: #1b302a;
+  color: white;
+  border-radius: 12px;
+  max-width: 90%;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 20px #0002;
+}
+.undo button {
+  background: white;
+  color: #1b302a;
+  margin-left: 12px;
+}
+.root summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+.root details label {
+  display: block;
+  margin-bottom: 8px;
+}
+.person a span.hot {
+  display: inline;
+  margin-left: 5px;
+  color: #ce4c20;
+}

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { isAdminAuthenticated } from "@/lib/admin/auth";
+import { isAdminAuthenticated, crmOwners, canViewCardPilot } from "@/lib/admin/auth";
 import { createManualAdminLead, lookupAdminClientCandidates } from "@/lib/admin/leads";
 
 async function requireAdmin() {
@@ -25,7 +25,10 @@ export async function createManualLeadAction(formData: FormData) {
     redirect("/admin/leads?auth=invalid");
   }
 
+  const ownerId=String(formData.get("owner")||"");
+  if(ownerId && (process.env.TIMBERX_CRM_SIMPLE_LIST!=="1" || !await canViewCardPilot() || !crmOwners().some(o=>o.id===ownerId)))throw Error("Недоступний відповідальний");
   const result = await createManualAdminLead({
+    ownerId,
     name: formData.get("name"),
     company: formData.get("company"),
     clientType: formData.get("clientType"),

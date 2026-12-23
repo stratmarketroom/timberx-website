@@ -48,7 +48,7 @@ export async function saveCard(
       lead.updatedAt !== field("version")
     )
       return stale;
-    if (op === "list-owner" || op === "list-stage") {
+    if (op === "list-owner" || op === "list-stage" || op === "list-priority") {
       if (
         process.env.TIMBERX_CRM_SIMPLE_LIST !== "1" ||
         !(await workEnabled()) ||
@@ -65,7 +65,12 @@ export async function saveCard(
       const result = await saveListField(
         lead,
         actorName,
-        op === "list-stage" ? { status: field("status") } : { owner },
+        op === "list-stage"
+          ? { status: field("status") }
+          : op === "list-priority"
+            ? { priority: field("priority") }
+            : { owner },
+        form,
       );
       revalidatePath("/admin/leads");
       revalidatePath("/admin/leads/" + publicId);
@@ -195,6 +200,7 @@ export async function saveCard(
         const result = await setAdminLeadArchived({
           publicId,
           archived,
+          expectedVersion:lead.updatedAt,
           actorName,
           reason: archived ? field("reason") : null,
           note: field("note"),
@@ -208,7 +214,8 @@ export async function saveCard(
         return stale;
     }
   } catch (e) {
-    if (e instanceof Error && e.message === "Stale card") return stale;
+    if (e instanceof Error && ["Stale card", "Stale list"].includes(e.message))
+      return stale;
     return {
       error:
         "Не вдалося підтвердити збереження. Перевірте поля й оновіть картку перед повтором.",
