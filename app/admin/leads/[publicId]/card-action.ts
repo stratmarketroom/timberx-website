@@ -1,4 +1,5 @@
 "use server";
+import { listCode } from "@/lib/admin/list-code";
 
 import { workEnabled } from "@/lib/admin/lead-work";
 import { pilotChatEnabled } from "@/lib/admin/pilot-chat";
@@ -30,7 +31,9 @@ export async function saveCard(
   if (
     !cardIsDefault() ||
     !(await canViewCardPilot()) ||
-    !/^TX-\d+$/.test(publicId)
+    (!/^TX-\d+$/.test(publicId) &&
+      !(listCode(publicId) &&
+        ["list-stage", "list-owner", "list-priority", "archive", "restore"].includes(op)))
   )
     return { error: "Увійдіть у CRM повторно." };
   const stale = {

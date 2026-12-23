@@ -1,11 +1,12 @@
 "use server";
+import { listCode } from "@/lib/admin/list-code";
 import { isAdminAuthenticated, getAdminActorName } from "@/lib/admin/auth";
 import { workEnabled } from "@/lib/admin/lead-work";
 export async function saveWork(code: string, data: FormData) {
   if (
     !(await workEnabled()) ||
     !(await isAdminAuthenticated()) ||
-    !/^TX-\d+$/.test(code)
+    !listCode(code)
   )
     return "Доступ закритий. Увійдіть знову.";
   const read = (k: string) => String(data.get(k) || "").trim();

@@ -1,4 +1,5 @@
 "use server";
+import { listCode } from "@/lib/admin/list-code";
 import { workEnabled } from "@/lib/admin/lead-work";
 import { pilotChatEnabled } from "@/lib/admin/pilot-chat";
 import { getAdminActorName, cardIsDefault } from "@/lib/admin/auth";
@@ -30,7 +31,7 @@ export async function completeTask(
     !cardIsDefault() ||
     !(await workEnabled()) ||
     !(await pilotChatEnabled()) ||
-    !/^TX-\d+$/.test(code) ||
+    !listCode(code) ||
     !["finish", "undo"].includes(op)
   )
     return { error: "Доступ закритий." };
