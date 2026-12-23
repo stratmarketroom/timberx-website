@@ -15,7 +15,10 @@ export async function POST(
   }
 
   try {
-    const { chatUrl } = await openAdminLeadLeelooChat(publicId);
+    const key = process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1" && request.headers.get("content-type")?.includes("form")
+      ? String((await request.formData()).get("recipient") ?? "")
+      : "";
+    const { chatUrl } = await openAdminLeadLeelooChat(publicId, key);
 
     return NextResponse.redirect(chatUrl, 303);
   } catch (error) {

@@ -376,6 +376,11 @@ export async function syncLeelooChatAction(formData: FormData) {
 
   const publicId = readPublicId(formData);
 
+  // The destination page already refreshes all channels. Do not fetch twice.
+  if (process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1") {
+    redirect(`/admin/leads/${encodeURIComponent(publicId)}/?refresh=chat`);
+  }
+
   try {
     await syncAdminLeadChatHistory(publicId);
   } catch (error) {

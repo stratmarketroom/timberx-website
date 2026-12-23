@@ -404,6 +404,10 @@ function integrationErrorMessage(value: string | undefined) {
       return "Цей чат Leeloo вже прив'язаний до іншого клієнта. Автоматичне перепризначення заблоковано.";
     case "owner_mismatch":
       return "Посилання не відповідає власнику каналу в Leeloo. Скопіюйте його ще раз із потрібного чату.";
+    case "chat_partial":
+      return "Історію оновлено частково. Перевірте останні повідомлення та вкладення в Leeloo.";
+    case "chat_unavailable":
+      return "Не вдалося оновити жоден канал. Показано збережену історію.";
     case "leeloo_unavailable":
       return "Leeloo зараз не підтвердив чат. Спробуйте ще раз за хвилину.";
     case "deal_sync_failed":
@@ -1611,7 +1615,11 @@ function LeadHeader({ lead }: { lead: AdminLeadDetails }) {
               В архів
             </Link>
           )}
-          {lead.leelooChat ? (
+          {lead.leelooChat && process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1" && lead.recipients.length > 1 ? (
+            <a href="#leeloo-dialog" className="inline-flex h-12 items-center rounded-[9px] border border-[#F2994A] px-5 font-bold">
+              Обрати діалог у Leeloo
+            </a>
+          ) : lead.leelooChat ? (
             <form
               action={`/admin/leads/${encodeURIComponent(lead.publicId)}/leeloo`}
               method="post"
@@ -1779,6 +1787,14 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
           target="_blank"
           className="mt-4"
         >
+          {process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1" && lead.recipients.length > 1 && (
+            <label className="mb-2 block text-sm font-semibold">Діалог у Leeloo
+              <select id="leeloo-dialog" name="recipient" required defaultValue="" className="mt-1 w-full rounded-lg border p-2">
+                <option value="">Оберіть канал та одержувача</option>
+                {lead.recipients.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+              </select>
+            </label>
+          )}
           <button
             type="submit"
             className="inline-flex h-11 w-full items-center justify-center rounded-[9px] bg-[#F2994A] px-4 text-sm font-bold text-[#25170B] transition hover:bg-[#de8232] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95815]"
@@ -1826,6 +1842,7 @@ function LeelooChatPanel({ lead }: { lead: AdminLeadDetails }) {
                   </p>
                   <p className="mt-1 text-xs font-semibold text-[#8A8176]">
                     {message.direction === "outgoing" ? "Менеджер / автоматизація" : "Клієнт"}
+                    {message.channelType && " · " + (channelLabels[message.channelType] ?? message.channelType)}
                     {message.isUnread ? " · Нове" : ""}
                     {" · "}
                     {formatDate(message.createdAt)}
@@ -2084,10 +2101,17 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
     );
   }
 
+  let syncWarning: string | undefined;
+  let refreshed = false;
   try {
-    await syncAdminLeadChatHistory(publicId);
+    const result = await syncAdminLeadChatHistory(publicId);
+    if ("warning" in result) {
+      syncWarning = result.warning;
+      refreshed = (result.completed ?? 0) > 0 && !syncWarning;
+    }
   } catch (error) {
-    console.error("Automatic Leeloo chat history sync failed", error);
+    if (process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1") syncWarning = "chat_unavailable";
+    else console.error("Automatic Leeloo chat history sync failed", error);
   }
 
   const lead = await getAdminLeadDetails(publicId);
@@ -2100,11 +2124,11 @@ export default async function AdminLeadDetailsPage({ params, searchParams }: Pag
     <LeadDetail
       lead={lead}
       bundleIds={firstValue(rawSearchParams?.bundle)}
-      saved={saved}
+      saved={refreshed && firstValue(rawSearchParams?.refresh) === "chat" ? "leeloo_synced" : saved}
       archiveError={archiveError}
       archiveOpen={archiveOpen}
       uploadError={uploadError}
-      integrationError={integrationError}
+      integrationError={integrationError || syncWarning}
       shareError={shareError}
       sendError={sendError}
     />

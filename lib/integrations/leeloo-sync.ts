@@ -7,7 +7,7 @@ import {
   selectSupabaseRows,
   updateSupabaseRows,
 } from "@/lib/lead-system/supabase-rest";
-import { getLeelooPersonByAccountId, type LeelooPerson } from "./leeloo";
+import { getLeelooPersonByAccountId, isLeelooEmailChannel, type LeelooPerson } from "./leeloo";
 import { syncLeelooChatHistory } from "./leeloo-chat-sync";
 import { importLeelooAttachment } from "./leeloo-attachments";
 
@@ -202,6 +202,15 @@ async function insertContactIfMissing({
   }
 }
 
+function incomingChannel(person: LeelooPerson, data: LeelooWebhookData, accountId: string) {
+  if (process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC !== "1") return "telegram";
+  const account = person.accounts?.find(a => a.account_id === accountId);
+  const channel = (cleanString(account?.from, 50) || cleanString(data.from, 50) || "")
+    .toLowerCase().replace(/[\s_-]/g, "");
+  if (isLeelooEmailChannel(channel)) return "email";
+  return ["telegram", "viber", "whatsapp"].includes(channel) ? channel : "leeloo";
+}
+
 async function resolveClient({
   data,
   person,
@@ -213,7 +222,7 @@ async function resolveClient({
   const email = normalizeEmail(cleanString(person.email, 200) ?? cleanString(data.email, 200));
   const leadPublicId = getLeadPublicId(data, person.custom_fields);
   const lead = leadPublicId ? await findLeadByPublicId(leadPublicId) : null;
-  const username = getTelegramUsername(data);
+  const username = incomingChannel(person, data, String(data.account_id)) === "telegram" ? getTelegramUsername(data) : null;
   const clientId =
     lead?.clientId ??
     (phone ? await findClientByContact("phone", phone) : null) ??
@@ -243,10 +252,12 @@ async function ensureLead({
   clientId,
   lead,
   eventType,
+  channel,
 }: {
   clientId: string;
   lead: Awaited<ReturnType<typeof findLeadByPublicId>>;
   eventType: string;
+  channel: string;
 }) {
   if (lead) {
     return lead;
@@ -259,7 +270,7 @@ async function ensureLead({
       client_id: clientId,
       source_page: "leeloo",
       source_cta: eventType.toLowerCase(),
-      initial_channel: "telegram",
+      initial_channel: channel,
       status: "new",
       priority: "warm",
     },
@@ -320,37 +331,48 @@ async function saveLeelooMapping({
   data: LeelooWebhookData;
   person: LeelooPerson;
 }) {
-  const account = person.accounts?.find((item) => item.account_id === accountId) ?? person.accounts?.[0];
+  const multi = process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1";
+  const account = person.accounts?.find((item) => item.account_id === accountId) ??
+    (multi ? undefined : person.accounts?.[0]);
   const payload = {
     client_id: clientId,
     person_id: cleanString(person.id, 100) ?? accountId,
     communication_channel_id: cleanString(account?.connection_id, 100) ?? accountId,
     channel_type: cleanString(account?.from, 50)?.toLowerCase() ?? cleanString(data.from, 50)?.toLowerCase(),
     display_name: cleanString(person.name, 200) ?? cleanString(data.account_name, 200),
-    is_primary: true,
-    last_synced_at: new Date().toISOString(),
+    ...(multi ? {} : { is_primary: true, last_synced_at: new Date().toISOString() }),
   };
   const existingRows = await selectSupabaseRows({
     table: "leeloo_communication_channels",
-    select: "id",
+    select: "id,client_id,person_id",
     filters: { account_id: accountId },
     limit: 1,
   });
   const existingId = existingRows[0]?.id;
 
   if (typeof existingId === "string") {
+    if (multi && (existingRows[0].client_id !== clientId ||
+        (person.id && existingRows[0].person_id !== person.id))) {
+      throw new Error("Channel owner mismatch");
+    }
     await updateSupabaseRows({
       table: "leeloo_communication_channels",
-      filters: { id: existingId },
+      filters: multi
+        ? { id: existingId, client_id: clientId, person_id: payload.person_id, account_id: accountId }
+        : { id: existingId },
       payload,
     });
     return;
   }
 
+  const prior = multi ? await selectSupabaseRows({
+    table: "leeloo_communication_channels", select: "id", filters: { client_id: clientId }, limit: 1,
+  }) : [];
   await insertSupabaseRow({
     table: "leeloo_communication_channels",
     payload: {
       account_id: accountId,
+      is_primary: prior.length === 0,
       ...payload,
     },
   });
@@ -450,7 +472,24 @@ async function syncLeelooWebhookEventWithReceipt(
     const explicitLead = explicitLeadPublicId
       ? await findLeadByPublicId(explicitLeadPublicId)
       : null;
-    const mappedClientId = await findMappedClient(accountId);
+    const channel = incomingChannel(person, data, accountId);
+    let mappedClientId = await findMappedClient(accountId);
+    if (process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1") {
+      if (!person.id || !person.accounts?.some(a => a.account_id === accountId)) {
+        throw new Error("Unconfirmed Leeloo channel owner");
+      }
+      if (!mappedClientId) {
+        const owners = await selectSupabaseRows({
+          table: "leeloo_communication_channels", select: "client_id", filters: { person_id: person.id },
+        });
+        const clients = new Set(owners.map(row => cleanString(row.client_id)).filter(Boolean));
+        if (clients.size > 1) throw new Error("Ambiguous Leeloo client");
+        mappedClientId = [...clients][0] ?? null;
+      }
+      if (mappedClientId && explicitLead && mappedClientId !== explicitLead.clientId) {
+        throw new Error("Channel and application belong to different clients");
+      }
+    }
     const resolvedClient = explicitLead
       ? { clientId: explicitLead.clientId, lead: explicitLead }
       : mappedClientId
@@ -478,6 +517,7 @@ async function syncLeelooWebhookEventWithReceipt(
           clientId: resolvedClient.clientId,
           lead: null,
           eventType: type,
+          channel,
         });
       }
     }
@@ -489,7 +529,7 @@ async function syncLeelooWebhookEventWithReceipt(
           client_id: resolvedClient.clientId,
           lead_id: lead.id,
           event_type: type === "SUBSCRIBE" ? "leeloo_subscribed" : "message_received",
-          channel: "telegram",
+          channel,
           metadata: {
             provider: "leeloo",
             leeloo_event_type: type,
