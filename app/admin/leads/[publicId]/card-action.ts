@@ -1,5 +1,7 @@
 "use server";
 
+import { workEnabled } from "@/lib/admin/lead-work";
+import { pilotChatEnabled } from "@/lib/admin/pilot-chat";
 import { revalidatePath } from "next/cache";
 import {
   canViewCardPilot,
@@ -14,6 +16,7 @@ import {
   getAdminLeadDetails,
   revokeDocumentBundle,
   saveCardSection,
+  saveListField,
   setAdminLeadArchived,
   updateAdminClientFields,
 } from "@/lib/admin/leads";
@@ -45,6 +48,34 @@ export async function saveCard(
       lead.updatedAt !== field("version")
     )
       return stale;
+    if (op === "list-owner" || op === "list-stage") {
+      if (
+        process.env.TIMBERX_CRM_SIMPLE_LIST !== "1" ||
+        !(await workEnabled()) ||
+        !(await pilotChatEnabled())
+      )
+        return stale;
+      const owner = op === "list-owner" ? field("owner") || null : lead.ownerId;
+      if (
+        owner &&
+        owner !== lead.ownerId &&
+        !crmOwners().some((o) => o.id === owner)
+      )
+        return stale;
+      const result = await saveListField(
+        lead,
+        actorName,
+        op === "list-stage" ? { status: field("status") } : { owner },
+      );
+      revalidatePath("/admin/leads");
+      revalidatePath("/admin/leads/" + publicId);
+      return {
+        notice:
+          result.leelooSync && !result.leelooSync.synced
+            ? "Збережено в CRM. Угоду не синхронізовано з Leeloo."
+            : notice,
+      };
+    }
     switch (op) {
       case "project":
       case "finance": {

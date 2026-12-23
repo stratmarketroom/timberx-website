@@ -1,3 +1,8 @@
+import { LeadList } from "./lead-list";
+import { listSnapshot } from "@/lib/admin/lead-list";
+import { crmOwners } from "@/lib/admin/auth";
+import { workEnabled } from "@/lib/admin/lead-work";
+import { pilotChatEnabled } from "@/lib/admin/pilot-chat";
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -747,6 +752,14 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const saved = firstValue(rawSearchParams.saved);
   const archive = firstValue(rawSearchParams.archive) === "archived" ? "archived" : "active";
   const view = archive === "active" && firstValue(rawSearchParams.view) === "kanban" ? "kanban" : "list";
+  if (process.env.TIMBERX_CRM_SIMPLE_LIST === "1" && cardIsDefault() && adminRole &&
+      archive === "active" && view === "list" && !firstValue(rawSearchParams.view) &&
+      ![status, priority, channel, direction, clientType, relationshipStatus, q].some(Boolean) &&
+      await workEnabled() && await pilotChatEnabled()) {
+    const snapshot = await listSnapshot().catch(() => null);
+    if (!snapshot) return <main className="p-8">Не вдалося завантажити список. <a className="underline" href="?view=list">Відкрити попередній список</a></main>;
+    return <LeadList {...snapshot} owners={crmOwners()} role={adminRole} actor={actorName} stages={statusLabels} />;
+  }
   const returnTo = createReturnTo({
     status,
     priority,

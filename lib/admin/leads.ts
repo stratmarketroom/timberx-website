@@ -2461,6 +2461,16 @@ async function saveWorkingFields(lead: AdminLeadDetails, before: SupabaseRow, af
   return { updated: true };
 }
 
+export async function saveListField(lead: AdminLeadDetails, actor: string, change: {status:string}|{owner:string|null}) {
+  if ("status" in change) {
+    if (!allowedLeadStatuses.has(change.status)) throw Error("Invalid status");
+    return saveWorkingFields(lead, {status:lead.status}, change, null, actor, lead.updatedAt);
+  }
+  const after: SupabaseRow = {assigned_to:change.owner};
+  if (lead.ownerId !== change.owner) after.assigned_at = change.owner ? new Date().toISOString() : null;
+  return saveWorkingFields(lead, {assigned_to:lead.ownerId}, after, null, actor, lead.updatedAt);
+}
+
 // Each dialog writes only its own fields, using the version displayed when it opened.
 export async function saveCardSection(lead: AdminLeadDetails, section: "project" | "finance",
   form: FormData, actor: string, owner: string | null) {

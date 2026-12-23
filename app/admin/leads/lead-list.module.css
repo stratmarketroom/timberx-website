@@ -1,0 +1,430 @@
+.root {
+  min-height: 100vh;
+  background: #f6f5f1;
+  color: #20312b;
+  font:
+    14px/1.35 Arial,
+    sans-serif;
+  padding-bottom: 48px;
+}
+.wrap {
+  width: 94%;
+  max-width: 1480px;
+  margin: auto;
+}
+.root header {
+  background: #1b302a;
+  color: white;
+  font-size: 12px;
+  margin-bottom: 20px;
+}
+.root header div,
+.line,
+.tools,
+.tools div,
+.tools nav,
+.actions,
+.person,
+.search,
+.root button,
+.root a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.root header div {
+  height: 60px;
+}
+.root header strong {
+  font-size: 23px;
+  letter-spacing: -1.6px;
+}
+.root header span {
+  color: #ffa54b;
+}
+.root header b,
+.line h1,
+.line h2 {
+  margin-right: auto;
+}
+.root header b {
+  margin-left: auto;
+  margin-right: 0;
+}
+.root h1 {
+  font: bold 32px Arial;
+}
+.root h2 {
+  font: bold 21px Arial;
+}
+.line,
+.tools {
+  margin-bottom: 12px;
+}
+.root button,
+.root a {
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.root button:hover,
+.root a:hover {
+  background: #e2ede6;
+}
+.root button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.line > button,
+.search,
+.root dialog button,
+.root dialog a,
+.root input:not([type="checkbox"]),
+.root select,
+.root textarea {
+  background: white;
+  border: 1px solid #d5ded6;
+  border-radius: 9px;
+  padding: 10px;
+  min-width: 0;
+}
+.root .primary,
+.root dialog .primary {
+  background: #ffa54b;
+  color: #22190e;
+  border: 0;
+}
+.root .primary:hover,
+.root dialog .primary:hover {
+  background: #ef943c;
+}
+.search {
+  flex: 1;
+  padding: 0 12px;
+  color: #51655c;
+}
+.root .search input[type="search"] {
+  border: 0;
+  flex: 1;
+  font-weight: 400;
+}
+.line b,
+.tools b {
+  background: #ffdfb5;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.tools {
+  justify-content: space-between;
+  font-size: 13px;
+  color: #51645b;
+  flex-wrap: wrap;
+}
+.tools div {
+  background: #e1e7df;
+  border-radius: 10px;
+  gap: 0;
+  padding: 2px;
+}
+.tools div button,
+.tools nav button {
+  min-height: 37px;
+}
+.tools b {
+  background: #e5e9e3;
+}
+.tools [aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 3px #1539262e;
+  color: #154934;
+}
+.root .late {
+  color: #bc301b;
+}
+.late b {
+  background: #ffe5dd;
+}
+.list {
+  border: 1px solid #cad6cc;
+  border-radius: 13px;
+  overflow: hidden;
+  background: white;
+  margin: 10px 0;
+}
+.head,
+.list article {
+  display: grid;
+  grid-template-columns: 30fr 17fr 14fr 24fr 132px;
+  gap: 14px;
+  padding: 9px 16px;
+  align-items: center;
+}
+.head {
+  font-weight: bold;
+  font-size: 12px;
+  background: #e4ebe4;
+  color: #42564c;
+  min-height: 40px;
+}
+.head span:nth-child(3),
+.head span:last-child,
+.list article > strong {
+  text-align: right;
+}
+.list article {
+  border-top: 1px solid #d4dfd5;
+  min-height: 64px;
+  overflow-wrap: anywhere;
+}
+.list article:nth-of-type(even) {
+  background: #f7f9f7;
+}
+.person a,
+.list .task {
+  display: block;
+  text-align: left;
+  padding: 0;
+  min-width: 0;
+}
+.person a span,
+.task strong,
+.root small {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  color: #52685d;
+  margin-top: 3px;
+}
+.person strong {
+  font-size: 15px;
+}
+.person small {
+  display: inline;
+  font-size: 11px;
+  margin-left: 4px;
+}
+.person button {
+  padding: 6px;
+  min-height: 30px;
+  background: #fff0d9;
+  color: #9b520f;
+}
+.list .stage {
+  justify-self: start;
+  min-height: 30px;
+  padding: 6px 9px;
+  background: #e8ede8;
+  font-size: 13px;
+}
+.list [data-stage="new"],
+.actions .unread {
+  background: #e4efff;
+  color: #155bb2;
+}
+.list [data-stage="in_progress"] {
+  background: #ffefd9;
+  color: #995410;
+}
+.list [data-stage="qualified"] {
+  background: #eee9fc;
+  color: #625297;
+}
+.list [data-stage="proposal_sent"],
+.list [data-stage="won"] {
+  background: #dff2ec;
+  color: #17675d;
+}
+.list .task {
+  color: #426957;
+}
+.task strong {
+  font-size: 14px;
+  color: #20312b;
+  font-weight: 500;
+  margin: 0;
+}
+.actions {
+  justify-content: flex-end;
+  gap: 0;
+}
+.actions button,
+.actions a {
+  padding: 6px;
+  min-width: 38px;
+  gap: 4px;
+}
+.root dialog {
+  margin: auto;
+  padding: 20px;
+  border-radius: 16px;
+  width: min(420px, 95vw);
+  max-height: 90dvh;
+  overflow: auto;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.root dialog::backdrop {
+  background: #122d2499;
+}
+.root fieldset,
+.root form,
+.root dialog section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.root dialog section {
+  padding: 10px;
+  border: 1px solid #dde4de;
+  border-radius: 9px;
+}
+.root dialog label > *:not([type="checkbox"]) {
+  width: 100%;
+  display: block;
+  margin-top: 4px;
+}
+.root p {
+  padding: 12px;
+  white-space: pre-wrap;
+}
+@media (max-width: 1050px) {
+  .head,
+  .list article {
+    grid-template-columns: 27fr 17fr 14fr 22fr 122px;
+    gap: 8px;
+    padding: 9px;
+  }
+}
+@media (max-width: 850px) {
+  .root {
+    background: #e9ede8;
+    font-size: 13px;
+  }
+  .root header div {
+    height: 42px;
+  }
+  .root header,
+  .line,
+  .tools {
+    margin-bottom: 6px;
+  }
+  .root h1 {
+    font-size: 23px;
+  }
+  .tools,
+  .tools nav,
+  .tools div {
+    display: flex;
+    gap: 2px;
+    width: 100%;
+    font-size: 12px;
+  }
+  .tools button {
+    flex: 1;
+    padding: 0 2px;
+    gap: 0;
+  }
+  .tools nav button {
+    flex-direction: column-reverse;
+    min-height: 46px;
+  }
+  .tools b {
+    font-size: 14px;
+  }
+  .list {
+    background: none;
+    border: 0;
+    overflow: visible;
+  }
+  .head {
+    display: none;
+  }
+  .list article,
+  .list article:nth-of-type(even) {
+    background: white;
+    border-radius: 14px;
+    border: 1px solid #cad6cc;
+    box-shadow: 0 2px 3px #1937290f;
+    padding: 12px;
+    margin-bottom: 10px;
+    grid-template-columns: minmax(0, 1fr) 40%;
+    grid-template-areas: "who stage" "who money" "task actions";
+    gap: 3px 6px;
+  }
+  .person {
+    grid-area: who;
+    min-width: 0;
+    gap: 3px;
+  }
+  .person a span {
+    font-size: 12px;
+  }
+  .list .stage {
+    grid-area: stage;
+    font-size: 12px;
+    justify-self: end;
+    padding: 4px;
+    background: transparent;
+    text-align: right;
+  }
+  .list article > strong {
+    grid-area: money;
+  }
+  .list .task {
+    grid-area: task;
+    position: relative;
+    min-height: 48px;
+  }
+  .task strong,
+  .task small {
+    font-size: 12px;
+  }
+  .actions {
+    grid-area: actions;
+    min-height: 48px;
+  }
+  .actions button,
+  .actions a {
+    min-width: 34px;
+    padding: 4px;
+  }
+  .list .task,
+  .actions {
+    border-top: 1px solid #dce5dc;
+    border-radius: 0;
+    margin-top: 5px;
+    padding-top: 5px;
+  }
+  .root dialog input,
+  .root dialog textarea,
+  .root dialog select,
+  .root .search input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .list article,
+  .list article:nth-of-type(even) {
+    grid-template-columns: minmax(0, 1fr) 116px;
+    padding: 9px;
+  }
+  .person strong {
+    font-size: 13px;
+  }
+  .tools {
+    font-size: 11px;
+  }
+  .tools nav button {
+    font-size: 11px;
+  }
+  .root .primary {
+    padding: 7px;
+  }
+  .line {
+    gap: 4px;
+  }
+}
