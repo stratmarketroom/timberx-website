@@ -752,10 +752,13 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const saved = firstValue(rawSearchParams.saved);
   const archive = firstValue(rawSearchParams.archive) === "archived" ? "archived" : "active";
   const view = archive === "active" && firstValue(rawSearchParams.view) === "kanban" ? "kanban" : "list";
-  if (process.env.TIMBERX_CRM_SIMPLE_LIST === "1" && cardIsDefault() && adminRole &&
-      (!firstValue(rawSearchParams.view) || view==="kanban") &&
-      ![status, priority, channel, direction, clientType, relationshipStatus, q].some(Boolean) &&
-      await workEnabled() && await pilotChatEnabled()) {
+  const simpleListAvailable =
+    process.env.TIMBERX_CRM_SIMPLE_LIST === "1" &&
+    cardIsDefault() && adminRole &&
+    await workEnabled() && await pilotChatEnabled();
+  if (simpleListAvailable && adminRole &&
+      (!firstValue(rawSearchParams.view) || view === "kanban") &&
+      ![status, priority, channel, direction, clientType, relationshipStatus, q].some(Boolean)) {
     const snapshot = await listSnapshot(archive==="archived").catch(() => null);
     if (!snapshot) return <main className="p-8">Не вдалося завантажити список. <a className="underline" href={archive==="archived"?"?view=list&archive=archived":"?view=list"}>Відкрити попередній список</a></main>;
     return <LeadList key={archive+view} archived={archive==="archived"} initialBoard={view==="kanban"}
@@ -793,6 +796,15 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   return (
     <main className="min-h-screen bg-[#F6F1EA] px-4 py-6 text-[#25201A] md:px-6 lg:px-8">
       <div className="mx-auto max-w-[96rem]">
+        {simpleListAvailable && (
+          <Link
+            href={archive === "archived" ? "/admin/leads/?archive=archived" : "/admin/leads/"}
+            prefetch={false}
+            className="mb-4 inline-flex min-h-11 items-center rounded-[9px] bg-[#1B302A] px-4 py-2 font-semibold text-white hover:bg-[#305348] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#305348]"
+          >
+            ← До нового списку
+          </Link>
+        )}
         <header className="flex flex-col gap-4 border-b border-[#E1D7C8] pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#F2994A]">
