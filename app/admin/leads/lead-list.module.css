@@ -158,7 +158,7 @@
 .head,
 .list article {
   display: grid;
-  grid-template-columns: 30fr 17fr 14fr 24fr 132px;
+  grid-template-columns: 28fr 104px 16fr 13fr 22fr 132px;
   gap: 14px;
   padding: 9px 16px;
   align-items: center;
@@ -170,7 +170,7 @@
   color: #42564c;
   min-height: 40px;
 }
-.head span:nth-child(3),
+.head span:nth-child(4),
 .head span:last-child,
 .list article > strong {
   text-align: right;
@@ -294,7 +294,7 @@
 @media (max-width: 1050px) {
   .head,
   .list article {
-    grid-template-columns: 27fr 17fr 14fr 22fr 122px;
+    grid-template-columns: 24fr 89px 16fr 14fr 20fr 122px;
     gap: 8px;
     padding: 9px;
   }
@@ -352,7 +352,7 @@
     padding: 12px;
     margin-bottom: 10px;
     grid-template-columns: minmax(0, 1fr) 40%;
-    grid-template-areas: "who stage" "who money" "task actions";
+    grid-template-areas: "who stage" "who heat" "who money" "task actions";
     gap: 3px 6px;
   }
   .person {
@@ -450,7 +450,7 @@
 .list .board article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 120px;
-  grid-template-areas: "who stage" "who money" "task actions";
+  grid-template-areas: "who stage" "who heat" "who money" "task actions";
   border-radius: 12px;
   margin-bottom: 9px;
   padding: 12px;
@@ -513,8 +513,51 @@
   display: block;
   margin-bottom: 8px;
 }
-.person a span.hot {
-  display: inline;
-  margin-left: 5px;
-  color: #ce4c20;
+.list .temperature {
+  justify-self: start;
+  min-height: 32px;
+  padding: 5px 9px;
+  gap: 6px;
+  border-radius: 16px;
+  font-size: 13px;
+  color: #47574d;
+  background: #e8ede8;
+}
+.temperature::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.list [data-priority="hot"] {
+  color: #ab321c;
+  background: #ffe6de;
+}
+.list [data-priority="warm"] {
+  color: #815000;
+  background: #ffefc9;
+}
+.list [data-priority="cold"] {
+  color: #215e94;
+  background: #e2f1ff;
+}
+.list .temperature:enabled:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.list .temperature:disabled {opacity:1}
+.list .board .temperature {
+  grid-area: heat;
+  justify-self: end;
+}
+@media (max-width: 1050px) {
+  .list .temperature {padding: 4px 7px;font-size:12px}
+}
+@media (max-width: 850px) {
+  .list .temperature {
+    grid-area: heat;
+    justify-self: end;
+    min-height: 28px;
+  }
 }

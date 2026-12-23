@@ -382,15 +382,6 @@ export function LeadList({
         <div className={s.person}>
           <Link prefetch={false} onNavigate={remember} href={url(l)}>
             <strong>{l.name}</strong>
-            {l.priority === "hot" && (
-              <span
-                className={s.hot}
-                title="Гаряча заявка"
-                aria-label="Гаряча заявка"
-              >
-                ●
-              </span>
-            )}{" "}
             <small>{l.code}</small>
             <span>
               {l.project} ·{" "}
@@ -407,6 +398,16 @@ export function LeadList({
             </button>
           )}
         </div>
+        <button
+          className={s.temperature}
+          data-priority={l.priority}
+          aria-label={`Стан заявки ${l.code} · ${labels.priority[l.priority] || "Не вказано"}`}
+          title={archived ? "Пріоритет заявки" : "Змінити пріоритет заявки"}
+          disabled={archived}
+          onClick={() => open("priority", source)}
+        >
+          {labels.priority[l.priority] || "Не вказано"}
+        </button>
         <button
           className={s.stage}
           disabled={archived}
@@ -617,6 +618,7 @@ export function LeadList({
         <section className={s.list}>
           <div hidden={board} className={board ? undefined : s.head}>
             <span>Клієнт / проєкт</span>
+            <span>Стан</span>
             <span>Етап</span>
             <span>Сума</span>
             <span>Завдання</span>
