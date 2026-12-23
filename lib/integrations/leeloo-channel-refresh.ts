@@ -73,20 +73,39 @@ async function register(
 export async function resolveChatTargets(clientId: string) {
   const rows = await selectSupabaseRows({
     table,
-    select: "account_id,person_id",
+    select: "account_id,person_id,channel_type",
     filters: { client_id: clientId },
     order: "is_primary.desc,updated_at.desc,account_id.asc",
   });
   const targets = new Map<string, Target>();
   const people = new Map<string, Set<string>>();
-  let incomplete = false;
+  const kinds = new Map<string, string>();
+  const issues: Record<string, number> = {};
+  const issue = (reason: string) => {
+    issues[reason] = (issues[reason] ?? 0) + 1;
+  };
+  let disconnectedCount = 0;
   for (const row of rows) {
     const accountId = text(row.account_id),
       personId = text(row.person_id);
     if (!accountId || !personId) {
-      incomplete = true;
+      issue("invalid_link");
       continue;
     }
+    const type = text(row.channel_type).toLowerCase();
+    kinds.set(
+      accountId,
+      [
+        "telegram",
+        "viber",
+        "whatsapp",
+        "sendgrid",
+        "email",
+        "mandrill",
+      ].includes(type)
+        ? type
+        : "other",
+    );
     if (!people.has(personId)) people.set(personId, new Set());
     people.get(personId)!.add(accountId);
   }
@@ -100,11 +119,11 @@ export async function resolveChatTargets(clientId: string) {
         const candidate = await getLeelooPersonByAccountId(id);
         if (candidate.id !== personId) {
           invalid.add(id);
-          incomplete = true;
+          issue("owner_mismatch");
           continue;
         }
         if (!candidate.accounts?.some((a) => a.account_id === id)) {
-          incomplete = true;
+          issue("seed_missing");
           invalid.add(id);
           continue;
         }
@@ -114,24 +133,30 @@ export async function resolveChatTargets(clientId: string) {
         continue;
       }
     }
-    if (!profile?.accounts?.length) incomplete = true;
+    if (!profile?.accounts?.length) issue("profile_unavailable");
     const accounts = profile?.accounts || [];
     for (const accountId of ids) {
       if (invalid.has(accountId)) continue;
       const account = accounts.find((a) => a.account_id === accountId);
-      if (account && disconnected(account)) continue;
+      if (account && disconnected(account)) {
+        disconnectedCount++;
+        continue;
+      }
       if (accounts.length && !account) {
         // A partial profile must not suppress a separately linked email account.
         try {
           const owner = await getLeelooPersonByAccountId(accountId);
           const match = owner.accounts?.find((a) => a.account_id === accountId);
           if (owner.id !== personId || !match) {
-            incomplete = true;
+            issue("unconfirmed_link");
             continue;
           }
-          if (disconnected(match)) continue;
+          if (disconnected(match)) {
+            disconnectedCount++;
+            continue;
+          }
         } catch {
-          incomplete = true;
+          issue("lookup_failed");
           continue;
         }
       }
@@ -149,13 +174,21 @@ export async function resolveChatTargets(clientId: string) {
       )
         continue;
       try {
-        if (await register(clientId, personId, accountId, kind))
+        if (await register(clientId, personId, accountId, kind)) {
+          kinds.set(accountId, kind);
           targets.set(accountId, { personId, accountId });
-        else incomplete = true;
+        } else issue("registration_rejected");
       } catch {
-        incomplete = true;
+        issue("registration_failed");
       }
     }
   }
-  return { targets: [...targets.values()], incomplete, linked: rows.length };
+  return {
+    targets: [...targets.values()],
+    incomplete: Object.keys(issues).length > 0,
+    linked: rows.length,
+    kinds,
+    issues,
+    disconnectedCount,
+  };
 }

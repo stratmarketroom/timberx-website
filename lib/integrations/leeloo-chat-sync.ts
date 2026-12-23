@@ -64,11 +64,37 @@ function getMessageText(message: LeelooChatMessage) {
   return JSON.stringify(message.text).slice(0, 20000);
 }
 
+// This structure is logged. Never attach upstream payloads, identifiers or raw errors.
+type ChannelCheck = {
+  kind: string;
+  stage: "history" | "normalize" | "upsert" | "timestamp" | "complete";
+  expected?: number;
+  received?: number;
+  unique?: number;
+  persisted: number;
+  short?: boolean;
+};
+function attachmentFailure(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  if (message.startsWith("Leeloo attachment download failed:"))
+    return "download";
+  if (message.startsWith("Leeloo attachment storage upload failed:"))
+    return "storage";
+  if (message === "Unsupported Leeloo attachment URL") return "unsupported_url";
+  if (
+    message === "Leeloo attachment is too large" ||
+    message === "Leeloo attachment has invalid size"
+  )
+    return "size";
+  return "import_failed";
+}
 export async function syncLeelooChatHistory({
   clientId,
   accountId,
   personId,
+  check,
 }: {
+  check?: ChannelCheck;
   clientId: string;
   accountId: string;
   personId: string;
@@ -86,11 +112,18 @@ export async function syncLeelooChatHistory({
     totalCount = result.totalCount;
     allMessages.push(...result.messages);
 
+    if (check) {
+      check.expected = Number.isSafeInteger(totalCount)
+        ? totalCount
+        : undefined;
+      check.received = allMessages.length;
+    }
     if (result.messages.length < pageSize || allMessages.length >= totalCount) {
       break;
     }
   }
 
+  if (check) check.stage = "normalize";
   const syncedAt = new Date().toISOString();
   // Pages may overlap when new messages arrive during pagination.
   const unique = new Map<string, LeelooChatMessage>();
@@ -121,14 +154,21 @@ export async function syncLeelooChatHistory({
     };
   });
 
+  if (check) {
+    check.unique = rows.length;
+    check.short = totalCount > rows.length;
+    check.stage = "upsert";
+  }
   for (let index = 0; index < rows.length; index += pageSize) {
-    await upsertSupabaseRows({
+    const saved = await upsertSupabaseRows({
       table: "leeloo_chat_messages",
       payload: rows.slice(index, index + pageSize),
       onConflict: "account_id,external_message_id",
     });
+    if (check) check.persisted += saved.length;
   }
 
+  if (check) check.stage = "timestamp";
   await updateSupabaseRows({
     table: "leeloo_communication_channels",
     filters: {
@@ -139,6 +179,7 @@ export async function syncLeelooChatHistory({
     payload: { last_synced_at: syncedAt },
   });
 
+  if (check) check.stage = "complete";
   return {
     synced: rows.length,
     totalCount,
@@ -162,7 +203,22 @@ export async function syncAdminLeadChatHistory(publicId: string) {
   }
 
   if (process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1") {
-    const { targets, incomplete, linked } = await resolveChatTargets(clientId);
+    const { targets, incomplete, linked, kinds, issues, disconnectedCount } =
+      await resolveChatTargets(clientId).catch((error) => {
+        console.warn(
+          JSON.stringify({
+            event: "leeloo_refresh",
+            outcome: "resolution_failed",
+          }),
+        );
+        throw error;
+      });
+    const channels: ChannelCheck[] = targets.map((t) => ({
+      kind: kinds.get(t.accountId) ?? "other",
+      stage: "history",
+      persisted: 0,
+    }));
+    let attachmentStatus = "skipped";
     let next = 0,
       synced = 0,
       totalCount = 0,
@@ -175,11 +231,13 @@ export async function syncAdminLeadChatHistory(publicId: string) {
     // Keep requests bounded. A failure on one channel must not cancel the others.
     async function worker() {
       while (next < targets.length) {
+        const check = channels[next];
         const target = targets[next++];
         try {
           const result = await syncLeelooChatHistory({
             clientId: clientId!,
             ...target,
+            check,
           });
           synced += result.synced;
           totalCount += result.totalCount;
@@ -198,10 +256,36 @@ export async function syncAdminLeadChatHistory(publicId: string) {
       try {
         importedAttachments = (await syncLeelooClientAttachments(clientId))
           .imported;
-      } catch {
+        attachmentStatus = "complete";
+      } catch (error) {
+        attachmentStatus = attachmentFailure(error);
         attachmentError = true;
       }
     }
+    const warning: "chat_partial" | "chat_unavailable" | undefined = !linked
+      ? undefined
+      : !completed
+        ? "chat_unavailable"
+        : failed || incomplete || truncated || attachmentError
+          ? "chat_partial"
+          : undefined;
+    const report = JSON.stringify({
+      event: "leeloo_refresh",
+      outcome: warning ?? (completed ? "complete" : "empty"),
+      linked,
+      disconnectedCount,
+      issues,
+      channels,
+      completed,
+      failed,
+      attachments: {
+        status: attachmentStatus,
+        imported: attachmentError ? undefined : importedAttachments,
+      },
+    });
+    if (warning || channels.some((c) => c.persisted !== c.unique))
+      console.warn(report);
+    else console.info(report);
     return {
       synced,
       totalCount,
@@ -210,13 +294,7 @@ export async function syncAdminLeadChatHistory(publicId: string) {
       importedAttachments,
       failed,
       completed,
-      warning: !linked
-        ? undefined
-        : !completed
-          ? "chat_unavailable"
-          : failed || incomplete || truncated || attachmentError
-            ? "chat_partial"
-            : undefined,
+      warning,
     };
   }
 

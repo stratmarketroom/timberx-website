@@ -3,6 +3,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import crypto from "node:crypto";
 import ts from "typescript";
+const logs = [];
+const capture = (line) => {
+  assert.doesNotMatch(
+    line,
+    /private-marker|TX-1008|keep|demo|conn-|account_id|person_id|client_id/,
+  );
+  logs.push(JSON.parse(line));
+};
+let attachmentFails = false,
+  expectedCount = 1,
+  writeFails = false;
 const env = {
   TIMBERX_CRM_MULTI_CHANNEL_SYNC: "1",
   LEELOO_API_TOKEN: "offline",
@@ -27,6 +38,7 @@ function load(name) {
   const exports = {};
   vm.runInNewContext(code, {
     exports,
+    console: { info: capture, warn: capture },
     Error,
     process: { env },
     URL,
@@ -42,6 +54,7 @@ function load(name) {
 }
 const row = (account_id, person_id = "08", client_id = "client") => ({
   client_id,
+  channel_type: account_id === "tg" ? "telegram" : "private-marker",
   account_id,
   person_id,
 });
@@ -81,14 +94,14 @@ async function fakeFetch(raw, init) {
     });
   }
   history.push(id);
-  if (broken.has(id)) throw Error("test failure");
+  if (broken.has(id)) throw Error("private-marker");
   return Response.json({
     status: 1,
     data: [
       { id: "1", text: "demo" },
       { id: "1", text: "demo" },
     ],
-    meta: { totalCount: 1 },
+    meta: { totalCount: expectedCount },
   });
 }
 map.set("@/lib/lead-system/supabase-rest", {
@@ -113,12 +126,14 @@ map.set("@/lib/lead-system/supabase-rest", {
   upsertSupabaseRows: async ({ table, payload, onConflict }) => {
     assert.equal(table, "leeloo_chat_messages");
     assert.equal(onConflict, "account_id,external_message_id");
+    if (writeFails) throw Error("private-marker");
     assert.equal(payload.length, 1);
     for (const r of payload) {
       assert(!("lead_id" in r));
       const k = r.account_id + ":" + r.external_message_id;
       messages.set(k, { ...messages.get(k), ...r });
     }
+    return payload;
   },
   updateSupabaseRows: async ({ filters }) => {
     assert.equal(filters.client_id, "client");
@@ -128,6 +143,8 @@ map.set("@/lib/lead-system/supabase-rest", {
 map.set("./leeloo-attachments", {
   syncLeelooClientAttachments: async () => {
     attachments++;
+    if (attachmentFails)
+      throw Error("Leeloo attachment download failed: 403 private-marker");
     return { imported: 1 };
   },
 });
@@ -145,6 +162,35 @@ async function run(expected, warning) {
 }
 await run(["tg", "em"]);
 assert.equal(added.length, 0);
+assert.deepEqual(logs.at(-1).channels[0], {
+  kind: "telegram",
+  stage: "complete",
+  expected: 1,
+  received: 2,
+  unique: 1,
+  persisted: 1,
+  short: false,
+});
+assert.equal(logs.at(-1).channels[1].kind, "other");
+attachmentFails = true;
+await run(["tg", "em"], "chat_partial");
+assert.equal(logs.at(-1).attachments.status, "download");
+attachmentFails = false;
+expectedCount = 3;
+await run(["tg", "em"], "chat_partial");
+assert(logs.at(-1).channels.every((c) => c.short));
+expectedCount = 1;
+writeFails = true;
+await runWithFailedWrites();
+async function runWithFailedWrites() {
+  const r = await api.syncAdminLeadChatHistory("TX-1008");
+  assert.equal(r.warning, "chat_unavailable");
+  assert(logs.at(-1).channels.every((c) => c.stage === "upsert"));
+}
+writeFails = false;
+console.log(
+  "PASS private diagnostics, duplicates, partial history, attachments and write failures",
+);
 partial = true;
 await run(["tg", "em"]);
 partial = false;
@@ -163,11 +209,16 @@ console.log(
 );
 broken.add("wa");
 await run(["tg", "em", "vb", "wa"], "chat_partial");
+assert.equal(
+  logs.at(-1).channels.filter((c) => c.stage === "history").length,
+  1,
+);
 broken = new Set(["tg", "em", "vb", "wa"]);
 await run([...broken], "chat_unavailable");
 broken.clear();
 offline = true;
 await run(["tg", "em", "vb", "wa"], "chat_partial");
+assert.equal(logs.at(-1).issues.profile_unavailable, 1);
 offline = false;
 rows.push(row("foreign", "99", "other"));
 profile.push(acc("foreign", "WhatsApp"), acc("wrong", "Viber"));
