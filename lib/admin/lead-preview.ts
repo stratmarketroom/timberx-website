@@ -110,6 +110,7 @@ const eventLabels: Record<string, string> = {
   file_deleted: "Видалено файл",
   file_share_created: "Створено посилання",
   file_share_revoked: "Відкликано посилання",
+  leeloo_chat_linked: "Прив’язано чат Leeloo",
   leeloo_deal_synced: "Синхронізація угоди",
 };
 const kinds: Record<string, string> = {

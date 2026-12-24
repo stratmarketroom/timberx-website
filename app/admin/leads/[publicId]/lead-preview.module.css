@@ -692,3 +692,38 @@
 }
 .noteComposer button:disabled { opacity: .55; cursor: default; }
 .noteComposer [role="alert"] { color: #982818; }
+
+.linkChat {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.linkChat input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid #cfc7bc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.linkChat button {
+  justify-self: start;
+  border: 1px solid #d6cfbf;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #27523d;
+}
+.linkChat div button:first-child {
+  background: #27523d;
+  color: white;
+}
+.linkChat button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.linkChat p {
+  margin-bottom: 8px;
+}

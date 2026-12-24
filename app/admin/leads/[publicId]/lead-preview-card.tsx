@@ -1,4 +1,5 @@
 "use client";
+import { LinkChat } from "./link-chat";
 import { Editor } from "./card-editor";
 
 import { WorkPanel, PinAction, NoteComposer } from "./work-panel";
@@ -273,6 +274,9 @@ function Contacts({ card }: { card: LeadPreview }) {
         </Pair>
       ))}
       {!card.accounts.length && <small>Немає прив’язаних каналів.</small>}
+      {card.edit && !card.archived && card.chat?.canMark && card.chat.canSync && (
+        <LinkChat key={card.code + card.edit.clientId} code={card.code} client={card.edit.clientId} name={card.name} />
+      )}
     </>
   );
 }
