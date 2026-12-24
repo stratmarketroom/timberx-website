@@ -67,6 +67,7 @@ const acc = (account_id, from, connection_status = "connected") => ({
 let rows = [row("tg"), row("em")],
   profile = [acc("tg", "Telegram"), acc("em", "Sendgrid")];
 let partial = false;
+let quizFields = [];
 let history = [],
   attachments = 0,
   broken = new Set(),
@@ -87,6 +88,8 @@ async function fakeFetch(raw, init) {
       status: 1,
       data: {
         id: mismatched.has(id) ? "wrong" : "08",
+        custom_fields: quizFields,
+        email: "offline@example.test",
         accounts: partial
           ? profile.filter((a) => a.account_id === id)
           : profile,
@@ -259,8 +262,12 @@ profile = [
 const match = (row, filters) =>
   Object.entries(filters).every(([k, v]) => row[k] === v);
 map.set("@/lib/lead-system/supabase-rest", {
-  selectSupabaseRows: async ({ table, filters }) =>
-    tables[table].filter((r) => match(r, filters)),
+  selectSupabaseRows: async ({ table, filters, order, limit }) => {
+    const matches = tables[table].filter((r) => match(r, filters));
+    if (table !== "leads") return matches;
+    assert.equal(order, "archived_at.asc.nullsfirst");
+    return matches.sort((a,b) => Number(!!a.archived_at) - Number(!!b.archived_at)).slice(0,limit);
+  },
   insertSupabaseRow: async ({ table, payload }) => {
     if (
       table === "integration_webhook_events" &&
@@ -311,7 +318,9 @@ assert.deepEqual(
   ["tg"],
 );
 assert.equal(tables.leads.length, 1);
-await assert.rejects(receive("vb", "TX-0998"));
+await assert.rejects(hook.syncLeelooWebhookEvent({
+  type: "SUBSCRIBE", data: {account_id:"vb", crm_lead_id:"TX-0998"},
+}), /different clients/);
 assert.equal(tables.integration_webhook_events.at(-1).status, "failed");
 const mapped = tables.leeloo_communication_channels.length;
 await assert.rejects(
@@ -320,10 +329,81 @@ await assert.rejects(
 );
 assert.equal(tables.leeloo_communication_channels.length, mapped);
 assert.equal(tables.leads.length, 1);
-tables.leads[0].status = "won";
-await receive("wa", "ще одна заявка");
-assert.equal(tables.leads[1].initial_channel, "whatsapp");
-assert.equal(tables.leads[0].status, "won");
+const original = tables.leads[0];
+const archived = { ...original, archived_at: "2026-12-01T10:00:00Z" };
+const archiveRows = Array.from({length:25}, (_,i) => ({...archived, id:"archived-"+i}));
+quizFields = [{ name:"crm_lead_id", value:"TX-1008" }];
+for (const mode of ["0","1"]) {
+  env.TIMBERX_QUIZ_CONFIRM = mode;
+  for (const account of ["tg","em"]) {
+    for (const status of ["new","won","lost","spam","no_response","proposal_sent","qualified","in_progress"]) {
+      const current = {...original, status, archived_at:null};
+      for (const [scenario, leads, target] of [
+        ["one", [...archiveRows,current], "one"],
+        ["two", [...archiveRows,current,{...current,id:"second"}], null],
+        ["archived", [{...archived,status}], null],
+      ]) {
+        tables.leads = leads;
+        const before = structuredClone(leads);
+        const result = await receive(account, "Дякую TX-1008 "+[mode,status,scenario].join("-"));
+        assert.equal(result.leadId,target);
+        assert.equal(result.clientId,"client");
+        assert.equal(synced.at(-1),account);
+        assert.deepEqual(tables.leads,before);
+      }
+    }
+  }
+}
+tables.leads = [];
+await receive("wa", "перше звернення");
+assert.equal(tables.leads.length,1);
+assert.equal(tables.leads[0].initial_channel, "whatsapp");
+tables.leads = [{...original,status:"won"}];
+console.log("PASS 96 archive/status scenarios, client history, first message and stale codes");
 console.log(
   "PASS incoming events, correct source, single client, primary untouched, duplicates, conflict held for review",
 );
+
+env.TIMBERX_QUIZ_CONFIRM = "1";
+env.TIMBERX_CRM_SEQUENCE = "1";
+const ticket = crypto.randomUUID();
+const tgTicket = crypto.randomUUID();
+quizFields = [{ name: "crm_lead_id", value: "TX-0998" }];
+let calls = 0;
+map.get("@/lib/lead-system/supabase-rest").intakeRpc = async (name, args) => {
+  assert.equal(name, "tx_confirm");
+  assert.equal(args.p_ticket, args.p_account === "em" ? ticket : tgTicket);
+  assert.equal(args.p_channel, args.p_account === "em" ? "email" : "telegram");
+  assert.equal(args.p_email, args.p_account === "em" ? "offline@example.test" : null);
+  calls++;
+  return "TX-2151";
+};
+map.get("@/lib/lead-system/leads").findLeadByPublicId = async code => {
+  assert.equal(code, "TX-2151");
+  return { clientId: "client", id: "fresh", publicId: code };
+};
+const subscribe = data => hook.syncLeelooWebhookEvent({
+  type: "SUBSCRIBE", data: { account_id: "em", ...data },
+});
+const event = {
+  leadgentool_name: "Ферми МЗП_Месенджер", leadgentool_id: "truss-id",
+  account_name: "TX-1008", person_id: "08", connection_id: "conn-em",
+  utm_marks: { utm_content: "roof_" + ticket, utm_source: "test" },
+};
+assert.equal((await subscribe(event)).leadId, "fresh");
+assert.equal(tables.lead_events.at(-1).lead_id, "fresh");
+assert.equal((await subscribe(event)).duplicate, true);
+await assert.rejects(subscribe({...event, email: "other@example.test"}), /Conflicting quiz address/);
+await assert.rejects(subscribe({...event, person_id:"foreign"}), /Unconfirmed quiz channel/);
+await assert.rejects(subscribe({...event, connection_id:"foreign"}), /Unconfirmed quiz channel/);
+for (const utm_marks of [null, {}, {utm_content:"estimate_quiz_success"}, {utm_content:"roof_bad"}]) {
+  await assert.rejects(subscribe({...event, utm_marks}), /mismatched truss ticket/);
+  assert.equal(tables.integration_webhook_events.at(-1).status, "failed");
+}
+env.TIMBERX_TRUSS_LGT_ID = "truss-id";
+await assert.rejects(subscribe({...event, leadgentool_id:"other"}), /mismatched truss ticket/);
+assert.equal(calls, 1);
+assert.equal((await subscribe({...event,account_id:"tg",connection_id:"conn-tg",utm_marks:{utm_content:"roof_"+tgTicket}})).leadId, "fresh");
+assert.equal(calls, 2);
+assert.equal(tables.leads[0].status, "won");
+console.log("PASS SUBSCRIBE UTM for email and Telegram, old TX ignored, invalid binding and duplicate held");

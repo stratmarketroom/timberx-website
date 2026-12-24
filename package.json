@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "utm": "node scripts/generate-utm-links.mjs"
+    "utm": "node scripts/generate-utm-links.mjs",
+    "test:quiz": "node scripts/crm/quiz-route.test.mjs && node scripts/crm/multi-channel.test.mjs && node scripts/crm/quiz-intake.test.mjs && node scripts/crm/quiz-local.test.mjs"
   },
   "dependencies": {
     "next": "16.5.1",
@@ -16,6 +17,7 @@
     "tus-js-client": "^4.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^20",
     "@types/react": "^19",

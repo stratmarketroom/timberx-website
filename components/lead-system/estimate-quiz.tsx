@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl,
+  trussDirection,
+  trussEntryUrl,
   getLeadAttribution,
   resolveLeelooSiteEntryUrl,
 } from "@/lib/lead-system/attribution";
@@ -100,8 +102,11 @@ export function EstimateQuiz({
 }: EstimateQuizContext) {
   const pathname = usePathname();
   const isProjectEstimate = Boolean(projectTitle);
+  const pilot = process.env.NEXT_PUBLIC_TRUSS_PILOT === "1" && !isProjectEstimate;
+  const retry = useRef<{ body: string; id: string } | null>(null);
   const [productInterest, setProductInterest] = useState(
-    normalizeProductDirection(initialProductInterest) ?? "",
+    normalizeProductDirection(initialProductInterest) ??
+      (pilot && pathname.replace(/\/$/, "") === "/derevyani-fermy-mzp" ? trussDirection : ""),
   );
   const [scale, setScale] = useState(
     isProjectEstimate ? projectQuantityOptions[0] : scaleOptions[0],
@@ -115,6 +120,7 @@ export function EstimateQuiz({
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [leadPublicId, setLeadPublicId] = useState("");
+  const isTruss = pilot && productInterest === trussDirection;
   const telegramHref = leelooEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -131,6 +137,29 @@ export function EstimateQuiz({
 
     try {
       const attribution = getLeadAttribution();
+      if (isTruss) {
+        const details = {
+          name, phone, hasConsent, productInterest, scale, location, timeline,
+          sourcePage: window.location.pathname, sourceCta, ...attribution,
+        };
+        const body = JSON.stringify(details);
+        if (retry.current?.body !== body) retry.current = { body, id: crypto.randomUUID() };
+        const response = await fetch("/api/leads/prepare", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...details, retryId: retry.current.id }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok || !result.ticket) {
+          throw new Error(result.error || "Не вдалося відкрити вибір каналу. Спробуйте ще раз.");
+        }
+        const url = buildLeelooEntryUrl({
+          sourceCta, productInterest, trussTicket: result.ticket, entryUrl: trussEntryUrl,
+        });
+        trackAnalyticsEvent("quiz_completed", { source_cta: sourceCta, product_interest: productInterest });
+        window.location.assign(url);
+        return;
+      }
       const response = await fetch("/api/leads", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -299,28 +328,30 @@ export function EstimateQuiz({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/56">
-            Телефон
+            Телефон{isTruss ? " (необов’язково)" : ""}
           </span>
           <input
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
-            required
+            required={!isTruss}
             placeholder="+380..."
             className="mt-3 h-12 w-full rounded-[10px] border border-white/12 bg-white/[0.055] px-4 text-sm font-semibold text-white outline-none transition placeholder:text-white/34 focus:border-[#F2994A]/58"
           />
         </label>
-        <label className="block">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/56">
-            Email (необов&apos;язково)
-          </span>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="office@example.com"
-            className="mt-3 h-12 w-full rounded-[10px] border border-white/12 bg-white/[0.055] px-4 text-sm font-semibold text-white outline-none transition placeholder:text-white/34 focus:border-[#F2994A]/58"
-          />
-        </label>
+        {!isTruss && (
+          <label className="block">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/56">
+              Email (необов&apos;язково)
+            </span>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="office@example.com"
+              className="mt-3 h-12 w-full rounded-[10px] border border-white/12 bg-white/[0.055] px-4 text-sm font-semibold text-white outline-none transition placeholder:text-white/34 focus:border-[#F2994A]/58"
+            />
+          </label>
+        )}
       </div>
 
       <label className="flex items-start gap-3 rounded-[10px] border border-white/12 bg-white/[0.04] p-4 text-sm leading-6 text-white/72">
@@ -348,7 +379,8 @@ export function EstimateQuiz({
         disabled={status === "submitting"}
         className="inline-flex min-h-12 w-full items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-4 text-base font-bold text-[#1B1D1F] transition hover:bg-[#de8232] disabled:cursor-not-allowed disabled:opacity-70"
       >
-        {status === "submitting" ? "Надсилаємо запит..." : "Надіслати запит"}
+        {isTruss ? (status === "submitting" ? "Відкриваємо форму…" : "Обрати канал зв’язку")
+          : (status === "submitting" ? "Надсилаємо запит..." : "Надіслати запит")}
       </button>
     </form>
   );

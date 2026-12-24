@@ -188,3 +188,24 @@ export async function deleteSupabaseRows({ table, filters }: SupabaseMutationOpt
     throw new Error(`Supabase delete failed: ${response.status} ${responseText}`);
   }
 }
+
+export async function intakeRpc(
+  name: "tx_next_number" | "tx_prepare" | "tx_confirm",
+  payload: Record<string, unknown> = {},
+) {
+  const { url } = getSupabaseConfig();
+  const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { ...getSupabaseHeaders(), "content-type": "application/json" },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`${name} failed (${response.status})`);
+  const result: unknown = await response.json();
+  if (name === "tx_prepare" && result === null) return null;
+  const pattern = name === "tx_prepare"
+    ? /^Q-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
+    : /^TX-\d+$/;
+  if (typeof result !== "string" || !pattern.test(result)) throw new Error("Invalid intake response");
+  return result;
+}

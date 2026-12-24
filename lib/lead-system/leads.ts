@@ -1,4 +1,4 @@
-import { insertSupabaseRow, selectSupabaseRows } from "./supabase-rest";
+import { intakeRpc, insertSupabaseRow, selectSupabaseRows } from "./supabase-rest";
 import { canonicalizeProductDirection } from "@/lib/product-catalog";
 
 export type LeadRequestInput = {
@@ -64,6 +64,11 @@ function createPublicId(prefix: "TX" | "TXC") {
 }
 
 export async function createLeadPublicId() {
+  if (process.env.TIMBERX_CRM_SEQUENCE === "1") {
+    const number = await intakeRpc("tx_next_number");
+    if (!number) throw new Error("Missing lead number");
+    return number;
+  }
   const rows = await selectSupabaseRows({
     table: "leads",
     select: "public_id",

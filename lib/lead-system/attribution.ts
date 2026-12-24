@@ -12,6 +12,9 @@ export type LeadAttribution = {
 
 const storageKey = "timberx_lead_attribution_v1";
 
+export const trussDirection = "Покрівельні ферми з МЗП";
+export const trussEntryUrl = "https://go.timberx.com.ua/893ihl";
+export const trussEmailEntryUrl = "https://go.timberx.com.ua/jhtnti";
 export const leelooSiteEntryUrl = "https://go.timberx.com.ua/jto6ee";
 export const frameHomesLeelooSiteEntryUrl = "https://go.timberx.com.ua/ag6c2b";
 export const emailProjectLeelooEntryUrl = "https://go.timberx.com.ua/f5zldy";
@@ -87,11 +90,13 @@ export function getLeadAttribution() {
 export function buildLeelooEntryUrl({
   sourceCta,
   leadPublicId,
+  trussTicket,
   productInterest,
   entryUrl,
 }: {
   sourceCta: string;
   leadPublicId?: string | null;
+  trussTicket?: string;
   productInterest?: string | null;
   entryUrl?: string;
 }) {
@@ -108,12 +113,17 @@ export function buildLeelooEntryUrl({
   const attribution = getLeadAttribution();
   const url = new URL(resolvedEntryUrl);
 
+  // The original ad content is already in quiz_attempts. Only change the outbound URL.
+  if (trussTicket !== undefined && (resolvedEntryUrl !== trussEntryUrl || leadPublicId ||
+      !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(trussTicket))) {
+    throw new Error("Некоректний код переходу до форми ферм.");
+  }
   const params = {
     utm_source: attribution?.utmSource ?? "timberx_site",
     utm_medium: attribution?.utmMedium ?? "website_messenger",
     utm_campaign: attribution?.utmCampaign,
     utm_term: attribution?.utmTerm,
-    utm_content: attribution?.utmContent ?? sourceCta,
+    utm_content: trussTicket ? `roof_${trussTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
     gclid: attribution?.gclid,
     fbclid: attribution?.fbclid,
     crm_lead_id: leadPublicId,

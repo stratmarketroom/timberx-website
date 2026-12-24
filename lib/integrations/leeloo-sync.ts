@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { createLeadPublicId, findLeadByPublicId } from "@/lib/lead-system/leads";
 import {
+  intakeRpc,
   insertSupabaseRow,
   selectSupabaseRows,
   updateSupabaseRows,
@@ -23,7 +24,6 @@ export type LeelooWebhookEvent = {
 };
 
 const supportedEventTypes = new Set(["INCOME_MESSAGE", "SUBSCRIBE"]);
-const openLeadStatuses = new Set(["new", "in_progress", "qualified", "proposal_sent"]);
 
 function cleanString(value: unknown, maxLength = 500) {
   if (typeof value !== "string") {
@@ -69,7 +69,62 @@ function getEventDedupeKey(type: string, data: LeelooWebhookData) {
     .digest("hex");
 }
 
+// A mutable person field may already describe another submission.
+function quizReference(fields: unknown) {
+  if (!Array.isArray(fields)) return null;
+  const values = fields.filter(f => f?.name === "crm_lead_id").map(f => f.value);
+  if (values.length > 1) throw new Error("Ambiguous quiz reference");
+  return cleanString(values[0]);
+}
+
+// Use only the SUBSCRIBE event's own UTM. A profile can still point to a closed lead.
+function trussTicket(type: string, data: LeelooWebhookData) {
+  if (type !== "SUBSCRIBE" || process.env.TIMBERX_QUIZ_CONFIRM !== "1") return null;
+  const marks = data.utm_marks;
+  const content = marks && typeof marks === "object" && "utm_content" in marks
+    ? marks.utm_content : null;
+  const expectedId = process.env.TIMBERX_TRUSS_LGT_ID?.trim();
+  const isTruss = expectedId ? data.leadgentool_id === expectedId
+    : data.leadgentool_name === "Ферми МЗП_Месенджер";
+  const match = typeof content === "string"
+    ? /^roof_([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.exec(content)
+    : null;
+  if (!isTruss && !match) return null;
+  if (!isTruss || !match) throw new Error("Missing or mismatched truss ticket");
+  return match[1];
+}
+
+async function confirmQuiz(ticket: string, data: LeelooWebhookData, person: LeelooPerson,
+  accountId: string, channel: string) {
+  const account = person.accounts?.find(a => a.account_id === accountId);
+  if ((data.person_id != null && data.person_id !== person.id) ||
+      (data.connection_id != null && data.connection_id !== account?.connection_id) ||
+      !account?.from || account.connection_status === "disconnected" || !person.id || process.env.TIMBERX_CRM_SEQUENCE !== "1" ||
+      process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC !== "1" ||
+      !["telegram", "email"].includes(channel)) throw new Error("Unconfirmed quiz channel");
+  const email = normalizeEmail(cleanString(person.email));
+  const eventEmail = normalizeEmail(cleanString(data.email));
+  if (channel === "email" && (!email || (eventEmail && eventEmail !== email))) {
+    throw new Error("Conflicting quiz address");
+  }
+  const code = await intakeRpc("tx_confirm", {
+    p_ticket: ticket, p_person: person.id, p_account: accountId,
+    p_channel: channel, p_connection: account.connection_id ?? null,
+    p_email: channel === "email" ? email : null,
+  });
+  const lead = code && await findLeadByPublicId(code);
+  if (!lead) throw new Error("Confirmed quiz missing");
+  return lead;
+}
+
 function getLeadPublicId(data: LeelooWebhookData, customFields: unknown) {
+  if (process.env.TIMBERX_QUIZ_CONFIRM === "1") {
+    // Legacy quiz links can still carry their TX reference on the person.
+    // Truss subscriptions have already passed the mandatory ticket check.
+    const reference = cleanString(data.crm_lead_id) ?? quizReference(data.custom_fields) ??
+      quizReference(customFields);
+    return reference && /^TX-[0-9]+$/.test(reference) ? reference : null;
+  }
   const serialized = JSON.stringify({ data, customFields });
   const matched = serialized.match(/[TТ][XХ]-[A-Z0-9]+/iu)?.[0];
 
@@ -220,11 +275,8 @@ async function resolveClient({
 }) {
   const phone = normalizePhone(cleanString(person.phone, 100) ?? cleanString(data.phone, 100));
   const email = normalizeEmail(cleanString(person.email, 200) ?? cleanString(data.email, 200));
-  const leadPublicId = getLeadPublicId(data, person.custom_fields);
-  const lead = leadPublicId ? await findLeadByPublicId(leadPublicId) : null;
   const username = incomingChannel(person, data, String(data.account_id)) === "telegram" ? getTelegramUsername(data) : null;
   const clientId =
-    lead?.clientId ??
     (phone ? await findClientByContact("phone", phone) : null) ??
     (email ? await findClientByContact("email", email) : null) ??
     (await findClientByTelegramUsername(username)) ??
@@ -245,31 +297,17 @@ async function resolveClient({
     isPrimary: !phone,
   });
 
-  return { clientId, lead };
+  return { clientId, lead: null };
 }
 
-async function ensureLead({
-  clientId,
-  lead,
-  eventType,
-  channel,
-}: {
-  clientId: string;
-  lead: Awaited<ReturnType<typeof findLeadByPublicId>>;
-  eventType: string;
-  channel: string;
-}) {
-  if (lead) {
-    return lead;
-  }
-
+async function createFirstMessageLead(clientId: string, channel: string) {
   const created = await insertSupabaseRow({
     table: "leads",
     payload: {
       public_id: await createLeadPublicId(),
       client_id: clientId,
       source_page: "leeloo",
-      source_cta: eventType.toLowerCase(),
+      source_cta: "income_message",
       initial_channel: channel,
       status: "new",
       priority: "warm",
@@ -281,43 +319,25 @@ async function ensureLead({
     throw new Error("Supabase did not return created Leeloo lead id");
   }
 
-  return {
-    id: createdLead.id,
-    publicId: typeof createdLead.public_id === "string" ? createdLead.public_id : "",
-    clientId,
-    sourcePage: "leeloo",
-    sourceCta: eventType.toLowerCase(),
-    productInterest: null,
-    projectType: null,
-  };
+  return { id: createdLead.id };
 }
 
-async function findOpenLeads(clientId: string) {
+async function resolveConversationLead(clientId: string, type: string, channel: string) {
+  // Put all unarchived leads first. Two rows distinguish a unique match from
+  // several matches and an archived history from a first-ever conversation.
   const rows = await selectSupabaseRows({
     table: "leads",
-    select: "id,public_id,client_id,source_page,source_cta,product_interest,project_type,status,archived_at",
+    select: "id,archived_at",
     filters: { client_id: clientId },
-    order: "created_at.desc",
-    limit: 20,
+    order: "archived_at.asc.nullsfirst",
+    limit: 2,
   });
 
-  return rows
-    .filter(
-      (row) =>
-        row.archived_at == null &&
-        typeof row.status === "string" &&
-        openLeadStatuses.has(row.status),
-    )
-    .map((row) => ({
-      id: typeof row.id === "string" ? row.id : "",
-      publicId: typeof row.public_id === "string" ? row.public_id : "",
-      clientId: typeof row.client_id === "string" ? row.client_id : "",
-      sourcePage: typeof row.source_page === "string" ? row.source_page : null,
-      sourceCta: typeof row.source_cta === "string" ? row.source_cta : null,
-      productInterest: typeof row.product_interest === "string" ? row.product_interest : null,
-      projectType: typeof row.project_type === "string" ? row.project_type : null,
-    }))
-    .filter((lead) => lead.id && lead.clientId);
+  if (rows.length === 0 && type === "INCOME_MESSAGE") {
+    return createFirstMessageLead(clientId, channel);
+  }
+  const active = rows.filter(row => row.archived_at == null);
+  return active.length === 1 && typeof active[0].id === "string" ? { id: active[0].id } : null;
 }
 
 async function saveLeelooMapping({
@@ -468,11 +488,19 @@ async function syncLeelooWebhookEventWithReceipt(
 
   try {
     const person = await getLeelooPersonByAccountId(accountId);
-    const explicitLeadPublicId = getLeadPublicId(data, person.custom_fields);
-    const explicitLead = explicitLeadPublicId
-      ? await findLeadByPublicId(explicitLeadPublicId)
-      : null;
     const channel = incomingChannel(person, data, accountId);
+    const ticket = trussTicket(type, data);
+    const confirmed = ticket ? await confirmQuiz(ticket, data, person, accountId, channel) : null;
+    const profileOnly = type === "SUBSCRIBE" && !confirmed && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
+      !cleanString(data.crm_lead_id) && !quizReference(data.custom_fields) &&
+      quizReference(person.custom_fields)?.startsWith("Q-");
+    // A customer's message or a stale profile may mention an unrelated TX code.
+    const explicitLeadPublicId = type === "SUBSCRIBE" && !profileOnly
+      ? confirmed?.publicId ?? getLeadPublicId(data, person.custom_fields)
+      : null;
+    const explicitLead = confirmed ?? (explicitLeadPublicId
+      ? await findLeadByPublicId(explicitLeadPublicId)
+      : null);
     let mappedClientId = await findMappedClient(accountId);
     if (process.env.TIMBERX_CRM_MULTI_CHANNEL_SYNC === "1") {
       if (!person.id || !person.accounts?.some(a => a.account_id === accountId)) {
@@ -490,6 +518,9 @@ async function syncLeelooWebhookEventWithReceipt(
         throw new Error("Channel and application belong to different clients");
       }
     }
+    if (profileOnly) {
+      throw new Error("Missing event-specific quiz reference");
+    }
     const resolvedClient = explicitLead
       ? { clientId: explicitLead.clientId, lead: explicitLead }
       : mappedClientId
@@ -503,24 +534,8 @@ async function syncLeelooWebhookEventWithReceipt(
       person,
     });
 
-    let lead = resolvedClient.lead;
-
-    if (!lead) {
-      const openLeads = await findOpenLeads(resolvedClient.clientId);
-
-      lead = openLeads.length === 1
-        ? openLeads[0]
-        : null;
-
-      if (type === "INCOME_MESSAGE" && openLeads.length === 0) {
-        lead = await ensureLead({
-          clientId: resolvedClient.clientId,
-          lead: null,
-          eventType: type,
-          channel,
-        });
-      }
-    }
+    const lead = resolvedClient.lead ??
+      await resolveConversationLead(resolvedClient.clientId, type, channel);
 
     if (lead) {
       await insertSupabaseRow({

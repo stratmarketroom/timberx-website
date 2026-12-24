@@ -1,3 +1,4 @@
+import { createLeadPublicId } from "@/lib/lead-system/leads";
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import "server-only";
 import {listMutation} from "./list-rpc";
@@ -628,22 +629,6 @@ function createPublicId(prefix: "TX" | "TXC") {
   const timestamp = new Date().toISOString().replace(/\D/g, "").slice(2, 17);
   const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
   return `${prefix}-${timestamp}${suffix}`;
-}
-
-async function createLeadPublicId() {
-  const params = new URLSearchParams({
-    select: "public_id",
-    limit: "1000",
-  });
-  const rows = await selectRows("leads", params);
-  const maxNumber = rows.reduce((max, row) => {
-    const publicId = asString(row.public_id) ?? "";
-    const match = publicId.match(/^TX-(\d+)$/);
-
-    return match ? Math.max(max, Number(match[1])) : max;
-  }, 1000);
-
-  return `TX-${maxNumber + 1}`;
 }
 
 function createLeadParams(searchParams: AdminLeadSearchParams) {
