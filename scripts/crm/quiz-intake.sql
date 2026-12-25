@@ -38,7 +38,8 @@ create or replace function public.tx_prepare(p_retry uuid, p_details jsonb)
 returns text language plpgsql security invoker set search_path = public, pg_temp as $$
 declare a quiz_attempts;
 begin
-  if p_details->>'productInterest' is distinct from 'Покрівельні ферми з МЗП'
+  if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП',
+    'Каркасні будинки','Клеєний брус і конструкції','Модульні будинки','Мономодулі','Інше')
     or p_details->'hasConsent' is distinct from 'true'::jsonb then
     raise exception 'Invalid quiz';
   end if;
@@ -115,9 +116,11 @@ begin
         not exists(select 1 from leeloo_communication_channels where client_id=cid));
   end if;
   code := tx_next_number();
-  insert into leads(public_id,client_id,initial_channel,product_interest,scale,location,timeline,
+  insert into leads(public_id,client_id,initial_channel,product_interest,product_interest_other,project_title,project_type,scale,location,timeline,
     source_page,source_cta,landing_page,referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,gclid,fbclid)
-  values(code,cid,p_channel::lead_channel,d->>'productInterest',d->>'scale',d->>'location',d->>'timeline',
+  values(code,cid,p_channel::lead_channel,d->>'productInterest',
+    case when d->>'productInterest'='Інше' then 'Загальне звернення із сайту' end,
+    d->>'projectTitle',d->>'projectTitle',d->>'scale',d->>'location',d->>'timeline',
     d->>'sourcePage',d->>'sourceCta',d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',
     d->>'utmCampaign',d->>'utmContent',d->>'utmTerm',d->>'gclid',d->>'fbclid') returning id into lid;
   insert into lead_events(client_id,lead_id,event_type,channel,source_page,source_cta,landing_page,referrer,
@@ -125,12 +128,32 @@ begin
   select cid,lid,'quiz_submitted',initial_channel,source_page,source_cta,landing_page,referrer,
     utm_source,utm_medium,utm_campaign,utm_content,utm_term,
     jsonb_build_object('personal_data_consent',true,'product_interest',product_interest,
+      'project_title',d->>'projectTitle','project_type',d->>'projectTitle',
+      'project_category',d->>'projectCategory','project_slug',d->>'projectSlug',
       'submitted_phone',d->>'phone','submitted_name',d->>'name','gclid',gclid,'fbclid',fbclid)
     from leads where id=lid;
   update quiz_attempts set account_id=p_account,person_id=p_person,lead_id=lid,details='{}' where ticket=p_ticket;
   return code;
 end $$;
 
+-- The authenticated webhook maps the actual LGT ID to p_direction.
+-- Check under the same row lock as confirmation, including after details are cleared.
+create or replace function public.tx_confirm_form(p_ticket uuid, p_account text, p_person text,
+  p_channel text, p_connection text, p_email text, p_direction text)
+returns text language plpgsql security invoker set search_path = public, pg_temp as $$
+declare expected text;
+begin
+  select coalesce(a.details->>'productInterest',l.product_interest) into strict expected
+    from quiz_attempts a left join leads l on l.id=a.lead_id
+    where a.ticket=p_ticket for update of a;
+  if expected is null or expected is distinct from p_direction then
+    raise exception 'Mismatched quiz direction';
+  end if;
+  return tx_confirm(p_ticket,p_account,p_person,p_channel,p_connection,p_email);
+end $$;
+
+revoke all on function public.tx_confirm_form(uuid,text,text,text,text,text,text) from public,anon,authenticated;
+grant execute on function public.tx_confirm_form(uuid,text,text,text,text,text,text) to service_role;
 revoke all on public.quiz_attempts, public.tx_lead_number from public, anon, authenticated;
 grant select,insert,update,delete on public.quiz_attempts to service_role;
 grant usage on sequence public.tx_lead_number to service_role;

@@ -1,3 +1,4 @@
+import { AnalyticsLink } from "@/components/analytics-link";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -53,7 +54,7 @@ export default function ProductionPage() {
               Виготовляємо покрівельні ферми, конструкції з клеєного бруса, каркасно-панельні та модульні будинки. Можна замовити обробку окремих деталей або серію домокомплектів із постачанням за графіком будівництва.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <a className={primary} href={mail} target="_blank" rel="noreferrer">Надіслати проєкт</a>
+              <AnalyticsLink eventName="email_click" eventParams={{ placement: "technology_hero" }} className={primary} href={mail} target="_blank" rel="noreferrer">Надіслати проєкт</AnalyticsLink>
               <a className={secondary} href="#products">Виробничі можливості ↓</a>
             </div>
             <div className="mt-9 grid max-w-[680px] grid-cols-3 gap-3 border-t border-white/20 pt-6">
@@ -170,7 +171,7 @@ export default function ProductionPage() {
               <p className="mt-6 text-sm text-white/75">Відвідування за попередньою домовленістю.</p>
               <div className="mt-6 flex flex-col gap-3 lg:flex-row">
                 <a className={primary} href="tel:+380674121310">Домовитися про візит</a>
-                <a className={secondary} href={mail} target="_blank" rel="noreferrer">Надіслати проєкт</a>
+                <AnalyticsLink eventName="email_click" eventParams={{ placement: "technology_footer" }} className={secondary} href={mail} target="_blank" rel="noreferrer">Надіслати проєкт</AnalyticsLink>
               </div>
             </div>
           </div>

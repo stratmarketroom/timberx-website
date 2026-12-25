@@ -23,7 +23,7 @@ const directContacts = [
   },
   {
     label: "Email",
-    value: "office@timberx.com.ua",
+    value: "sales@timberx.com.ua",
     href: emailProjectLeelooEntryUrl,
   },
 ] as const;

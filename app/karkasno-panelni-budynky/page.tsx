@@ -1,3 +1,4 @@
+import { AnalyticsLink } from "@/components/analytics-link";
 import { WorkshopGallery } from "./workshop-gallery";
 import Image from "next/image";
 import type { Metadata } from "next";
@@ -10,7 +11,7 @@ import { ProjectRealizationShowcase } from "@/components/project-realization-sho
 import { findTypicalProject } from "@/lib/typical-projects";
 import { getSeoRobots } from "@/lib/seo-pages";
 import {
-  emailProjectLeelooEntryUrl,
+  forms,
   frameHomesLeelooSiteEntryUrl,
 } from "@/lib/lead-system/attribution";
 import {
@@ -93,7 +94,7 @@ export default function FramePanelHomesPage() {
                   <h3 className="text-lg font-bold leading-tight sm:text-xl">{name}</h3>
                 </div>
                 <p className="leading-6 text-white/80">{text}</p>
-                {icons[index] === "community" && <a className={link + " mt-4"} href={emailProjectLeelooEntryUrl} target="_blank" rel="noreferrer">Надіслати завдання для громади →</a>}
+                {icons[index] === "community" && <AnalyticsLink eventName="email_click" eventParams={{ placement: "frame_community" }} className={link + " mt-4"} href={forms[direction].email} target="_blank" rel="noreferrer">Надіслати завдання для громади →</AnalyticsLink>}
               </article>
             ))}
           </div>
@@ -133,7 +134,7 @@ export default function FramePanelHomesPage() {
               <div className="space-y-3">
                 <h3 className="text-2xl font-bold">Індивідуальний проєкт</h3>
                 <p className="text-white/80">Надішліть план із розмірами. Інженер уточнить, які елементи можна виготовити на заводі.</p>
-                <a className={link} href={emailProjectLeelooEntryUrl} target="_blank" rel="noreferrer">Надіслати проєкт →</a>
+                <AnalyticsLink eventName="email_click" eventParams={{ placement: "frame_project" }} className={link} href={forms[direction].email} target="_blank" rel="noreferrer">Надіслати проєкт →</AnalyticsLink>
               </div>
               <LineIcon name="blueprint" className="hidden h-16 w-16 shrink-0 text-[#f2994a] xl:block" />
             </article>
@@ -341,7 +342,7 @@ export default function FramePanelHomesPage() {
             <EstimateQuizModal productInterest={direction} sourceCta="frame_estimate" buttonLabel="Отримати розрахунок домокомплекту" leelooEntryUrl={frameHomesLeelooSiteEntryUrl} />
             <a className={link} href="tel:+380674121310">Зателефонувати +38 067 412 13 10</a>
           </div>
-          <p>Креслення й технічне завдання можна надіслати через <a className={link} href={emailProjectLeelooEntryUrl} target="_blank" rel="noreferrer">email-канал TimberX</a>.</p>
+          <p>Креслення й технічне завдання можна надіслати через <AnalyticsLink eventName="email_click" eventParams={{ placement: "frame_footer" }} className={link} href={forms[direction].email} target="_blank" rel="noreferrer">email-канал TimberX</AnalyticsLink>.</p>
         </section>
       </div>
     </ProductLayout>

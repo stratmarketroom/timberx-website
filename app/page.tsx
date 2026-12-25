@@ -1,3 +1,4 @@
+import { emailProjectLeelooEntryUrl } from "@/lib/lead-system/attribution";
 import Image from "next/image";
 import Link from "next/link";
 import { AnalyticsLink } from "../components/analytics-link";
@@ -828,12 +829,12 @@ export default function Home() {
                 <p>
                   <span className="font-medium text-white/88">Email:</span>{" "}
                   <AnalyticsLink
-                    href="mailto:office@timberx.com.ua"
+                    href={emailProjectLeelooEntryUrl} target="_blank" rel="noreferrer"
                     eventName="email_click"
                     eventParams={{ placement: "home_footer" }}
                     className="font-medium transition hover:text-[#F2994A]"
                   >
-                    office@timberx.com.ua
+                    sales@timberx.com.ua
                   </AnalyticsLink>
                 </p>
                 <p>

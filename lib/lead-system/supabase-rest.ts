@@ -190,7 +190,7 @@ export async function deleteSupabaseRows({ table, filters }: SupabaseMutationOpt
 }
 
 export async function intakeRpc(
-  name: "tx_next_number" | "tx_prepare" | "tx_confirm",
+  name: "tx_next_number" | "tx_prepare" | "tx_confirm" | "tx_confirm_form",
   payload: Record<string, unknown> = {},
 ) {
   const { url } = getSupabaseConfig();

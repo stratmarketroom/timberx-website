@@ -26,7 +26,7 @@ async function prepare(account) {
   assert.equal(response.status,200);
   const {ticket} = await response.json();
   // Parse the generated URL only. Never visit, log or return the real LGT.
-  const link = new URL(attribution.buildLeelooEntryUrl({...details,trussTicket:ticket,entryUrl:attribution.trussEntryUrl}));
+  const link = new URL(attribution.buildLeelooEntryUrl({...details,quizTicket:ticket,entryUrl:attribution.trussEntryUrl}));
   assert.equal(link.pathname,"/893ihl");
   const content = link.searchParams.get("utm_content");
   assert.equal(content,"roof_"+ticket.slice(2));
@@ -47,15 +47,23 @@ try {
   await deliver({events:[]},400);
   assert.deepEqual(await stats(),{clients:0,leads:0,receipts:0});
   await deliver({...email,data:{...email.data,leadgentool_id:"other"}},500);
-  await deliver({...email,data:{...email.data,utm_marks:{}}},500);
+  await deliver({...email,data:{...email.data,utm_marks:{utm_content:"roof_invalid"}}},500);
   assert.deepEqual(await stats(),{clients:0,leads:0,receipts:2});
   assert.equal((await one("select count(*)::int n from integration_webhook_events where status='failed'")).n,2);
-  console.log("PASS missing/invalid secret, invalid body, wrong form, missing ticket");
+  console.log("PASS missing/invalid secret, invalid body, wrong form, malformed ticket");
   const first = await deliver({events:[email]});
   assert.equal((await deliver(email)).duplicate,true);
   assert.equal((await deliver({...email,data:{...email.data,created_at:"retry"}})).leadId,first.leadId);
   const message = (account_id,text) => deliver({type:"INCOME_MESSAGE",data:{account_id,text}});
   assert.equal((await message("em","Перша відповідь")).leadId,first.leadId);
+  for (const form of Object.values(attribution.forms)) {
+    for (const id of [form.id, form.emailId]) {
+      const direct = await deliver({type:"SUBSCRIBE",data:{account_id:"em",person_id:"A",
+        connection_id:"local",leadgentool_id:id,utm_marks:{utm_content:"footer_email"}}});
+      assert.equal(direct.clientId,first.clientId);
+      assert.equal(direct.leadId,null);
+    }
+  }
   const tg = await prepare("tg");
   const second = await deliver({SUBSCRIBE:tg.data});
   assert.equal(second.clientId,first.clientId);
@@ -72,6 +80,50 @@ try {
   assert.deepEqual(rows.map(l=>Boolean(l.archived_at)),[true,true,false]);
   assert(rows.every(l=>l.utm_content===ad.utmContent));
   assert.equal((await stats()).clients,1);
+  const routes = [
+    ["Каркасні будинки", "/karkasno-panelni-budynky/", "ag6c2b", "1ei303"],
+    ["Клеєний брус і конструкції", "/kleyeni-konstruktsii/dlya-genpidriadnykiv/", "otxyt4", "e44j09"],
+    ["Модульні будинки", "/modulni-budynky/proekty/skaut-50/", "vy1vvo", "k5ieap"],
+    ["Мономодулі", "/monomodul/", "yle2qk", "hbwgid"],
+    ["Інше", "/contacts/", "jto6ee", "f5zldy"],
+    [attribution.trussDirection, "/derevyani-fermy-mzp/", "893ihl", "jhtnti"],
+  ];
+  const { forms, pageDirection, buildLeelooEntryUrl } = attribution;
+  assert.equal(pageDirection("/"), "Інше");
+  assert.equal(pageDirection("/unrecognized"), "Інше");
+  assert.equal(pageDirection("/proekty/panelno-modulnyi-budynok-93m/"), "Каркасні будинки");
+  const ids = new Set();
+  for (const [direction, path, combined, mail] of routes) {
+    const form = forms[direction];
+    assert.equal(pageDirection(path),direction);
+    assert.equal(new URL(form.email).pathname,"/"+mail);
+    assert.equal(new URL(attribution.resolveLeelooSiteEntryUrl(path)).pathname,"/"+combined);
+    for (const account of ["tg","em"]) {
+      const details = {...ad, retryId:randomUUID(), hasConsent:true, productInterest:direction,
+        sourcePage:"/different-page/",sourceCta:"test",projectTitle:"Test",projectCategory:"frame"};
+      const {ticket} = await (await POST(request("api/leads/prepare",details))).json();
+      const url = new URL(buildLeelooEntryUrl({...details,quizTicket:ticket,entryUrl:form.url}));
+      assert.equal(url.pathname,"/"+combined);
+      const data={account_id:account,connection_id:"local",person_id:"A",
+        leadgentool_id:direction===attribution.trussDirection?lgtId:form.id,
+        utm_marks:{utm_content:url.searchParams.get("utm_content")}};
+      const wrong = direction==="Інше"?forms["Мономодулі"]:forms["Інше"];
+      await deliver({type:"SUBSCRIBE",data:{...data,leadgentool_id:wrong.id}},500);
+      await deliver({type:"SUBSCRIBE",data:{...data,leadgentool_id:form.emailId}},500);
+      const result = await deliver({type:"SUBSCRIBE",data});
+      assert.equal(result.clientId,first.clientId);
+      ids.add(result.leadId);
+      const row = await one("select * from leads where id=$1",[result.leadId]);
+      assert.equal(row.product_interest,direction);
+      assert.equal(row.project_title,"Test");
+      assert.equal(row.utm_content,ad.utmContent);
+      assert.equal(row.initial_channel,account==="tg"?"telegram":"email");
+      assert.equal((await deliver({type:"SUBSCRIBE",data})).duplicate,true);
+    }
+  }
+  assert.equal(ids.size,12);
+  assert.deepEqual([(await stats()).clients,(await stats()).leads],[1,15]);
+  console.log("PASS 6 forms × 2 channels, 6 direct email URLs, project, attribution, wrong forms rejected");
   console.log("PASS in-memory webhook: Email -> Telegram -> Email; 1 synthetic client, 3 leads, original UTM, retries and archive");
 } finally {
   await db.close();

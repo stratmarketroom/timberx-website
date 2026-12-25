@@ -35,7 +35,7 @@ const input={retryId:crypto.randomUUID(),hasConsent:true,productInterest:attribu
 const post = (values={}) => POST({json:async()=>({...input,...values})});
 assert.equal((await post()).status,503);
 Object.assign(env,{NEXT_PUBLIC_TRUSS_PILOT:"1",TIMBERX_CRM_SEQUENCE:"1",TIMBERX_CRM_MULTI_CHANNEL_SYNC:"1",TIMBERX_QUIZ_CONFIRM:"1"});
-for(const invalid of [{hasConsent:false},{productInterest:"Інше"},{retryId:"invalid"}]){
+for(const invalid of [{hasConsent:false},{productInterest:"unsupported"},{retryId:"invalid"}]){
   assert.equal((await post(invalid)).status,400);
 }
 assert.equal(saved,undefined);
@@ -47,7 +47,7 @@ assert.equal(saved.p_details.client_id,undefined);
 assert.equal(saved.p_details.landingPage,"/first");
 assert.equal(saved.p_details.sourcePage,input.sourcePage);
 const link=new URL(attribution.buildLeelooEntryUrl({entryUrl:attribution.trussEntryUrl,
-  sourceCta:"test",trussTicket:response.ticket,productInterest:input.productInterest}));
+  sourceCta:"test",quizTicket:response.ticket,productInterest:input.productInterest}));
 assert.equal(link.origin+link.pathname,"https://go.timberx.com.ua/893ihl");
 assert.equal(saved.p_details.utmContent,"ad 1");
 assert.equal(link.searchParams.has("crm_lead_id"),false);
@@ -56,7 +56,7 @@ assert.equal(link.searchParams.get("utm_source"),"test");
 const legacy = new URL(attribution.buildLeelooEntryUrl({sourceCta:"test",leadPublicId:"TX-1008"}));
 assert.equal(legacy.searchParams.get("utm_content"),"ad 1");
 assert.equal(legacy.searchParams.get("crm_lead_id"),"TX-1008");
-assert.throws(()=>attribution.buildLeelooEntryUrl({sourceCta:"test",trussTicket:ticket}));
+assert.throws(()=>attribution.buildLeelooEntryUrl({sourceCta:"test",quizTicket:ticket}));
 assert.equal(link.searchParams.get("product_interest"),input.productInterest);
 assert(!link.href.includes("hidden"));
 console.log("PASS gated route, consent, no phone, allowed fields, truss override, UTM and ticket");

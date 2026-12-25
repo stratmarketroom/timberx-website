@@ -2,7 +2,8 @@
 
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { trackAnalyticsEvent } from "@/lib/analytics";
-import { buildLeelooEntryUrl } from "@/lib/lead-system/attribution";
+import { usePathname } from "next/navigation";
+import { buildLeelooEntryUrl, forms, pageDirection } from "@/lib/lead-system/attribution";
 
 type AnalyticsLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   eventName: string;
@@ -19,12 +20,19 @@ export function AnalyticsLink({
   children,
   ...props
 }: AnalyticsLinkProps) {
+  const pathname = usePathname();
+  const isEmail = eventName === "email_click" && props.href?.startsWith("https://go.timberx.com.ua/");
+  const href = isEmail ? forms[pageDirection(pathname)].email : props.href;
   return (
     <a
       {...props}
+      href={href}
       onClick={(event) => {
-        if (leelooSourceCta) {
-          event.currentTarget.href = buildLeelooEntryUrl({ sourceCta: leelooSourceCta });
+        if (leelooSourceCta || isEmail) {
+          event.currentTarget.href = buildLeelooEntryUrl({
+            sourceCta: leelooSourceCta ?? String(eventParams?.placement ?? "site") + "_email",
+            entryUrl: href,
+          });
         }
         trackAnalyticsEvent(eventName, eventParams);
         onClick?.(event);
