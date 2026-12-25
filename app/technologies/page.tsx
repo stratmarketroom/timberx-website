@@ -1,11 +1,10 @@
-import { AnalyticsLink } from "@/components/analytics-link";
+import { ProjectContactLink } from "@/components/analytics-link";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { SiteHeader, SiteFooter, TimberXBrand } from "@/components/site-chrome";
 import { LineIcon } from "@/components/home-visuals";
 import { getSeoRobots } from "@/lib/seo-pages";
-import { emailProjectLeelooEntryUrl } from "@/lib/lead-system/attribution";
 import { Gallery } from "./gallery";
 
 const heroImage = "/images/production/hundegger-hero.webp";
@@ -35,7 +34,6 @@ const heading = "text-balance font-['Montserrat',Arial,sans-serif] text-3xl font
 const button = "inline-flex min-h-13 items-center justify-center rounded-[10px] px-5 py-3 font-semibold transition ";
 const primary = button + "bg-[#F2994A] text-[#1B1D1F] shadow-[0_18px_36px_rgba(242,153,74,0.28)] hover:-translate-y-0.5 hover:bg-[#de8232] hover:shadow-[0_22px_44px_rgba(242,153,74,0.34)]";
 const secondary = button + "border border-white/18 bg-[rgba(255,255,255,0.04)] text-white hover:border-white/36 hover:bg-white/8";
-const mail = emailProjectLeelooEntryUrl;
 
 export default function ProductionPage() {
   return (
@@ -54,7 +52,7 @@ export default function ProductionPage() {
               Виготовляємо покрівельні ферми, конструкції з клеєного бруса, каркасно-панельні та модульні будинки. Можна замовити обробку окремих деталей або серію домокомплектів із постачанням за графіком будівництва.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <AnalyticsLink eventName="email_click" eventParams={{ placement: "technology_hero" }} className={primary} href={mail} target="_blank" rel="noreferrer">Надіслати проєкт</AnalyticsLink>
+              <ProjectContactLink placement="technology_hero" className={primary}>Надіслати проєкт</ProjectContactLink>
               <a className={secondary} href="#products">Виробничі можливості ↓</a>
             </div>
             <div className="mt-9 grid max-w-[680px] grid-cols-3 gap-3 border-t border-white/20 pt-6">
@@ -171,7 +169,7 @@ export default function ProductionPage() {
               <p className="mt-6 text-sm text-white/75">Відвідування за попередньою домовленістю.</p>
               <div className="mt-6 flex flex-col gap-3 lg:flex-row">
                 <a className={primary} href="tel:+380674121310">Домовитися про візит</a>
-                <AnalyticsLink eventName="email_click" eventParams={{ placement: "technology_footer" }} className={secondary} href={mail} target="_blank" rel="noreferrer">Надіслати проєкт</AnalyticsLink>
+                <ProjectContactLink placement="technology_footer" className={secondary}>Надіслати проєкт</ProjectContactLink>
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import { emailProjectLeelooEntryUrl } from "@/lib/lead-system/attribution";
 import Image from "next/image";
 import Link from "next/link";
-import { AnalyticsLink } from "../components/analytics-link";
+import { AnalyticsLink, ProjectContactLink } from "../components/analytics-link";
 import { LineIcon } from "../components/home-visuals";
 import type { IconName } from "../components/home-visuals";
 import { SiteHeader } from "../components/site-chrome";
@@ -502,8 +502,8 @@ export default function Home() {
               </div>
 
               <div className="grid gap-6">
-                <Link
-                  href="#cta"
+                <ProjectContactLink
+                  placement="home_production"
                   className="group block transition duration-200 hover:-translate-y-1"
                 >
                   <Card className="relative flex min-h-[15.5rem] flex-col overflow-hidden border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(37,40,43,0.98))] p-7 transition duration-200 group-hover:border-[#F2994A]/38 group-hover:shadow-[0_34px_84px_rgba(0,0,0,0.32)]">
@@ -529,10 +529,10 @@ export default function Home() {
                     </p>
                   </div>
                   </Card>
-                </Link>
+                </ProjectContactLink>
 
-                <Link
-                  href="#cta"
+                <ProjectContactLink
+                  placement="home_technologies"
                   className="group block transition duration-200 hover:-translate-y-1"
                 >
                   <Card className="relative flex min-h-[15.5rem] flex-col overflow-hidden border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(37,40,43,0.98))] p-7 transition duration-200 group-hover:border-[#F2994A]/38 group-hover:shadow-[0_34px_84px_rgba(0,0,0,0.32)]">
@@ -558,7 +558,7 @@ export default function Home() {
                     </p>
                   </div>
                   </Card>
-                </Link>
+                </ProjectContactLink>
               </div>
             </div>
           </div>

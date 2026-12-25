@@ -42,3 +42,28 @@ export function AnalyticsLink({
     </a>
   );
 }
+
+export function ProjectContactLink({
+  placement,
+  className,
+  children,
+}: {
+  placement: string;
+  className: string;
+  children: ReactNode;
+}) {
+  const direction = pageDirection(usePathname());
+  return (
+    <AnalyticsLink
+      href={forms[direction].url}
+      leelooSourceCta={placement}
+      eventName="project_contact_click"
+      eventParams={{ placement, source_cta: placement, product_interest: direction }}
+      className={className}
+      target="_blank"
+      rel="noreferrer"
+    >
+      {children}
+    </AnalyticsLink>
+  );
+}

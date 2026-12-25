@@ -1,3 +1,4 @@
+import { ProjectContactLink } from "@/components/analytics-link";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -182,9 +183,9 @@ export default function GlulamStructuresPage() {
                   Проєктуємо та виготовляємо клеєний брус і дерев’яні конструкції — від окремих елементів до готових комплектів за індивідуальними та серійними проєктами.
                 </p>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <Link href="#cta" className="inline-flex min-h-14 items-center justify-center rounded-[10px] bg-[#F2994A] px-7 py-4 font-semibold text-[#17191B] shadow-[0_18px_42px_rgba(242,153,74,0.3)] transition hover:-translate-y-0.5 hover:bg-[#e88d3d]">
+                  <ProjectContactLink placement="glulam_hero_project" className="inline-flex min-h-14 items-center justify-center rounded-[10px] bg-[#F2994A] px-7 py-4 font-semibold text-[#17191B] shadow-[0_18px_42px_rgba(242,153,74,0.3)] transition hover:-translate-y-0.5 hover:bg-[#e88d3d]">
                     Надіслати проєкт на прорахунок
-                  </Link>
+                  </ProjectContactLink>
                   <Link href="#production" className="inline-flex min-h-14 items-center justify-center rounded-[10px] border border-white/18 bg-white/5 px-7 py-4 font-semibold transition hover:border-white/35 hover:bg-white/10">
                     Переглянути можливості
                   </Link>
@@ -328,9 +329,9 @@ export default function GlulamStructuresPage() {
                     <span key={item} className="rounded-full border border-white/14 bg-black/24 px-4 py-2 backdrop-blur-sm">{item}</span>
                   ))}
                 </div>
-                <Link href="#cta" className="mt-8 inline-flex w-fit items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-3.5 font-semibold text-[#17191B] shadow-[0_18px_38px_rgba(242,153,74,0.25)] transition hover:-translate-y-0.5 hover:bg-[#e88d3d]">
+                <ProjectContactLink placement="glulam_specs_project" className="mt-8 inline-flex w-fit items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-3.5 font-semibold text-[#17191B] shadow-[0_18px_38px_rgba(242,153,74,0.25)] transition hover:-translate-y-0.5 hover:bg-[#e88d3d]">
                   Надіслати проєкт на прорахунок
-                </Link>
+                </ProjectContactLink>
               </div>
             </section>
 

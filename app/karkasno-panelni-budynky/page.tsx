@@ -1,4 +1,4 @@
-import { AnalyticsLink } from "@/components/analytics-link";
+import { AnalyticsLink, ProjectContactLink } from "@/components/analytics-link";
 import { WorkshopGallery } from "./workshop-gallery";
 import Image from "next/image";
 import type { Metadata } from "next";
@@ -94,7 +94,7 @@ export default function FramePanelHomesPage() {
                   <h3 className="text-lg font-bold leading-tight sm:text-xl">{name}</h3>
                 </div>
                 <p className="leading-6 text-white/80">{text}</p>
-                {icons[index] === "community" && <AnalyticsLink eventName="email_click" eventParams={{ placement: "frame_community" }} className={link + " mt-4"} href={forms[direction].email} target="_blank" rel="noreferrer">Надіслати завдання для громади →</AnalyticsLink>}
+                {icons[index] === "community" && <ProjectContactLink placement="frame_community" className={link + " mt-4"}>Надіслати завдання для громади →</ProjectContactLink>}
               </article>
             ))}
           </div>
@@ -134,7 +134,7 @@ export default function FramePanelHomesPage() {
               <div className="space-y-3">
                 <h3 className="text-2xl font-bold">Індивідуальний проєкт</h3>
                 <p className="text-white/80">Надішліть план із розмірами. Інженер уточнить, які елементи можна виготовити на заводі.</p>
-                <AnalyticsLink eventName="email_click" eventParams={{ placement: "frame_project" }} className={link} href={forms[direction].email} target="_blank" rel="noreferrer">Надіслати проєкт →</AnalyticsLink>
+                <ProjectContactLink placement="frame_project" className={link}>Надіслати проєкт →</ProjectContactLink>
               </div>
               <LineIcon name="blueprint" className="hidden h-16 w-16 shrink-0 text-[#f2994a] xl:block" />
             </article>
