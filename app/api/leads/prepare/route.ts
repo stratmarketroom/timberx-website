@@ -2,12 +2,7 @@ import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit
 import { intakeRpc } from "@/lib/lead-system/supabase-rest";
 import { isDirection } from "@/lib/lead-system/attribution";
 
-const limits = {
-  projectSlug: 220, projectTitle: 220, projectCategory: 220,
-  sourcePage: 500, sourceCta: 160, scale: 220, timeline: 220, location: 220,
-  name: 160, phone: 40, landingPage: 1000, referrer: 1000, gclid: 300, fbclid: 300,
-  utmSource: 200, utmMedium: 200, utmCampaign: 200, utmTerm: 200, utmContent: 200,
-};
+import { quizFields } from "@/lib/lead-system/quiz-fields";
 
 export async function POST(request: Request) {
   if (process.env.NEXT_PUBLIC_TRUSS_PILOT !== "1" || process.env.TIMBERX_CRM_SEQUENCE !== "1" ||
@@ -22,9 +17,7 @@ export async function POST(request: Request) {
       !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.retryId)) {
     return Response.json({ ok: false }, { status: 400 });
   }
-  const details = Object.fromEntries(Object.entries(limits).map(([field, max]) => [
-    field, typeof input[field] === "string" ? input[field].trim().slice(0, max) || null : null,
-  ]));
+  const details = quizFields(input);
   const ticket = await intakeRpc("tx_prepare", {
     p_retry: input.retryId,
     p_details: { ...details, productInterest: input.productInterest, hasConsent: true },

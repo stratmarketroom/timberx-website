@@ -1,13 +1,11 @@
 "use client";
 
-import { QuizRecovery } from "./quiz-recovery";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl,
-  forms,
   pageDirection,
   isDirection,
   getLeadAttribution,
@@ -106,7 +104,7 @@ export function EstimateQuiz({
   const isProjectEstimate = Boolean(projectTitle);
   const useLeeloo = process.env.NEXT_PUBLIC_TRUSS_PILOT === "1";
   const direction = pageDirection(pathname);
-  const [attempt, setAttempt] = useState<{ retryId: string; ticket: string; url: string; opened: boolean } | null>(null);
+  const [channel, setChannel] = useState<"telegram" | "email" | "">("");
   const retry = useRef<{ body: string; id: string } | null>(null);
   const [productInterest, setProductInterest] = useState(
     normalizeProductDirection(initialProductInterest) ??
@@ -138,38 +136,36 @@ export function EstimateQuiz({
     setStatus("submitting");
     setErrorMessage("");
 
-    // Reserve the channel tab during the click, before the async prepare request.
-    let channelTab: Window | null = null;
     try {
-      if (useLeeloo) {
-        channelTab = window.open("about:blank", "_blank");
-        if (channelTab) channelTab.opener = null;
-      }
       const attribution = getLeadAttribution();
       if (useLeeloo) {
         const details = {
           name, phone, hasConsent, productInterest, scale, location, timeline,
+          channel, email: channel === "email" ? email.trim() : undefined,
           projectTitle, projectSlug, projectCategory,
           sourcePage: window.location.pathname, sourceCta, ...attribution,
         };
         const body = JSON.stringify(details);
         if (retry.current?.body !== body) retry.current = { body, id: crypto.randomUUID() };
-        const response = await fetch("/api/leads/prepare/", {
+        const response = await fetch("/api/leads/register/", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ ...details, retryId: retry.current.id }),
         });
         const result = await response.json();
-        if (!response.ok || !result.ok || !result.ticket) {
-          throw new Error(result.error || "Не вдалося відкрити вибір каналу. Спробуйте ще раз.");
+        if (!response.ok || !result.ok) throw new Error("Спробуйте надіслати запит ще раз.");
+        if (channel === "telegram") {
+          if (!/^https:\/\/t\.me\/TimberXAssistantBot\?start=[\w-]{1,64}$/.test(result.telegram)) {
+            throw new Error("Не вдалося відкрити Telegram.");
+          }
+          window.location.assign(result.telegram);
+          setStatus("idle");
+          return;
         }
-        const url = buildLeelooEntryUrl({
-          sourceCta, productInterest, quizTicket: result.ticket, entryUrl: forms[productInterest].url,
-        });
-        trackAnalyticsEvent("quiz_completed", { source_cta: sourceCta, product_interest: productInterest });
-        const opened = Boolean(channelTab && !channelTab.closed);
-        if (opened) channelTab?.location.replace(url);
-        setAttempt({ retryId: retry.current.id, ticket: result.ticket, url, opened });
+        if (!/^TX-\d+$/.test(result.leadPublicId)) throw new Error("Не отримано номер заявки.");
+        setLeadPublicId(result.leadPublicId);
+        setStatus("success");
+        trackAnalyticsEvent("lead_success", { source_cta: sourceCta, product_interest: productInterest, channel });
         return;
       }
       const response = await fetch("/api/leads", {
@@ -211,9 +207,9 @@ export function EstimateQuiz({
         is_project_estimate: isProjectEstimate,
       });
     } catch (error) {
-      channelTab?.close();
+
       setErrorMessage(
-        error instanceof Error
+        useLeeloo ? "Не вдалося підтвердити запит. Повторіть спробу або напишіть на sales@timberx.com.ua." : error instanceof Error
           ? error.message
           : "Не вдалося надіслати запит. Спробуйте ще раз.",
       );
@@ -221,7 +217,14 @@ export function EstimateQuiz({
     }
   }
 
-  if (attempt) return <QuizRecovery attempt={attempt} />;
+  if (useLeeloo && status === "success") {
+    return (
+      <div role="status" className="rounded-2xl border border-[#F2994A]/40 bg-[#F2994A]/10 p-6 text-white">
+        <h3 className="text-xl font-bold">Дякуємо! Заявку {leadPublicId} зареєстровано.</h3>
+        <p className="mt-3">Адреса для відповіді — {email.trim()}. Збережіть номер заявки на випадок, якщо лист не надійде.</p>
+      </div>
+    );
+  }
 
   if (status === "success") {
     return (
@@ -369,6 +372,29 @@ export function EstimateQuiz({
         )}
       </div>
 
+      {useLeeloo && (
+        <fieldset className="space-y-3" disabled={status === "submitting"}>
+          <legend className="text-sm font-bold text-white">Як вам зручно отримати відповідь?</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {(["telegram", "email"] as const).map(value => (
+              <label key={value} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-4 font-semibold text-white ${channel === value ? "border-[#F2994A] bg-[#F2994A]/10" : "border-white/25"}`}>
+                <input type="radio" name="channel" required value={value} checked={channel === value}
+                  className="accent-[#F2994A]" onChange={() => { setChannel(value); setStatus("idle"); }} />
+                {value === "telegram" ? "Telegram" : "Email"}
+              </label>
+            ))}
+          </div>
+          {channel === "email" && (
+            <label className="block text-sm font-semibold text-white">
+              Email для відповіді
+              <input type="email" autoComplete="email" required maxLength={254} value={email}
+                onChange={event => setEmail(event.target.value)} placeholder="name@example.com"
+                className="mt-2 h-12 w-full rounded-lg border border-white/25 bg-white/5 px-4 text-base text-white focus:border-[#F2994A]" />
+            </label>
+          )}
+          {channel === "telegram" && <p className="text-sm text-white/80">У боті TimberX натисніть «Старт», щоб завершити звернення.</p>}
+        </fieldset>
+      )}
       <label className="flex items-start gap-3 rounded-[10px] border border-white/12 bg-white/[0.04] p-4 text-sm leading-6 text-white/72">
         <input
           type="checkbox"
@@ -380,6 +406,7 @@ export function EstimateQuiz({
         <span>
           Даю згоду на обробку персональних даних для підготовки відповіді на
           заявку та комунікації щодо проєкту.
+          {useLeeloo && <> Погоджуюся з <a className="underline" target="_blank" rel="noopener noreferrer" href="https://go.timberx.com.ua/pp/000000000000000000000000?company_id=6b0eac6741c644c89afa4082&language=default_uk">умовами й політикою конфіденційності Leeloo</a>.</>}
         </span>
       </label>
 
@@ -389,13 +416,12 @@ export function EstimateQuiz({
         </p>
       ) : null}
 
-      {useLeeloo && <p className="text-sm text-white/75">Форма відкриється в новій вкладці. Після заповнення поверніться сюди, щоб перевірити, чи отримали ми заявку.</p>}
       <button
         type="submit"
         disabled={status === "submitting"}
         className="inline-flex min-h-12 w-full items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-4 text-base font-bold text-[#1B1D1F] transition hover:bg-[#de8232] disabled:cursor-not-allowed disabled:opacity-70"
       >
-        {useLeeloo ? (status === "submitting" ? "Відкриваємо форму…" : "Обрати канал зв’язку")
+        {useLeeloo ? (status === "submitting" ? "Зачекайте…" : channel === "telegram" ? "Перейти в Telegram" : "Надіслати запит")
           : (status === "submitting" ? "Надсилаємо запит..." : "Надіслати запит")}
       </button>
     </form>
@@ -418,7 +444,7 @@ export function EstimateQuizModal({
     ? `Дані для прорахунку «${projectTitle}»`
     : "Розкажіть коротко про ваш проєкт";
   const description = projectTitle
-    ? "Вкажіть кількість, локацію та орієнтовні строки. Менеджер отримає заявку вже з прив'язкою до цього типового проєкту."
+    ? "Вкажіть кількість, локацію та орієнтовні строки. Ми додамо назву проєкту до заявки."
     : "Відповіді допоможуть менеджеру швидше зорієнтуватися в задачі та повернутися до вас із предметною консультацією.";
 
   return (

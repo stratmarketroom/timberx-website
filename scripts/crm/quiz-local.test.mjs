@@ -142,6 +142,44 @@ try {
   assert.deepEqual([(await stats()).clients,(await stats()).leads],[1,15]);
   console.log("PASS 6 forms × 2 channels, 6 direct email URLs, project, attribution, wrong forms rejected");
   console.log("PASS in-memory webhook: Email -> Telegram -> Email; 1 synthetic client, 3 leads, original UTM, retries and archive");
+  const migration = readFileSync(new URL("./quiz-email-first.sql",import.meta.url),"utf8");
+  await db.exec("reset role");
+  await db.exec(migration);
+  await db.exec(migration);
+  await db.exec("set role service_role");
+  const register = async (retry,details,email) => (await one("select tx_register_email($1,$2,$3) receipt",[retry,details,email])).receipt;
+  const before = await stats();
+  for (const [direction] of routes) {
+    const details = {...ad,productInterest:direction,hasConsent:true,sourcePage:"/test/",sourceCta:"test"};
+    const key = randomUUID();
+    const receipt = await register(key,details,"EXAMPLE@example.test");
+    assert.match(receipt.code,/^TX-\d+$/);
+    const retry = await register(key,details,"example@example.test");
+    assert.deepEqual(retry,{code:receipt.code});
+    await assert.rejects(register(key,details,"other@example.test"));
+    const stored = await one("select * from leads where public_id=$1",[receipt.code]);
+    assert.equal(stored.utm_content,ad.utmContent);
+    assert.equal(stored.initial_channel,"email");
+    const content = (direction===attribution.trussDirection?"roof_":"quiz_")+receipt.ticket.slice(2);
+    const data={account_id:"em",connection_id:"local",person_id:"A",email:"example@example.test",
+        leadgentool_id:direction===attribution.trussDirection?lgtId:forms[direction].id,
+        utm_marks:{utm_content:content}};
+    await assert.rejects(one("select tx_confirm_form($1,'em','A','email','local','wrong@example.test',$2)",[receipt.ticket.slice(2),direction]));
+    assert.equal((await deliver({type:"SUBSCRIBE",data})).leadId,stored.id);
+    assert.equal((await deliver({type:"SUBSCRIBE",data})).duplicate,true);
+    assert.equal((await one("select email_state from quiz_attempts where retry_id=$1",[key])).email_state,"confirmed");
+  }
+  assert.equal((await stats()).leads,before.leads+6);
+  assert.equal((await stats()).clients,before.clients);
+  const details={...ad,productInterest:"Інше",hasConsent:true};
+  const firstEmail = await register(randomUUID(),details,"new@example.test");
+  const newAgain = await register(randomUUID(),details,"new@example.test");
+  assert.notEqual(newAgain.code,firstEmail.code);
+  assert.equal((await stats()).clients,before.clients+1);
+  assert.equal((await stats()).leads,before.leads+8);
+  assert.equal((await one("select count(*)::int n from quiz_attempts where email_state='queued'")).n,2);
+  assert.equal((await one("select has_function_privilege('anon','tx_register_email(uuid,jsonb,text)','execute') access")).access,false);
+  console.log("PASS CRM before email, 6 directions, retries, matching webhook, wrong address, repeat contact and no webhook");
 } finally {
   await db.close();
 }

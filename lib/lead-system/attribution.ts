@@ -136,7 +136,9 @@ export function buildLeelooEntryUrl({
   quizTicket,
   productInterest,
   entryUrl,
+  attribution: provided,
 }: {
+  attribution?: Partial<LeadAttribution>;
   sourceCta: string;
   leadPublicId?: string | null;
   quizTicket?: string;
@@ -149,11 +151,11 @@ export function buildLeelooEntryUrl({
       : resolveLeelooSiteEntryUrl(window.location.pathname)
   );
 
-  if (typeof window === "undefined") {
+  if (!provided && typeof window === "undefined") {
     return resolvedEntryUrl;
   }
 
-  const attribution = getLeadAttribution();
+  const attribution = provided ?? getLeadAttribution();
   const url = new URL(resolvedEntryUrl);
 
   // The original ad content is already in quiz_attempts. Only change the outbound URL.
