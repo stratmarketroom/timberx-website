@@ -32,9 +32,9 @@ export function quizRuntime(one, { secret, lgtId } = {}) {
     ["@/lib/lead-system/supabase-rest", {
       intakeRpc: async (name,p) => {
         if (name === "tx_prepare") return (await one("select tx_prepare($1,$2) v",[p.p_retry,p.p_details])).v;
-        assert.equal(name,"tx_confirm_form");
-        return (await one("select tx_confirm_form($1,$2,$3,$4,$5,$6,$7) v",
-          [p.p_ticket,p.p_account,p.p_person,p.p_channel,p.p_connection,p.p_email,p.p_direction])).v;
+        assert.equal(name,"tx_confirm");
+        return (await one("select tx_confirm($1,$2,$3,$4,$5,$6) v",
+          [p.p_ticket,p.p_account,p.p_person,p.p_channel,p.p_connection,p.p_email])).v;
       },
       selectSupabaseRows: async ({table,filters}) => {
         if (table === "integration_webhook_events") {
@@ -83,7 +83,6 @@ export function quizRuntime(one, { secret, lgtId } = {}) {
     return exports;
   }
   const attribution = load("lib/lead-system/attribution.ts");
-  modules.set("@/lib/lead-system/quiz-fields",load("lib/lead-system/quiz-fields.ts"));
   modules.set("@/lib/lead-system/attribution",attribution);
   const {POST} = load("app/api/leads/prepare/route.ts");
   const {syncLeelooWebhookEvent} = load("lib/integrations/leeloo-sync.ts");
@@ -99,9 +98,9 @@ export async function testQuizFlow(one) {
     const request = {...ad, retryId:crypto.randomUUID(), hasConsent:true,
       productInterest:attribution.trussDirection, sourcePage:"/second", sourceCta:"test"};
     const { ticket } = await (await POST({json:async()=>request})).json();
-    const url = new URL(attribution.buildLeelooEntryUrl({...request, quizTicket:ticket, entryUrl:attribution.trussEntryUrl}));
+    const url = new URL(attribution.buildLeelooEntryUrl({...request, trussTicket:ticket, entryUrl:attribution.trussEntryUrl}));
     const data = { account_id:i===0?"em":"tg", person_id:"A", connection_id:"local", account_name:"TX-1008",
-      leadgentool_id:attribution.forms[attribution.trussDirection].id, utm_marks:{utm_content:url.searchParams.get("utm_content")} };
+      leadgentool_name:"Ферми МЗП_Месенджер", utm_marks:{utm_content:url.searchParams.get("utm_content")} };
     for (const created_at of ["first","retry"]) {
       const result = await syncLeelooWebhookEvent({type:"SUBSCRIBE",data:{...data,created_at}});
       ids.add(result.leadId);

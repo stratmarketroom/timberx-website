@@ -291,7 +291,6 @@ const synced = [];
 map.set("./leeloo-chat-sync", {
   syncLeelooChatHistory: async (target) => synced.push(target.accountId),
 });
-map.set("@/lib/lead-system/attribution",load("../lead-system/attribution"));
 const hook = load("leeloo-sync");
 const receive = (account_id, text = "тест") =>
   hook.syncLeelooWebhookEvent({
@@ -367,13 +366,12 @@ console.log(
 
 env.TIMBERX_QUIZ_CONFIRM = "1";
 env.TIMBERX_CRM_SEQUENCE = "1";
-env.TIMBERX_TRUSS_LGT_ID = "truss-id";
 const ticket = crypto.randomUUID();
 const tgTicket = crypto.randomUUID();
 quizFields = [{ name: "crm_lead_id", value: "TX-0998" }];
 let calls = 0;
 map.get("@/lib/lead-system/supabase-rest").intakeRpc = async (name, args) => {
-  assert.equal(name, "tx_confirm_form");
+  assert.equal(name, "tx_confirm");
   assert.equal(args.p_ticket, args.p_account === "em" ? ticket : tgTicket);
   assert.equal(args.p_channel, args.p_account === "em" ? "email" : "telegram");
   assert.equal(args.p_email, args.p_account === "em" ? "offline@example.test" : null);
@@ -398,12 +396,12 @@ assert.equal((await subscribe(event)).duplicate, true);
 await assert.rejects(subscribe({...event, email: "other@example.test"}), /Conflicting quiz address/);
 await assert.rejects(subscribe({...event, person_id:"foreign"}), /Unconfirmed quiz channel/);
 await assert.rejects(subscribe({...event, connection_id:"foreign"}), /Unconfirmed quiz channel/);
-for (const utm_marks of [{utm_content:"roof_bad"},{utm_content:"quiz_"+ticket}]) {
-  await assert.rejects(subscribe({...event, utm_marks}), /mismatched quiz ticket/);
+for (const utm_marks of [null, {}, {utm_content:"estimate_quiz_success"}, {utm_content:"roof_bad"}]) {
+  await assert.rejects(subscribe({...event, utm_marks}), /mismatched truss ticket/);
   assert.equal(tables.integration_webhook_events.at(-1).status, "failed");
 }
 env.TIMBERX_TRUSS_LGT_ID = "truss-id";
-await assert.rejects(subscribe({...event, leadgentool_id:"other"}), /mismatched quiz ticket/);
+await assert.rejects(subscribe({...event, leadgentool_id:"other"}), /mismatched truss ticket/);
 assert.equal(calls, 1);
 assert.equal((await subscribe({...event,account_id:"tg",connection_id:"conn-tg",utm_marks:{utm_content:"roof_"+tgTicket}})).leadId, "fresh");
 assert.equal(calls, 2);

@@ -12,7 +12,6 @@ import { saveCard } from "./[publicId]/card-action";
 import s from "./lead-list.module.css";
 type Task = Lead["tasks"][number];
 type Props = {
-  pending?: React.ReactNode;
   archived: boolean;
   initialBoard: boolean;
   labels: Record<
@@ -118,7 +117,6 @@ const names = {
   priority: "Пріоритет",
 };
 export function LeadList({
-  pending,
   items,
   archived,
   initialBoard,
@@ -499,7 +497,6 @@ export function LeadList({
         </div>
       </header>
       <div className={s.wrap} inert={busy} aria-busy={busy}>
-        {pending}
         <div className={s.line}>
           <h1>{archived ? "Архів" : board ? "Дошка" : "Заявки"}</h1>
           <Link

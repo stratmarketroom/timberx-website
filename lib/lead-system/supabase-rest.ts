@@ -189,25 +189,8 @@ export async function deleteSupabaseRows({ table, filters }: SupabaseMutationOpt
   }
 }
 
-export async function registerQuizEmail(retry: string, details: Record<string, unknown>, email: string) {
-  const { url } = getSupabaseConfig();
-  const response = await fetch(`${url}/rest/v1/rpc/tx_register_email`, {
-    method: "POST",
-    headers: { ...getSupabaseHeaders(), "content-type": "application/json" },
-    body: JSON.stringify({p_retry: retry, p_details: details, p_email: email}),
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("Email registration failed");
-  const receipt = await response.json();
-  if (!/^TX-\d+$/.test(receipt?.code) ||
-      (receipt.ticket !== undefined && !/^Q-[a-f0-9-]{36}$/.test(receipt.ticket))) {
-    throw new Error("Invalid registration receipt");
-  }
-  return receipt as { code: string; ticket?: string };
-}
-
 export async function intakeRpc(
-  name: "tx_quiz_recovery" | "tx_next_number" | "tx_prepare" | "tx_confirm" | "tx_confirm_form",
+  name: "tx_next_number" | "tx_prepare" | "tx_confirm",
   payload: Record<string, unknown> = {},
 ) {
   const { url } = getSupabaseConfig();
@@ -219,10 +202,6 @@ export async function intakeRpc(
   });
   if (!response.ok) throw new Error(`${name} failed (${response.status})`);
   const result: unknown = await response.json();
-  if (name === "tx_quiz_recovery") {
-    if (typeof result === "string" && ["waiting", "pending", "saved", "confirmed", "unavailable"].includes(result)) return result;
-    throw new Error("Invalid quiz recovery response");
-  }
   if (name === "tx_prepare" && result === null) return null;
   const pattern = name === "tx_prepare"
     ? /^Q-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/

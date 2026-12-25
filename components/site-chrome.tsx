@@ -1,4 +1,3 @@
-import { emailProjectLeelooEntryUrl } from "@/lib/lead-system/attribution";
 import { audiences } from "../lib/audiences";
 import Image from "next/image";
 import Link from "next/link";
@@ -243,12 +242,12 @@ export function SiteFooter({ highlightBrand = false }: { highlightBrand?: boolea
             <p>
               <span className="font-medium text-white/88">Email:</span>{" "}
               <AnalyticsLink
-                href={emailProjectLeelooEntryUrl} target="_blank" rel="noreferrer"
+                href="mailto:office@timberx.com.ua"
                 eventName="email_click"
                 eventParams={{ placement: "footer" }}
                 className="font-medium transition hover:text-[#F2994A]"
               >
-                sales@timberx.com.ua
+                office@timberx.com.ua
               </AnalyticsLink>
             </p>
             <SocialLinks placement="footer" className="pt-1" />

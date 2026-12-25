@@ -1,5 +1,3 @@
-import type { ProductDirection } from "@/lib/product-catalog";
-
 export type LeadAttribution = {
   utmSource: string | null;
   utmMedium: string | null;
@@ -15,57 +13,16 @@ export type LeadAttribution = {
 const storageKey = "timberx_lead_attribution_v1";
 
 export const trussDirection = "Покрівельні ферми з МЗП";
-const base = "https://go.timberx.com.ua/";
-// Leeloo issues a separate “Сайт TimberX” traffic mark for each form.
-const siteMarks = {
-  "893ihl": "qci28l", jhtnti: "m8kjnq",
-  ag6c2b: "6jpjg1", "1ei303": "nvt1je",
-  otxyt4: "ginke5", e44j09: "1qqyhe",
-  vy1vvo: "aghiu2", k5ieap: "hlzp17",
-  yle2qk: "8zoked", hbwgid: "yz58xh",
-  jto6ee: "65ni5e", f5zldy: "xmnb1w",
-} as const;
-function siteLink(code: keyof typeof siteMarks) {
-  return base + code + "?traffic_mark=" + siteMarks[code];
-}
-function form(combined: keyof typeof siteMarks, email: keyof typeof siteMarks, id: string, emailId: string) {
-  return { url: siteLink(combined), email: siteLink(email), id, emailId };
-}
-
-export const forms = {
-  [trussDirection]: form("893ihl", "jhtnti", "6b2cc97d591777fb7b5e9785", "6b2cc9fe591777fb7b5eb3a9"),
-  "Каркасні будинки": form("ag6c2b", "1ei303", "6b200ea38542103b4aa2f647", "6b2020f075b7005998c8b5e3"),
-  "Клеєний брус і конструкції": form("otxyt4", "e44j09", "6b2ce0dab4497a00b80973fc", "6b2ce0dab4497a00b80973fb"),
-  "Модульні будинки": form("vy1vvo", "k5ieap", "6b2ce1305e2b4d7ecc7701d2", "6b2ce1305e2b4d7ecc7701d1"),
-  "Мономодулі": form("yle2qk", "hbwgid", "6b2ce16ab4497a00b80995f8", "6b2ce16ab4497a00b80995f9"),
-  "Інше": form("jto6ee", "f5zldy", "6b154a15adaddbe301a688d3", "6b216c3769841f0feb6bc394"),
-} satisfies Record<ProductDirection, ReturnType<typeof form>>;
-
-export function isDirection(value: unknown): value is ProductDirection {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(forms, value);
-}
-
-export const trussEntryUrl = forms[trussDirection].url;
-export const leelooSiteEntryUrl = forms.Інше.url;
-export const frameHomesLeelooSiteEntryUrl = forms["Каркасні будинки"].url;
-export const emailProjectLeelooEntryUrl = forms.Інше.email;
-
-export function pageDirection(pathname: string): ProductDirection {
-  const [, section, slug] = pathname.split("/");
-  switch (section) {
-    case "derevyani-fermy-mzp": return trussDirection;
-    case "karkasno-panelni-budynky": return "Каркасні будинки";
-    case "kleyeni-konstruktsii": return "Клеєний брус і конструкції";
-    case "modulni-budynky": return "Модульні будинки";
-    case "monomodul": return "Мономодулі";
-    case "proekty":
-      if (["karkasno-panelnyi-budynok-77m", "panelno-modulnyi-budynok-93m"].includes(slug)) return "Каркасні будинки";
-  }
-  return "Інше";
-}
+export const trussEntryUrl = "https://go.timberx.com.ua/893ihl";
+export const trussEmailEntryUrl = "https://go.timberx.com.ua/jhtnti";
+export const leelooSiteEntryUrl = "https://go.timberx.com.ua/jto6ee";
+export const frameHomesLeelooSiteEntryUrl = "https://go.timberx.com.ua/ag6c2b";
+export const emailProjectLeelooEntryUrl = "https://go.timberx.com.ua/f5zldy";
 
 export function resolveLeelooSiteEntryUrl(pathname: string) {
-  return forms[pageDirection(pathname)].url;
+  return pathname.replace(/\/$/, "") === "/karkasno-panelni-budynky"
+    ? frameHomesLeelooSiteEntryUrl
+    : leelooSiteEntryUrl;
 }
 
 function cleanValue(value: string | null, maxLength = 1000) {
@@ -133,15 +90,13 @@ export function getLeadAttribution() {
 export function buildLeelooEntryUrl({
   sourceCta,
   leadPublicId,
-  quizTicket,
+  trussTicket,
   productInterest,
   entryUrl,
-  attribution: provided,
 }: {
-  attribution?: Partial<LeadAttribution>;
   sourceCta: string;
   leadPublicId?: string | null;
-  quizTicket?: string;
+  trussTicket?: string;
   productInterest?: string | null;
   entryUrl?: string;
 }) {
@@ -151,29 +106,24 @@ export function buildLeelooEntryUrl({
       : resolveLeelooSiteEntryUrl(window.location.pathname)
   );
 
-  if (!provided && typeof window === "undefined") {
+  if (typeof window === "undefined") {
     return resolvedEntryUrl;
   }
 
-  const attribution = provided ?? getLeadAttribution();
+  const attribution = getLeadAttribution();
   const url = new URL(resolvedEntryUrl);
 
   // The original ad content is already in quiz_attempts. Only change the outbound URL.
-  if (quizTicket !== undefined && (!isDirection(productInterest) || resolvedEntryUrl !== forms[productInterest].url || leadPublicId ||
-      !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(quizTicket))) {
-    throw new Error("Некоректний код переходу до форми.");
-  }
-  // Keep the existing “Запит КП” source only when the final direction still matches.
-  if (sourceCta === "frame_price" && productInterest === "Каркасні будинки" &&
-      resolvedEntryUrl === frameHomesLeelooSiteEntryUrl) {
-    url.searchParams.set("traffic_mark", "n56kw8");
+  if (trussTicket !== undefined && (resolvedEntryUrl !== trussEntryUrl || leadPublicId ||
+      !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(trussTicket))) {
+    throw new Error("Некоректний код переходу до форми ферм.");
   }
   const params = {
     utm_source: attribution?.utmSource ?? "timberx_site",
     utm_medium: attribution?.utmMedium ?? "website_messenger",
     utm_campaign: attribution?.utmCampaign,
     utm_term: attribution?.utmTerm,
-    utm_content: quizTicket ? `${productInterest === trussDirection ? "roof" : "quiz"}_${quizTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
+    utm_content: trussTicket ? `roof_${trussTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
     gclid: attribution?.gclid,
     fbclid: attribution?.fbclid,
     crm_lead_id: leadPublicId,

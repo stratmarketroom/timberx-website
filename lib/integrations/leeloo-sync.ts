@@ -1,6 +1,5 @@
 import "server-only";
 
-import { forms, trussDirection } from "@/lib/lead-system/attribution";
 import { createHash } from "node:crypto";
 import { createLeadPublicId, findLeadByPublicId } from "@/lib/lead-system/leads";
 import {
@@ -79,24 +78,23 @@ function quizReference(fields: unknown) {
 }
 
 // Use only the SUBSCRIBE event's own UTM. A profile can still point to a closed lead.
-function quizTicket(type: string, data: LeelooWebhookData) {
+function trussTicket(type: string, data: LeelooWebhookData) {
   if (type !== "SUBSCRIBE" || process.env.TIMBERX_QUIZ_CONFIRM !== "1") return null;
   const marks = data.utm_marks;
   const content = marks && typeof marks === "object" && "utm_content" in marks
     ? marks.utm_content : null;
-  if (typeof content !== "string" || !/^(roof|quiz)_/.test(content)) return null;
-  const match = /^(roof|quiz)_([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.exec(content);
-  const direction = Object.entries(forms).find(([name, form]) => {
-    const id = name === trussDirection ? process.env.TIMBERX_TRUSS_LGT_ID?.trim() || form.id : form.id;
-    return data.leadgentool_id === id;
-  })?.[0];
-  if (!match || !direction || (match[1] === "roof") !== (direction === trussDirection)) {
-    throw new Error("Missing or mismatched quiz ticket");
-  }
-  return { id: match[2], direction };
+  const expectedId = process.env.TIMBERX_TRUSS_LGT_ID?.trim();
+  const isTruss = expectedId ? data.leadgentool_id === expectedId
+    : data.leadgentool_name === "Ферми МЗП_Месенджер";
+  const match = typeof content === "string"
+    ? /^roof_([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.exec(content)
+    : null;
+  if (!isTruss && !match) return null;
+  if (!isTruss || !match) throw new Error("Missing or mismatched truss ticket");
+  return match[1];
 }
 
-async function confirmQuiz(ticket: { id: string; direction: string }, data: LeelooWebhookData, person: LeelooPerson,
+async function confirmQuiz(ticket: string, data: LeelooWebhookData, person: LeelooPerson,
   accountId: string, channel: string) {
   const account = person.accounts?.find(a => a.account_id === accountId);
   if ((data.person_id != null && data.person_id !== person.id) ||
@@ -109,8 +107,8 @@ async function confirmQuiz(ticket: { id: string; direction: string }, data: Leel
   if (channel === "email" && (!email || (eventEmail && eventEmail !== email))) {
     throw new Error("Conflicting quiz address");
   }
-  const code = await intakeRpc("tx_confirm_form", {
-    p_ticket: ticket.id, p_direction: ticket.direction, p_person: person.id, p_account: accountId,
+  const code = await intakeRpc("tx_confirm", {
+    p_ticket: ticket, p_person: person.id, p_account: accountId,
     p_channel: channel, p_connection: account.connection_id ?? null,
     p_email: channel === "email" ? email : null,
   });
@@ -122,6 +120,7 @@ async function confirmQuiz(ticket: { id: string; direction: string }, data: Leel
 function getLeadPublicId(data: LeelooWebhookData, customFields: unknown) {
   if (process.env.TIMBERX_QUIZ_CONFIRM === "1") {
     // Legacy quiz links can still carry their TX reference on the person.
+    // Truss subscriptions have already passed the mandatory ticket check.
     const reference = cleanString(data.crm_lead_id) ?? quizReference(data.custom_fields) ??
       quizReference(customFields);
     return reference && /^TX-[0-9]+$/.test(reference) ? reference : null;
@@ -490,17 +489,13 @@ async function syncLeelooWebhookEventWithReceipt(
   try {
     const person = await getLeelooPersonByAccountId(accountId);
     const channel = incomingChannel(person, data, accountId);
-    const ticket = quizTicket(type, data);
+    const ticket = trussTicket(type, data);
     const confirmed = ticket ? await confirmQuiz(ticket, data, person, accountId, channel) : null;
-    // A direct LGT can share a client with an unrelated open project.
-    const direct = type === "SUBSCRIBE" && !ticket && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
-      Object.values(forms).some(form => form.id === data.leadgentool_id || form.emailId === data.leadgentool_id) &&
-      !cleanString(data.crm_lead_id);
-    const profileOnly = !direct && type === "SUBSCRIBE" && !confirmed && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
+    const profileOnly = type === "SUBSCRIBE" && !confirmed && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
       !cleanString(data.crm_lead_id) && !quizReference(data.custom_fields) &&
       quizReference(person.custom_fields)?.startsWith("Q-");
     // A customer's message or a stale profile may mention an unrelated TX code.
-    const explicitLeadPublicId = type === "SUBSCRIBE" && !direct && !profileOnly
+    const explicitLeadPublicId = type === "SUBSCRIBE" && !profileOnly
       ? confirmed?.publicId ?? getLeadPublicId(data, person.custom_fields)
       : null;
     const explicitLead = confirmed ?? (explicitLeadPublicId
@@ -539,7 +534,7 @@ async function syncLeelooWebhookEventWithReceipt(
       person,
     });
 
-    const lead = direct ? null : resolvedClient.lead ??
+    const lead = resolvedClient.lead ??
       await resolveConversationLead(resolvedClient.clientId, type, channel);
 
     if (lead) {
