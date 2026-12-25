@@ -1,5 +1,6 @@
 "use client";
 
+import { QuizRecovery } from "./quiz-recovery";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { usePathname } from "next/navigation";
@@ -105,6 +106,7 @@ export function EstimateQuiz({
   const isProjectEstimate = Boolean(projectTitle);
   const useLeeloo = process.env.NEXT_PUBLIC_TRUSS_PILOT === "1";
   const direction = pageDirection(pathname);
+  const [attempt, setAttempt] = useState<{ retryId: string; ticket: string; url: string; opened: boolean } | null>(null);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const [productInterest, setProductInterest] = useState(
     normalizeProductDirection(initialProductInterest) ??
@@ -136,7 +138,13 @@ export function EstimateQuiz({
     setStatus("submitting");
     setErrorMessage("");
 
+    // Reserve the channel tab during the click, before the async prepare request.
+    let channelTab: Window | null = null;
     try {
+      if (useLeeloo) {
+        channelTab = window.open("about:blank", "_blank");
+        if (channelTab) channelTab.opener = null;
+      }
       const attribution = getLeadAttribution();
       if (useLeeloo) {
         const details = {
@@ -159,7 +167,9 @@ export function EstimateQuiz({
           sourceCta, productInterest, quizTicket: result.ticket, entryUrl: forms[productInterest].url,
         });
         trackAnalyticsEvent("quiz_completed", { source_cta: sourceCta, product_interest: productInterest });
-        window.location.assign(url);
+        const opened = Boolean(channelTab && !channelTab.closed);
+        if (opened) channelTab?.location.replace(url);
+        setAttempt({ retryId: retry.current.id, ticket: result.ticket, url, opened });
         return;
       }
       const response = await fetch("/api/leads", {
@@ -201,6 +211,7 @@ export function EstimateQuiz({
         is_project_estimate: isProjectEstimate,
       });
     } catch (error) {
+      channelTab?.close();
       setErrorMessage(
         error instanceof Error
           ? error.message
@@ -209,6 +220,8 @@ export function EstimateQuiz({
       setStatus("error");
     }
   }
+
+  if (attempt) return <QuizRecovery attempt={attempt} />;
 
   if (status === "success") {
     return (
@@ -376,6 +389,7 @@ export function EstimateQuiz({
         </p>
       ) : null}
 
+      {useLeeloo && <p className="text-sm text-white/75">Форма відкриється в новій вкладці. Після заповнення поверніться сюди, щоб перевірити, чи отримали ми заявку.</p>}
       <button
         type="submit"
         disabled={status === "submitting"}

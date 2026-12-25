@@ -1,3 +1,4 @@
+import { PendingQuizzes } from "./pending-quizzes";
 import { LeadList } from "./lead-list";
 import { listSnapshot } from "@/lib/admin/lead-list";
 import { crmOwners } from "@/lib/admin/auth";
@@ -761,7 +762,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
       ![status, priority, channel, direction, clientType, relationshipStatus, q].some(Boolean)) {
     const snapshot = await listSnapshot(archive==="archived").catch(() => null);
     if (!snapshot) return <main className="p-8">Не вдалося завантажити список. <a className="underline" href={archive==="archived"?"?view=list&archive=archived":"?view=list"}>Відкрити попередній список</a></main>;
-    return <LeadList key={archive+view} archived={archive==="archived"} initialBoard={view==="kanban"}
+    return <LeadList pending={archive === "active" ? <PendingQuizzes /> : null} key={archive+view} archived={archive==="archived"} initialBoard={view==="kanban"}
       labels={{channel:channelLabels,priority:priorityLabels,clientType:clientTypeLabels,relation:relationshipStatusLabels}} {...snapshot} owners={crmOwners()} role={adminRole} actor={actorName} stages={statusLabels} />;
   }
   const returnTo = createReturnTo({
@@ -796,6 +797,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   return (
     <main className="min-h-screen bg-[#F6F1EA] px-4 py-6 text-[#25201A] md:px-6 lg:px-8">
       <div className="mx-auto max-w-[96rem]">
+        {adminRole && archive === "active" && <PendingQuizzes />}
         {simpleListAvailable && (
           <Link
             href={archive === "archived" ? "/admin/leads/?archive=archived" : "/admin/leads/"}

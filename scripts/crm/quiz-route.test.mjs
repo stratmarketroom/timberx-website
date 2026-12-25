@@ -60,3 +60,22 @@ assert.throws(()=>attribution.buildLeelooEntryUrl({sourceCta:"test",quizTicket:t
 assert.equal(link.searchParams.get("product_interest"),input.productInterest);
 assert(!link.href.includes("hidden"));
 console.log("PASS gated route, consent, no phone, allowed fields, truss override, UTM and ticket");
+
+let received;
+modules.set("@/lib/lead-system/supabase-rest",{intakeRpc:async(name, args)=>{
+  assert.equal(name,"tx_quiz_recovery");
+  received=args;
+  return args.p_email ? "saved" : "pending";
+}});
+const recovery=load("app/api/leads/recovery/route.ts");
+const recover=(values={})=>recovery.POST({json:async()=>({retryId:input.retryId,ticket,...values})});
+for (const invalid of [{retryId:""}, {ticket:"invalid"}, {email:"not an address"}, {email:42}]) {
+  assert.equal((await recover(invalid)).status,400);
+}
+assert.equal(received,undefined);
+assert.deepEqual(await (await recover()).json(),{status:"pending"});
+assert.deepEqual(await (await recover({email:" test@example.test "})).json(),{status:"saved"});
+assert.equal(received.p_retry,input.retryId);
+assert.equal(received.p_ticket,ticket.slice(2));
+assert.equal(received.p_email,"test@example.test");
+console.log("PASS recovery validation, private response and normalized Email");

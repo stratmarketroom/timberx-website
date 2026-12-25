@@ -190,7 +190,7 @@ export async function deleteSupabaseRows({ table, filters }: SupabaseMutationOpt
 }
 
 export async function intakeRpc(
-  name: "tx_next_number" | "tx_prepare" | "tx_confirm" | "tx_confirm_form",
+  name: "tx_quiz_recovery" | "tx_next_number" | "tx_prepare" | "tx_confirm" | "tx_confirm_form",
   payload: Record<string, unknown> = {},
 ) {
   const { url } = getSupabaseConfig();
@@ -202,6 +202,10 @@ export async function intakeRpc(
   });
   if (!response.ok) throw new Error(`${name} failed (${response.status})`);
   const result: unknown = await response.json();
+  if (name === "tx_quiz_recovery") {
+    if (typeof result === "string" && ["waiting", "pending", "saved", "confirmed", "unavailable"].includes(result)) return result;
+    throw new Error("Invalid quiz recovery response");
+  }
   if (name === "tx_prepare" && result === null) return null;
   const pattern = name === "tx_prepare"
     ? /^Q-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/

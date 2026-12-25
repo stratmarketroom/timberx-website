@@ -43,7 +43,7 @@ begin
     or p_details->'hasConsent' is distinct from 'true'::jsonb then
     raise exception 'Invalid quiz';
   end if;
-  delete from quiz_attempts where lead_id is null and created_at < now()-interval '24 hours';
+  delete from quiz_attempts where lead_id is null and created_at < now()-interval '7 days';
   insert into quiz_attempts(retry_id,details) values(p_retry,p_details)
     on conflict do nothing;
   select * into strict a from quiz_attempts where retry_id=p_retry for update;
