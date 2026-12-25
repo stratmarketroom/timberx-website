@@ -16,8 +16,20 @@ const storageKey = "timberx_lead_attribution_v1";
 
 export const trussDirection = "Покрівельні ферми з МЗП";
 const base = "https://go.timberx.com.ua/";
-function form(combined: string, email: string, id: string, emailId: string) {
-  return { url: base + combined, email: base + email, id, emailId };
+// Leeloo issues a separate “Сайт TimberX” traffic mark for each form.
+const siteMarks = {
+  "893ihl": "qci28l", jhtnti: "m8kjnq",
+  ag6c2b: "6jpjg1", "1ei303": "nvt1je",
+  otxyt4: "ginke5", e44j09: "1qqyhe",
+  vy1vvo: "aghiu2", k5ieap: "hlzp17",
+  yle2qk: "8zoked", hbwgid: "yz58xh",
+  jto6ee: "65ni5e", f5zldy: "xmnb1w",
+} as const;
+function siteLink(code: keyof typeof siteMarks) {
+  return base + code + "?traffic_mark=" + siteMarks[code];
+}
+function form(combined: keyof typeof siteMarks, email: keyof typeof siteMarks, id: string, emailId: string) {
+  return { url: siteLink(combined), email: siteLink(email), id, emailId };
 }
 
 export const forms = {
@@ -148,6 +160,11 @@ export function buildLeelooEntryUrl({
   if (quizTicket !== undefined && (!isDirection(productInterest) || resolvedEntryUrl !== forms[productInterest].url || leadPublicId ||
       !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(quizTicket))) {
     throw new Error("Некоректний код переходу до форми.");
+  }
+  // Keep the existing “Запит КП” source only when the final direction still matches.
+  if (sourceCta === "frame_price" && productInterest === "Каркасні будинки" &&
+      resolvedEntryUrl === frameHomesLeelooSiteEntryUrl) {
+    url.searchParams.set("traffic_mark", "n56kw8");
   }
   const params = {
     utm_source: attribution?.utmSource ?? "timberx_site",

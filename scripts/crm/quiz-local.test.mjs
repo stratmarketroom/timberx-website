@@ -93,10 +93,23 @@ try {
   assert.equal(pageDirection("/unrecognized"), "Інше");
   assert.equal(pageDirection("/proekty/panelno-modulnyi-budynok-93m/"), "Каркасні будинки");
   const ids = new Set();
+  const marks = {
+    "893ihl":"qci28l", jhtnti:"m8kjnq", ag6c2b:"6jpjg1", "1ei303":"nvt1je",
+    otxyt4:"ginke5", e44j09:"1qqyhe", vy1vvo:"aghiu2", k5ieap:"hlzp17",
+    yle2qk:"8zoked", hbwgid:"yz58xh", jto6ee:"65ni5e", f5zldy:"xmnb1w",
+  };
   for (const [direction, path, combined, mail] of routes) {
     const form = forms[direction];
     assert.equal(pageDirection(path),direction);
     assert.equal(new URL(form.email).pathname,"/"+mail);
+    for (const [code, entryUrl] of [[combined,form.url],[mail,form.email]]) {
+      assert.equal(new URL(entryUrl).searchParams.get("traffic_mark"),marks[code]);
+      const click = new URL(buildLeelooEntryUrl({entryUrl,sourceCta:"project",leadPublicId:"TX-1234"}));
+      assert.deepEqual(click.searchParams.getAll("traffic_mark"),[marks[code]]);
+      assert.equal(click.searchParams.get("utm_source"),ad.utmSource);
+      assert.equal(click.searchParams.get("utm_content"),ad.utmContent);
+      assert.equal(click.searchParams.get("crm_lead_id"),"TX-1234");
+    }
     assert.equal(new URL(attribution.resolveLeelooSiteEntryUrl(path)).pathname,"/"+combined);
     for (const account of ["tg","em"]) {
       const details = {...ad, retryId:randomUUID(), hasConsent:true, productInterest:direction,
@@ -104,6 +117,10 @@ try {
       const {ticket} = await (await POST(request("api/leads/prepare",details))).json();
       const url = new URL(buildLeelooEntryUrl({...details,quizTicket:ticket,entryUrl:form.url}));
       assert.equal(url.pathname,"/"+combined);
+      assert.equal(url.searchParams.get("traffic_mark"),marks[combined]);
+      const proposal = new URL(buildLeelooEntryUrl({...details,sourceCta:"frame_price",quizTicket:ticket,entryUrl:form.url}));
+      assert.deepEqual(proposal.searchParams.getAll("traffic_mark"),[combined==="ag6c2b"?"n56kw8":marks[combined]]);
+      assert.equal(proposal.searchParams.get("utm_content"),url.searchParams.get("utm_content"));
       const data={account_id:account,connection_id:"local",person_id:"A",
         leadgentool_id:direction===attribution.trussDirection?lgtId:form.id,
         utm_marks:{utm_content:url.searchParams.get("utm_content")}};
