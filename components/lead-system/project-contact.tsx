@@ -5,19 +5,23 @@ import { useEffect, useRef, useState } from "react";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl, frameDirection, frameHomesLeelooSiteEntryUrl, getLeadAttribution,
+  generalDirection, generalEmailCtas, type generalDirectCtas, leelooSiteEntryUrl, emailProjectLeelooEntryUrl,
   modularDirection, modularEntryUrl, type modularDirectCtas,
   type frameDirectCtas, type glulamDirectCtas, glulamDirection, glulamEntryUrl,
 } from "@/lib/lead-system/attribution";
 
 export function ProjectContact({ sourceCta, className, children, label }: {
-  sourceCta: typeof modularDirectCtas[number] | typeof frameDirectCtas[number] | typeof glulamDirectCtas[number];
+  sourceCta: typeof generalEmailCtas[number] | typeof generalDirectCtas[number] | typeof modularDirectCtas[number] | typeof frameDirectCtas[number] | typeof glulamDirectCtas[number];
   label?: string;
   className: string;
   children: ReactNode;
 }) {
   const glulam = sourceCta.startsWith("glulam_");
   const modular = sourceCta.startsWith("modular_");
-  const productInterest = modular ? modularDirection : glulam ? glulamDirection : frameDirection;
+  const frame = sourceCta.startsWith("frame_");
+  const general = !frame && !modular && !glulam;
+  const email = generalEmailCtas.some(cta => cta === sourceCta);
+  const productInterest = general ? generalDirection : modular ? modularDirection : glulam ? glulamDirection : frameDirection;
   const request = useRef<string | null>(null);
   const busy = useRef(false);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
@@ -38,7 +42,7 @@ export function ProjectContact({ sourceCta, className, children, label }: {
     setStatus("loading");
     try {
       request.current ??= JSON.stringify({
-        ...getLeadAttribution(), retryId: crypto.randomUUID(), kind: modular ? "modular_direct" : glulam ? "glulam_direct" : "frame_direct",
+        ...getLeadAttribution(), retryId: crypto.randomUUID(), kind: general ? "general_direct" : modular ? "modular_direct" : glulam ? "glulam_direct" : "frame_direct",
         sourceCta, sourcePage: window.location.pathname, productInterest,
       });
       const response = await fetch("/api/leads/prepare/", {
@@ -51,13 +55,21 @@ export function ProjectContact({ sourceCta, className, children, label }: {
       if (!result.ok || !result.ticket) throw new Error("Missing ticket");
       const url = buildLeelooEntryUrl({
         sourceCta, productInterest,
-        ...(modular ? { modularTicket: result.ticket, entryUrl: modularEntryUrl } : glulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl }
+        ...(general ? { generalTicket: result.ticket, entryUrl: email ? emailProjectLeelooEntryUrl : leelooSiteEntryUrl }
+          : modular ? { modularTicket: result.ticket, entryUrl: modularEntryUrl } : glulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl }
           : { frameTicket: result.ticket, entryUrl: frameHomesLeelooSiteEntryUrl }),
       });
       window.location.assign(url);
     } catch {
       busy.current = false;
       setStatus("error");
+      return;
+    }
+    if (general) {
+      const placement = sourceCta === "home_email" ? "home_footer" : sourceCta === "footer_email" ? "footer"
+        : sourceCta === "contacts_email_button" ? "contacts_cta" : sourceCta.startsWith("contacts_") ? "contacts_direct"
+        : sourceCta.startsWith("production_") ? "production" : "header";
+      trackAnalyticsEvent(email ? "email_click" : "general_contact_click", { source_cta: sourceCta, placement });
       return;
     }
     trackAnalyticsEvent(modular ? "modular_contact_click" : glulam ? "glulam_contact_click" : "frame_contact_click", { source_cta: sourceCta });
@@ -68,7 +80,8 @@ export function ProjectContact({ sourceCta, className, children, label }: {
       <button type="button" className={className + " cursor-pointer text-left"}
         disabled={status === "loading"} onClick={openForm} aria-label={label} title={label}
         data-modular-contact={modular ? sourceCta : undefined}
-        data-frame-contact={glulam || modular ? undefined : sourceCta} data-glulam-contact={glulam ? sourceCta : undefined}>
+        data-general-contact={general ? sourceCta : undefined}
+        data-frame-contact={frame ? sourceCta : undefined} data-glulam-contact={glulam ? sourceCta : undefined}>
         {status === "loading" ? (label ? "…" : "Відкриваємо форму…") : children}
       </button>
       {status === "error" && (

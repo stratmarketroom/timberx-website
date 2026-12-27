@@ -116,6 +116,7 @@ const eventLabels: Record<string, string> = {
   leeloo_deal_synced: "Синхронізація угоди",
 };
 const kinds: Record<string, string> = {
+  general_contact_confirmed: "Звернення",
   modular_contact_confirmed: "Звернення",
   glulam_contact_confirmed: "Звернення",
   frame_contact_confirmed: "Звернення",
@@ -159,7 +160,7 @@ function activity(row: Row, code: string): Activity | null {
         : delivery || type === "business_letter_sent"
           ? "Передано в Leeloo"
           : "";
-  const productContact = type === "frame_contact_confirmed" || type === "glulam_contact_confirmed" || type === "modular_contact_confirmed";
+  const productContact = type === "general_contact_confirmed" || type === "frame_contact_confirmed" || type === "glulam_contact_confirmed" || type === "modular_contact_confirmed";
   const title = (productContact && contactTitleByCta(row.source_cta)) ||
     text(m.subject) ||
     text(m.file_name) ||
@@ -445,7 +446,7 @@ export async function getLeadPreview(publicId: string) {
   const original = metadata(
     events.findLast(
       (e) =>
-        e.event_type === "quiz_submitted" || e.event_type === "frame_contact_confirmed" || e.event_type === "glulam_contact_confirmed" || e.event_type === "modular_contact_confirmed" ||
+        e.event_type === "quiz_submitted" || e.event_type === "general_contact_confirmed" || e.event_type === "frame_contact_confirmed" || e.event_type === "glulam_contact_confirmed" || e.event_type === "modular_contact_confirmed" ||
         e.event_type === "manual_lead_created",
     ),
   );

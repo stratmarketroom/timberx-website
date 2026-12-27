@@ -7,10 +7,7 @@ import { SocialLinks } from "@/components/social-links";
 import { StructuredData } from "@/components/structured-data";
 import { buildBreadcrumbSchema, buildWebPageSchema } from "@/lib/schema";
 import { getSeoRobots } from "@/lib/seo-pages";
-import {
-  emailProjectLeelooEntryUrl,
-  leelooSiteEntryUrl,
-} from "@/lib/lead-system/attribution";
+import { ProjectContact } from "@/components/lead-system/project-contact";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
@@ -23,8 +20,7 @@ const directContacts = [
   },
   {
     label: "Email",
-    value: "office@timberx.com.ua",
-    href: emailProjectLeelooEntryUrl,
+    value: "sales@timberx.com.ua",
   },
 ] as const;
 
@@ -144,20 +140,12 @@ export default function ContactsPage() {
                         </AnalyticsLink>
                       </span>
                       <div className="flex items-center gap-2">
-                        <AnalyticsLink
-                          href={leelooSiteEntryUrl}
-                          eventName="telegram_click"
-                          eventParams={{ placement: "contacts_direct", source_cta: "contacts_telegram" }}
-                          leelooSourceCta="contacts_telegram"
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label="Telegram"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] text-[#f4dfcf] transition hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
+                        <ProjectContact sourceCta="contacts_channels" label="Написати через Telegram або Email" className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] text-[#f4dfcf] transition hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
                         >
                           <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="currentColor" aria-hidden="true">
                             <path d="M21.4 4.4a1 1 0 0 0-1-.1L3.3 11.2a1 1 0 0 0 .1 1.9l4.3 1.4 1.6 4.8a1 1 0 0 0 1.8.3l2.4-3.1 4.2 3.1a1 1 0 0 0 1.6-.6l2.4-13.6a1 1 0 0 0-.3-1zM9.6 14.1l7.8-6.1-6.5 7.4-.3 1.9-1-3.2z" />
                           </svg>
-                        </AnalyticsLink>
+                        </ProjectContact>
                         <AnalyticsLink
                           href="viber://chat?number=%2B380674121310"
                           eventName="viber_click"
@@ -187,16 +175,10 @@ export default function ContactsPage() {
                   ) : (
                     <p key={contact.label} className={`${bodyClass} text-base leading-7 text-[#d0d0d0]`}>
                       <span className="font-semibold text-white">{contact.label}:</span>{" "}
-                      <AnalyticsLink
-                        href={contact.href}
-                        eventName={contact.label === "Email" ? "email_click" : "contact_click"}
-                        eventParams={{ placement: "contacts_direct" }}
-                        target={contact.label === "Email" ? "_blank" : undefined}
-                        rel={contact.label === "Email" ? "noreferrer" : undefined}
-                        className="font-medium text-[#f4dfcf] transition hover:text-[#f2994a]"
+                      <ProjectContact sourceCta="contacts_email" className="font-medium text-[#f4dfcf] transition hover:text-[#f2994a]"
                       >
                         {contact.value}
-                      </AnalyticsLink>
+                      </ProjectContact>
                     </p>
                   ),
                 )}
@@ -212,16 +194,10 @@ export default function ContactsPage() {
                 >
                   Зателефонувати
                 </AnalyticsLink>
-                <AnalyticsLink
-                  href={emailProjectLeelooEntryUrl}
-                  eventName="email_click"
-                  eventParams={{ placement: "contacts_cta" }}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center rounded-[10px] border border-white/18 bg-[rgba(255,255,255,0.04)] px-5 py-3 text-center text-base font-semibold text-white transition hover:border-white/36 hover:bg-white/8"
+                <ProjectContact sourceCta="contacts_email_button" className="inline-flex items-center justify-center rounded-[10px] border border-white/18 bg-[rgba(255,255,255,0.04)] px-5 py-3 text-center text-base font-semibold text-white transition hover:border-white/36 hover:bg-white/8"
                 >
                   Написати на email
-                </AnalyticsLink>
+                </ProjectContact>
               </div>
             </div>
 

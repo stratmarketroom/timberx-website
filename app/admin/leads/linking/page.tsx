@@ -151,7 +151,7 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
                   <option value="" disabled>Оберіть проєкт</option>
                   {candidates.map((lead) => (
                     <option key={String(lead.public_id)} value={String(lead.public_id)}>
-                      {[lead.public_id,lead.project_title,lead.location].filter(Boolean).join(" · ")}
+                      {[lead.public_id,lead.product_interest,lead.project_title,lead.location].filter(Boolean).join(" · ")}
                     </option>
                   ))}
                   <option value="new">Інший проєкт — створити заявку</option>
@@ -283,7 +283,7 @@ async function pendingContacts() {
   const events = await selectSupabaseRows({
     table: "lead_events", select: "id,client_id,event_type,channel,source_cta,metadata,created_at,clients(name,company,public_id)",
     filters: { "metadata->>routing": "pending" },
-    rawFilters: { event_type: "in.(frame_contact_confirmed,glulam_contact_confirmed,modular_contact_confirmed)", lead_id: "is.null" }, order: "created_at.asc", limit: 100,
+    rawFilters: { event_type: "in.(frame_contact_confirmed,glulam_contact_confirmed,modular_contact_confirmed,general_contact_confirmed)", lead_id: "is.null" }, order: "created_at.asc", limit: 100,
   });
   if (!events.length) return [];
   const leads = await selectSupabaseRows({
@@ -292,9 +292,10 @@ async function pendingContacts() {
   });
   return events.map(event => {
     const owner = event.clients as Record<string, string> | null;
-    const direction = event.event_type === "modular_contact_confirmed" ? "Модульні будинки" :
+    const direction = event.event_type === "general_contact_confirmed" ? "Загальне звернення" :
+      event.event_type === "modular_contact_confirmed" ? "Модульні будинки" :
       event.event_type === "glulam_contact_confirmed" ? "Клеєний брус і конструкції" : "Каркасні будинки";
     return { event, direction, answers: contactDetails(event.metadata as Record<string, unknown>), client: owner?.company || owner?.name || owner?.public_id || "Клієнт",
-      candidates: leads.filter(l => l.client_id === event.client_id && l.product_interest === direction) };
+      candidates: leads.filter(l => l.client_id === event.client_id && (event.event_type === "general_contact_confirmed" || l.product_interest === direction)) };
   });
 }

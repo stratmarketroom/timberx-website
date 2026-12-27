@@ -1,6 +1,7 @@
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { intakeRpc } from "@/lib/lead-system/supabase-rest";
 import { generalTypicalProjects, modularTypicalProjects } from "@/lib/typical-projects";
+import { generalDirection, generalDirectCtas, generalEmailCtas, isGeneralHeaderPage } from "@/lib/lead-system/attribution";
 import { modularDirection, modularDirectCtas, isModularPage, glulamDirection, glulamDirectCtas, isGlulamPage, frameDirectCtas, frameDirection, isFramePage, trussDirection } from "@/lib/lead-system/attribution";
 
 const limits = {
@@ -8,6 +9,19 @@ const limits = {
   name: 160, phone: 40, landingPage: 1000, referrer: 1000, gclid: 300, fbclid: 300,
   utmSource: 200, utmMedium: 200, utmCampaign: 200, utmTerm: 200, utmContent: 200,
 };
+
+function generalAllowed(page: unknown, cta: unknown) {
+  if (typeof page !== "string" || !page.startsWith("/") || page.startsWith("//") ||
+      ![...generalDirectCtas,...generalEmailCtas].some(value => value === cta)) return false;
+  const path = page.replace(/\/$/, "");
+  switch (cta) {
+    case "general_header": case "general_mobile": return isGeneralHeaderPage(page);
+    case "home_email": return path === "";
+    case "footer_email": return path !== "" && !path.startsWith("/admin") && !path.startsWith("/monomodul");
+    case "production_hero": case "production_project": return path === "/technologies";
+    default: return path === "/contacts";
+  }
+}
 
 export async function POST(request: Request) {
   const trussEnabled = process.env.NEXT_PUBLIC_TRUSS_PILOT === "1";
@@ -20,8 +34,10 @@ export async function POST(request: Request) {
   const input = await request.json().catch(() => null);
   const glulam = input?.kind === "glulam_direct";
   const modular = input?.kind === "modular_direct";
-  const direct = modular || glulam || input?.kind === "frame_direct";
-  const allowed = modular ? input.productInterest === modularDirection && isModularPage(input.sourcePage) &&
+  const general = input?.kind === "general_direct";
+  const direct = general || modular || glulam || input?.kind === "frame_direct";
+  const allowed = general ? input.productInterest === generalDirection && generalAllowed(input.sourcePage, input.sourceCta)
+    : modular ? input.productInterest === modularDirection && isModularPage(input.sourcePage) &&
     modularDirectCtas.includes(input.sourceCta)
     : glulam ? input.productInterest === glulamDirection && isGlulamPage(input.sourcePage) &&
     glulamDirectCtas.includes(input.sourceCta) &&
@@ -29,7 +45,7 @@ export async function POST(request: Request) {
     : direct ? input.productInterest === frameDirection &&
     isFramePage(input.sourcePage) && frameDirectCtas.includes(input.sourceCta) &&
     (input.sourcePage.replace(/\/$/, "") === "/karkasno-panelni-budynky" || ["frame_header","frame_mobile"].includes(input.sourceCta))
-    : input?.productInterest === modularDirection || input?.productInterest === glulamDirection || (trussEnabled && input?.productInterest === trussDirection) ||
+    : input?.productInterest === generalDirection || input?.productInterest === modularDirection || input?.productInterest === glulamDirection || (trussEnabled && input?.productInterest === trussDirection) ||
     input?.productInterest === frameDirection;
   if (!allowed || (!direct && input?.hasConsent !== true) ||
       typeof input.retryId !== "string" ||

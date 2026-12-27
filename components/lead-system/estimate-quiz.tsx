@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl,
+  generalDirection, leelooSiteEntryUrl,
   modularDirection, modularEntryUrl, isModularPage,
   glulamDirection, glulamEntryUrl, isGlulamPage,
   trussDirection,
@@ -129,7 +130,8 @@ export function EstimateQuiz({
   const isFrame = productInterest === frameDirection && (!isProjectEstimate || projectCategory === "frame");
   const isGlulam = !isProjectEstimate && productInterest === glulamDirection;
   const isModular = productInterest === modularDirection && (!isProjectEstimate || projectCategory === "modular");
-  const usesChannelForm = isModular || isGlulam || isFrame || (pilot && productInterest === trussDirection);
+  const isGeneral = !isProjectEstimate && productInterest === generalDirection;
+  const usesChannelForm = isGeneral || isModular || isGlulam || isFrame || (pilot && productInterest === trussDirection);
   const telegramHref = leelooEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -164,7 +166,8 @@ export function EstimateQuiz({
         }
         const url = buildLeelooEntryUrl({
           sourceCta, productInterest,
-          ...(isModular ? { modularTicket: result.ticket, entryUrl: modularEntryUrl }
+          ...(isGeneral ? { generalTicket: result.ticket, entryUrl: leelooSiteEntryUrl }
+            : isModular ? { modularTicket: result.ticket, entryUrl: modularEntryUrl }
             : isGlulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl } : isFrame
             ? { frameTicket: result.ticket, entryUrl: frameHomesLeelooSiteEntryUrl }
             : { trussTicket: result.ticket, entryUrl: trussEntryUrl }),

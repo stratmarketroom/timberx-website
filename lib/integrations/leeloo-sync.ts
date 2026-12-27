@@ -105,6 +105,14 @@ function quizTicket(type: string, data: LeelooWebhookData) {
     }
     return { id: modular[1], form: "vy1vvo" };
   }
+  if (typeof content === "string" && /^(txsite|txmail)_/.test(content)) {
+    const general = /^(txsite|txmail)_([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.exec(content);
+    const email = general?.[1] === "txmail";
+    if (!general || data.leadgentool_id !== (email ? "6b216c3769841f0feb6bc394" : "6b154a15adaddbe301a688d3")) {
+      throw new Error("Missing or mismatched general ticket");
+    }
+    return { id: general[2], form: email ? "f5zldy" : "jto6ee" };
+  }
   const expectedId = process.env.TIMBERX_TRUSS_LGT_ID?.trim();
   const isTruss = expectedId ? data.leadgentool_id === expectedId
     : data.leadgentool_name === "Ферми МЗП_Месенджер";
@@ -129,7 +137,7 @@ async function confirmQuiz(ticket: {id: string; form: string}, data: LeelooWebho
   if (channel === "email" && (!email || (eventEmail && eventEmail !== email))) {
     throw new Error("Conflicting quiz address");
   }
-  const routed = ticket.form === "ag6c2b" || ticket.form === "otxyt4" || ticket.form === "vy1vvo";
+  const routed = ticket.form !== "893ihl";
   const code = await intakeRpc(routed ? "tx_confirm_routed" : "tx_confirm", {
     ...(routed ? { p_form: ticket.form } : {}),
     p_ticket: ticket.id, p_person: person.id, p_account: accountId,
@@ -535,7 +543,9 @@ async function syncLeelooWebhookEventWithReceipt(
       (data.leadgentool_id === "6b200ea38542103b4aa2f647" ||
        data.leadgentool_id === "6b2020f075b7005998c8b5e3" ||
        data.leadgentool_id === "6b2ce0dab4497a00b80973fc" ||
-       data.leadgentool_id === "6b2ce1305e2b4d7ecc7701d2");
+       data.leadgentool_id === "6b2ce1305e2b4d7ecc7701d2" ||
+       data.leadgentool_id === "6b154a15adaddbe301a688d3" ||
+       data.leadgentool_id === "6b216c3769841f0feb6bc394");
     const profileOnly = type === "SUBSCRIBE" && !confirmed && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
       !cleanString(data.crm_lead_id) && !quizReference(data.custom_fields) &&
       quizReference(person.custom_fields)?.startsWith("Q-");

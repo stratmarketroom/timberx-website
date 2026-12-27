@@ -283,6 +283,54 @@ try {
     }
   }
   console.log("PASS both frame catalog models, quantity, repeat and split");
+  async function generalContact(account,sourceCta,quiz=false){
+    const details={...ad,sourcePage:quiz?"/":"/contacts/",sourceCta,retryId:randomUUID(),
+      productInterest:"Інше",...(quiz?{hasConsent:true,location:"Київ"}:{kind:"general_direct"})};
+    const emailOnly=attribution.generalEmailCtas.includes(sourceCta);
+    const before=(await stats()).leads;
+    const {ticket}=await (await submit(details)).json();
+    assert(ticket);
+    assert.equal((await stats()).leads,before);
+    const url=new URL(attribution.buildLeelooEntryUrl({...details,generalTicket:ticket,
+      entryUrl:emailOnly?attribution.emailProjectLeelooEntryUrl:attribution.leelooSiteEntryUrl}));
+    const combinedId="6b154a15adaddbe301a688d3",mailId="6b216c3769841f0feb6bc394";
+    const data={account_id:account,connection_id:"local",person_id:"A",leadgentool_id:emailOnly?mailId:combinedId,
+      utm_marks:{utm_content:url.searchParams.get("utm_content")}};
+    await deliver({type:"SUBSCRIBE",data:{...data,leadgentool_id:emailOnly?combinedId:mailId}},500);
+    await deliver({type:"SUBSCRIBE",data:{...data,leadgentool_id:emailOnly?combinedId:mailId,
+      utm_marks:{utm_content:(emailOnly?"txsite_":"txmail_")+ticket.slice(2)}}},500);
+    if(emailOnly) await deliver({type:"SUBSCRIBE",data:{...data,account_id:"tg"}},500);
+    const event={type:"SUBSCRIBE",data};
+    const result=await deliver(event);
+    assert.equal(result.clientId,first.clientId);
+    assert.equal((await deliver(event)).duplicate,true);
+    assert.equal((await deliver({type:"SUBSCRIBE",data:{...data,created_at:"retry"}})).leadId,result.leadId);
+    const row=await one("select * from lead_events where event_type='general_contact_confirmed' and source_cta=$1 order by created_at desc limit 1",[sourceCta]);
+    assert.equal(row.lead_id,result.leadId);
+    assert.equal(row.utm_content,ad.utmContent);
+    assert.equal(row.metadata.personal_data_consent,quiz?true:undefined);
+    assert.equal(await one(watch),undefined);
+    return row;
+  }
+  const undecided=await generalContact("em","contacts_email");
+  assert.equal(undecided.metadata.routing,"pending");
+  assert.equal(undecided.lead_id,null);
+  await assert.rejects(route(undecided.id,"TX-1001"));
+  await route(undecided.id,"TX-1014");
+  await db.exec("update leads set archived_at=now()");
+  const start=await generalContact("tg","contacts_channels");
+  assert.equal(start.metadata.routing,"new");
+  const lead=await one("select * from leads where id=$1",[start.lead_id]);
+  assert.equal(lead.product_interest,"Інше");
+  assert.equal(lead.product_interest_other,"Загальне звернення із сайту");
+  assert.equal((await generalContact("em","contacts_email_button")).lead_id,start.lead_id);
+  const anotherQuiz=await generalContact("em","standard_cta_send_data",true);
+  assert.equal(anotherQuiz.lead_id,start.lead_id);
+  const separate=await route(anotherQuiz.id,"new");
+  assert.equal((await one("select location from leads where public_id=$1",[separate.code])).location,"Київ");
+  assert.equal((await generalContact("tg","general_header")).metadata.routing,"pending");
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='general_contact_confirmed'")).n,5);
+  console.log("PASS general quiz, direct Email, form isolation, retries, product assignment, archive and split");
 } finally {
   await db.close();
 }

@@ -12,6 +12,7 @@ export type LeadAttribution = {
 
 const storageKey = "timberx_lead_attribution_v1";
 
+export const generalDirection = "Інше";
 export const trussDirection = "Покрівельні ферми з МЗП";
 export const modularDirection = "Модульні будинки";
 export const glulamDirection = "Клеєний брус і конструкції";
@@ -31,6 +32,14 @@ export const trussEmailEntryUrl = base + tunnelForms[trussDirection].email;
 export const leelooSiteEntryUrl = base + tunnelForms.Інше.quiz;
 export const frameHomesLeelooSiteEntryUrl = base + tunnelForms[frameDirection].quiz;
 export const emailProjectLeelooEntryUrl = base + tunnelForms.Інше.email;
+export const generalDirectCtas = [
+  "general_header", "general_mobile", "contacts_channels", "production_hero", "production_project",
+] as const;
+export const generalEmailCtas = ["home_email", "footer_email", "contacts_email", "contacts_email_button"] as const;
+export function isGeneralHeaderPage(path: unknown) {
+  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty", "/derevyani-fermy-mzp"]
+    .includes(path.replace(/\/$/, ""));
+}
 export const modularEntryUrl = base + tunnelForms[modularDirection].quiz;
 export const modularDirectCtas = ["modular_header", "modular_mobile"] as const;
 export function isModularPage(path: unknown) {
@@ -125,6 +134,7 @@ export function buildLeelooEntryUrl({
   sourceCta,
   leadPublicId,
   trussTicket,
+  generalTicket,
   modularTicket,
   glulamTicket,
   frameTicket,
@@ -134,6 +144,7 @@ export function buildLeelooEntryUrl({
   sourceCta: string;
   leadPublicId?: string | null;
   trussTicket?: string;
+  generalTicket?: string;
   modularTicket?: string;
   glulamTicket?: string;
   frameTicket?: string;
@@ -154,6 +165,13 @@ export function buildLeelooEntryUrl({
   const url = new URL(resolvedEntryUrl);
 
   // The original ad content is already in quiz_attempts. Only change the outbound URL.
+  const directEmail = generalEmailCtas.some(cta => cta === sourceCta);
+  if (generalTicket !== undefined && (trussTicket !== undefined || frameTicket !== undefined ||
+      modularTicket !== undefined || glulamTicket !== undefined || leadPublicId ||
+      resolvedEntryUrl !== (directEmail ? emailProjectLeelooEntryUrl : leelooSiteEntryUrl) ||
+      productInterest !== generalDirection || !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(generalTicket))) {
+    throw new Error("Некоректний код переходу до загальної форми.");
+  }
   if (trussTicket !== undefined && (resolvedEntryUrl !== trussEntryUrl || leadPublicId ||
       !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(trussTicket))) {
     throw new Error("Некоректний код переходу до форми ферм.");
@@ -178,7 +196,7 @@ export function buildLeelooEntryUrl({
     utm_medium: attribution?.utmMedium ?? "website_messenger",
     utm_campaign: attribution?.utmCampaign,
     utm_term: attribution?.utmTerm,
-    utm_content: modularTicket ? `txmod_${modularTicket.slice(2)}` : glulamTicket ? `txglulam_${glulamTicket.slice(2)}` : frameTicket ? `txframe_${frameTicket.slice(2)}` : trussTicket ? `roof_${trussTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
+    utm_content: generalTicket ? (directEmail ? "txmail_" : "txsite_") + generalTicket.slice(2) : modularTicket ? `txmod_${modularTicket.slice(2)}` : glulamTicket ? `txglulam_${glulamTicket.slice(2)}` : frameTicket ? `txframe_${frameTicket.slice(2)}` : trussTicket ? `roof_${trussTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
     gclid: attribution?.gclid,
     fbclid: attribution?.fbclid,
     crm_lead_id: leadPublicId,

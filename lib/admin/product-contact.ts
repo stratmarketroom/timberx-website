@@ -1,5 +1,14 @@
 export function contactTitleByCta(cta: unknown) {
   switch (cta) {
+    case "general_header": return "Загальне звернення з шапки сайту";
+    case "general_mobile": return "Загальне звернення з мобільного меню";
+    case "contacts_channels": return "Звернення зі сторінки контактів";
+    case "production_hero": return "Надіслати проєкт · виробництво, перший екран";
+    case "production_project": return "Надіслати проєкт · виробництво";
+    case "home_email": return "Email · головна";
+    case "footer_email": return "Email · нижня частина сайту";
+    case "contacts_email": return "Email · контакти";
+    case "contacts_email_button": return "Написати на email · контакти";
     case "frame_community": return "Завдання для громади";
     case "frame_individual": return "Індивідуальний проєкт";
     case "frame_drawings": return "Креслення й технічне завдання";

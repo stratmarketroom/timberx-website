@@ -38,7 +38,7 @@ create or replace function public.tx_prepare(p_retry uuid, p_details jsonb)
 returns text language plpgsql security invoker set search_path = public, pg_temp as $$
 declare a quiz_attempts;
 begin
-  if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки','Клеєний брус і конструкції','Модульні будинки')
+  if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки','Клеєний брус і конструкції','Модульні будинки','Інше')
     or p_details ? 'confirmedEvent'
     or (case when p_details->>'kind'='frame_direct' then
       p_details->>'productInterest' is distinct from 'Каркасні будинки'
@@ -56,6 +56,12 @@ begin
       p_details->>'productInterest' is distinct from 'Модульні будинки'
       or coalesce(p_details->>'sourcePage','') !~ '^/modulni-budynky(/(dlya-developeriv|dlya-gromad|dlya-zhk|faq|proekty(/[a-z0-9-]+)?))?/?$'
       or coalesce(p_details->>'sourceCta','') not in ('modular_header','modular_mobile')
+      or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
+    when p_details->>'kind'='general_direct' then
+      p_details->>'productInterest' is distinct from 'Інше'
+      or coalesce(p_details->>'sourcePage','') !~ '^/($|[^/])'
+      or coalesce(p_details->>'sourceCta','') not in ('general_header','general_mobile','contacts_channels',
+        'production_hero','production_project','home_email','footer_email','contacts_email','contacts_email_button')
       or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
     else p_details->'hasConsent' is distinct from 'true'::jsonb end) then
     raise exception 'Invalid quiz';
@@ -97,11 +103,19 @@ begin
   if (case p_form when '893ihl' then 'Покрівельні ферми з МЗП'
                   when 'ag6c2b' then 'Каркасні будинки'
                   when 'otxyt4' then 'Клеєний брус і конструкції'
-                  when 'vy1vvo' then 'Модульні будинки' end) is distinct from
+                  when 'vy1vvo' then 'Модульні будинки'
+                  when 'jto6ee' then 'Інше' when 'f5zldy' then 'Інше' end) is distinct from
       coalesce(a.details->>'productInterest',(select product_interest from leads where id=a.lead_id))
-      or p_form is null or p_form not in ('893ihl','ag6c2b','otxyt4','vy1vvo') then
+      or p_form is null or p_form not in ('893ihl','ag6c2b','otxyt4','vy1vvo','jto6ee','f5zldy') then
     raise exception 'Wrong quiz form';
   end if;
+  -- Both forms share a direction. Bind the channel and exact form even on retry.
+  if p_form in ('jto6ee','f5zldy') and (
+    (p_form='f5zldy' and p_channel<>'email') or
+    p_form is distinct from coalesce(a.details->>'confirmedForm',
+      case when a.details->>'kind'='general_direct' and a.details->>'sourceCta' in
+        ('home_email','footer_email','contacts_email','contacts_email_button') then 'f5zldy' else 'jto6ee' end)
+  ) then raise exception 'Wrong general form'; end if;
   -- Serialize identity resolution across distinct attempts by the same person.
   perform pg_advisory_xact_lock(hashtextextended('quiz-person:'||p_person,0));
   if p_channel='email' then
@@ -147,8 +161,9 @@ begin
   end if;
   -- The locked client serializes independent clicks, including channel changes.
   -- Direct contacts can share a lead, so use the history event as their receipt.
-  if p_form in ('ag6c2b','otxyt4','vy1vvo') then
-    contact_event := case when p_form='vy1vvo' then 'modular_contact_confirmed'
+  if p_form in ('ag6c2b','otxyt4','vy1vvo','jto6ee','f5zldy') then
+    contact_event := case when p_form in ('jto6ee','f5zldy') then 'general_contact_confirmed'
+                          when p_form='vy1vvo' then 'modular_contact_confirmed'
                           when p_form='otxyt4' then 'glulam_contact_confirmed' else 'frame_contact_confirmed' end;
     if a.account_id is not null then
       if a.account_id<>p_account or a.person_id<>p_person then raise exception 'Ticket already used'; end if;
@@ -157,15 +172,22 @@ begin
       return 'DIRECT:'||cid||':'||coalesce(lid::text,'');
     end if;
     matches_ids := array(select id from leads where client_id=cid and archived_at is null
-      and product_interest=d->>'productInterest' order by id limit 2 for update);
+      and product_interest=d->>'productInterest'
+      and (contact_event<>'general_contact_confirmed' or product_interest_other='Загальне звернення із сайту')
+      order by id limit 2 for update);
     routing := case cardinality(matches_ids) when 0 then 'new' when 1 then 'repeat' else 'pending' end;
+    -- A general message may concern a specific project. Let its owner choose.
+    if contact_event='general_contact_confirmed' and routing='new' and exists(
+      select 1 from leads where client_id=cid and archived_at is null
+    ) then routing := 'pending'; end if;
     if routing='repeat' then lid := matches_ids[1]; end if;
   end if;
   if routing is null or routing='new' then
     code := tx_next_number();
-    insert into leads(public_id,client_id,initial_channel,product_interest,project_title,project_type,scale,location,timeline,
+    insert into leads(public_id,client_id,initial_channel,product_interest,product_interest_other,project_title,project_type,scale,location,timeline,
       source_page,source_cta,landing_page,referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,gclid,fbclid)
-    values(code,cid,p_channel::lead_channel,d->>'productInterest',d->>'projectTitle',coalesce(d->>'projectType',d->>'projectTitle'),d->>'scale',d->>'location',d->>'timeline',
+    values(code,cid,p_channel::lead_channel,d->>'productInterest',
+      case when d->>'productInterest'='Інше' then 'Загальне звернення із сайту' end,d->>'projectTitle',coalesce(d->>'projectType',d->>'projectTitle'),d->>'scale',d->>'location',d->>'timeline',
       d->>'sourcePage',d->>'sourceCta',d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',
       d->>'utmCampaign',d->>'utmContent',d->>'utmTerm',d->>'gclid',d->>'fbclid') returning id into lid;
   end if;
@@ -184,7 +206,7 @@ begin
         'location',d->>'location','timeline',d->>'timeline') else '{}'::jsonb end)
       returning id into eid;
     update quiz_attempts set account_id=p_account,person_id=p_person,
-      details=jsonb_build_object('kind',d->>'kind','productInterest',d->>'productInterest','confirmedEvent',eid)
+      details=jsonb_build_object('kind',d->>'kind','productInterest',d->>'productInterest','confirmedEvent',eid,'confirmedForm',p_form)
       where ticket=p_ticket;
     return 'DIRECT:'||cid||':'||coalesce(lid::text,'');
   end if;
@@ -217,24 +239,26 @@ declare e lead_events;
   owner_id uuid;
   direction text;
 begin
-  select client_id into strict owner_id from lead_events where id=p_event and event_type in ('frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed');
+  select client_id into strict owner_id from lead_events where id=p_event and event_type in ('frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed','general_contact_confirmed');
   perform 1 from clients where id=owner_id and merged_into_client_id is null for update;
   if not found then raise exception 'Invalid owner'; end if;
   select * into strict e from lead_events where id=p_event and client_id=owner_id
-    and event_type in ('frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed') for update;
-  direction := case when e.event_type='modular_contact_confirmed' then 'Модульні будинки'
+    and event_type in ('frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed','general_contact_confirmed') for update;
+  direction := case when e.event_type='general_contact_confirmed' then 'Інше'
+                    when e.event_type='modular_contact_confirmed' then 'Модульні будинки'
                     when e.event_type='glulam_contact_confirmed' then 'Клеєний брус і конструкції' else 'Каркасні будинки' end;
   if p_target='new' and ((e.metadata->>'routing'='repeat' and e.lead_id is not null)
     or (e.metadata->>'routing'='pending' and e.lead_id is null)) then
     code := tx_next_number();
-    insert into leads(public_id,client_id,initial_channel,product_interest,project_title,project_type,scale,location,timeline,source_page,source_cta,landing_page,
+    insert into leads(public_id,client_id,initial_channel,product_interest,product_interest_other,project_title,project_type,scale,location,timeline,source_page,source_cta,landing_page,
       referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,gclid,fbclid)
-    values(code,owner_id,e.channel,direction,e.metadata->>'project_title',e.metadata->>'project_type',e.metadata->>'scale',e.metadata->>'location',e.metadata->>'timeline',e.source_page,e.source_cta,e.landing_page,
+    values(code,owner_id,e.channel,direction,case when direction='Інше' then 'Загальне звернення із сайту' end,
+      e.metadata->>'project_title',e.metadata->>'project_type',e.metadata->>'scale',e.metadata->>'location',e.metadata->>'timeline',e.source_page,e.source_cta,e.landing_page,
       e.referrer,e.utm_source,e.utm_medium,e.utm_campaign,e.utm_content,e.utm_term,
       e.metadata->>'gclid',e.metadata->>'fbclid') returning id into lid;
   elsif e.metadata->>'routing'='pending' and e.lead_id is null then
     select id,public_id into strict lid,code from leads where public_id=p_target and client_id=owner_id
-      and archived_at is null and product_interest=direction for update;
+      and archived_at is null and (direction='Інше' or product_interest=direction) for update;
   else
     raise exception 'Already routed';
   end if;

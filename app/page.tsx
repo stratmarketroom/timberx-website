@@ -1,3 +1,4 @@
+import { ProjectContact } from "@/components/lead-system/project-contact";
 import Image from "next/image";
 import Link from "next/link";
 import { AnalyticsLink } from "../components/analytics-link";
@@ -827,14 +828,7 @@ export default function Home() {
                 </p>
                 <p>
                   <span className="font-medium text-white/88">Email:</span>{" "}
-                  <AnalyticsLink
-                    href="mailto:office@timberx.com.ua"
-                    eventName="email_click"
-                    eventParams={{ placement: "home_footer" }}
-                    className="font-medium transition hover:text-[#F2994A]"
-                  >
-                    office@timberx.com.ua
-                  </AnalyticsLink>
+                  <ProjectContact sourceCta="home_email" className="font-medium transition hover:text-[#F2994A]">sales@timberx.com.ua</ProjectContact>
                 </p>
                 <p>
                   <span className="font-medium text-white/88">Офіс:</span> 10001, м. Житомир, проспект

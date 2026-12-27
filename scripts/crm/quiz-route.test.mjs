@@ -36,7 +36,7 @@ const input={retryId:crypto.randomUUID(),hasConsent:true,productInterest:attribu
 const post = (values={}) => POST({json:async()=>({...input,...values})});
 assert.equal((await post()).status,503);
 Object.assign(env,{NEXT_PUBLIC_TRUSS_PILOT:"1",TIMBERX_CRM_SEQUENCE:"1",TIMBERX_CRM_MULTI_CHANNEL_SYNC:"1",TIMBERX_QUIZ_CONFIRM:"1"});
-for(const invalid of [{hasConsent:false},{productInterest:"Інше"},{retryId:"invalid"}]){
+for(const invalid of [{hasConsent:false},{productInterest:"Мономодулі"},{retryId:"invalid"}]){
   assert.equal((await post(invalid)).status,400);
 }
 assert.equal(saved,undefined);
@@ -141,3 +141,25 @@ for(const sourcePage of ["/","/proekty/","/modulni-budynky/proekty/skaut-50/","/
   assert.equal((await post({...direct,sourcePage,sourceCta:"frame_header"})).status,400);
 }
 console.log("PASS frame header routes and model ownership");
+
+for(const sourceCta of [...attribution.generalDirectCtas,...attribution.generalEmailCtas]){
+  const email=attribution.generalEmailCtas.includes(sourceCta);
+  const links=[];
+  window.location.pathname=sourceCta.startsWith("contacts_")?"/contacts/":
+    sourceCta.startsWith("production_")?"/technologies/":sourceCta==="footer_email"?"/modulni-budynky/":"/";
+  window.location.assign=url=>links.push(new URL(url));
+  const {ProjectContact}=load("components/lead-system/project-contact.tsx",{
+    crypto,AbortSignal,fetch:async(path,options)=>POST({json:async()=>JSON.parse(options.body)}),
+  });
+  const click=ProjectContact({sourceCta,className:"",children:"test"}).props.children[0].props.onClick;
+  await Promise.all([click(),click()]);
+  assert.equal(links.length,1);
+  assert.equal(links[0].pathname,email?"/f5zldy":"/jto6ee");
+  assert.equal(links[0].searchParams.get("utm_content"),(email?"txmail_":"txsite_")+ticket.slice(2));
+  assert.equal(saved.p_details.sourceCta,sourceCta);
+  assert.equal(saved.p_details.utmContent,"ad 1");
+  assert(!("hasConsent" in saved.p_details));
+}
+assert.equal((await post({sourcePage:"/",kind:"general_direct",sourceCta:"contacts_email",productInterest:"Інше"})).status,400);
+assert.throws(()=>attribution.buildLeelooEntryUrl({generalTicket:ticket,productInterest:"Інше",sourceCta:"contacts_email",entryUrl:attribution.leelooSiteEntryUrl}));
+console.log("PASS general buttons, combined and direct Email forms, invalid source, click deduplication");
