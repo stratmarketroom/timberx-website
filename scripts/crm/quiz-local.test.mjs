@@ -76,25 +76,28 @@ try {
   const frame = {...ad, hasConsent:true, productInterest:"Каркасні будинки",
     sourcePage:"/karkasno-panelni-budynky/", sourceCta:"frame_estimate"};
   const submit = details => POST(request("api/leads/prepare",details));
-  assert.equal((await submit({...frame,retryId:randomUUID()})).status,400);
-  // Production webhook must protect old leads even before public buttons are enabled.
+  assert.equal((await submit({...frame,retryId:randomUUID(),hasConsent:false})).status,400);
+  // Without a ticket the profile is insufficient to identify a lead.
   for (const id of ["6b200ea38542103b4aa2f647","6b2020f075b7005998c8b5e3"]) {
     const unbound = await deliver({type:"SUBSCRIBE",data:{account_id:"em",person_id:"A",
       connection_id:"local",leadgentool_id:id,created_at:"before-pilot"}});
     assert.equal(unbound.leadId,null);
     assert.equal(unbound.clientId,first.clientId);
   }
-  env.NEXT_PUBLIC_FRAME_PILOT="1";
   env.NEXT_PUBLIC_TRUSS_PILOT="0";
-  assert.equal((await submit({...frame,retryId:randomUUID(),sourcePage:"/"})).status,400);
   const watch = readFileSync(new URL("quiz-watch.sql",import.meta.url),"utf8");
   const noTicket = await deliver({type:"SUBSCRIBE",data:{account_id:"em",person_id:"A",
     connection_id:"local",leadgentool_id:"6b200ea38542103b4aa2f647"}});
   assert.equal(noTicket.leadId,null);
+  const route = (id,target) => one("select tx_route_frame_event($1,$2,'test') code",[id,target]);
+  let firstFrame;
   for (const account of ["tg","em"]) {
-    const details = {...frame,retryId:randomUUID()};
+    const details = {...frame,retryId:randomUUID(), sourceCta:account==="tg"?"frame_estimate":"frame_price",
+      sourcePage:account==="tg"?frame.sourcePage:"/",location:"Львів",name:"Test"};
+    const before=(await stats()).leads;
     const {ticket} = await (await submit(details)).json();
     assert(ticket);
+    assert.equal((await stats()).leads,before);
     assert.equal((await one(watch)).state,"waiting");
     assert.equal((await (await submit(details)).json()).ticket,ticket);
     const link = new URL(attribution.buildLeelooEntryUrl({...details,frameTicket:ticket,
@@ -108,23 +111,31 @@ try {
     await deliver({...event,data:{...data,leadgentool_id:lgtId}},500);
     await deliver({...event,data:{...data,leadgentool_id:lgtId,utm_marks:{utm_content:"roof_"+ticket.slice(2)}}},500);
     assert.equal((await one("select lead_id from quiz_attempts where retry_id=$1",[details.retryId])).lead_id,null);
-    env.NEXT_PUBLIC_FRAME_PILOT="0";
     const result = await deliver(event);
     assert.equal(await one(watch),undefined);
     assert.equal(result.clientId,first.clientId);
     assert.equal((await deliver(event)).duplicate,true);
     const row = await one("select * from leads where id=$1",[result.leadId]);
     assert.equal(row.product_interest,frame.productInterest);
-    assert.equal(row.source_cta,frame.sourceCta);
+    assert.equal(row.source_cta,"frame_estimate");
     assert.equal(row.utm_content,ad.utmContent);
-    assert.equal(row.initial_channel,account==="tg"?"telegram":"email");
-    env.NEXT_PUBLIC_FRAME_PILOT="1";
+    assert.equal(row.initial_channel,"telegram");
+    const entry=await one("select * from lead_events where source_cta=$1 and lead_id=$2",[details.sourceCta,result.leadId]);
+    assert.equal(entry.channel,account==="tg"?"telegram":"email");
+    assert.equal(entry.source_page,details.sourcePage);
+    assert.equal(entry.metadata.personal_data_consent,true);
+    assert.equal(entry.metadata.location,details.location);
+    assert.equal((await stats()).leads,4);
+    if(account==="tg") firstFrame=result.leadId;
+    else {
+      assert.equal(result.leadId,firstFrame);
+      assert.equal(entry.metadata.routing,"repeat");
+      assert.equal((await route(entry.id,"new")).code,"TX-1005");
+    }
   }
   assert.equal((await stats()).leads,5);
   assert.equal((await stats()).clients,1);
-  console.log("PASS frame Email + Telegram, cross-form rejection, retry, UTM, delayed confirmation after switch-off");
-  env.NEXT_PUBLIC_FRAME_PILOT="0";
-  const route = (id,target) => one("select tx_route_frame_event($1,$2,'test') code",[id,target]);
+  console.log("PASS frame Email + Telegram, cross-form rejection, retry, UTM, one lead across channels and manual split");
   async function direct(account,sourceCta) {
     const details={...ad,kind:"frame_direct",sourceCta,productInterest:frame.productInterest,
       sourcePage:frame.sourcePage,retryId:randomUUID(),utmContent:sourceCta};
@@ -171,7 +182,7 @@ try {
   assert.equal((await direct("tg","frame_individual")).lead_id,fresh.lead_id);
   assert.equal((await stats()).leads,7);
   assert.equal((await stats()).clients,1);
-  assert.equal((await one("select count(*)::int n from lead_events where event_type='frame_contact_confirmed'")).n,4);
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='frame_contact_confirmed'")).n,6);
   console.log("PASS direct requests, retries, ambiguity, manual routing, split, archive and channel switch");
   async function product(account,sourceCta,options={},modular=false) {
     const details={...ad,kind:"glulam_direct",sourceCta,productInterest:attribution.glulamDirection,
@@ -247,6 +258,31 @@ try {
   assert.equal((await stats()).leads,13);
   assert.equal((await one("select count(*)::int n from lead_events where event_type='modular_contact_confirmed'")).n,5);
   console.log("PASS modular project, channel switch, split, manual assignment, general quiz and archive");
+  await db.exec("update leads set archived_at=now() where product_interest='Каркасні будинки'");
+  for (const [slug,model] of [["karkasno-panelnyi-budynok-77m","Каркасно-панельний будинок Сімейний 77 м²"],
+      ["panelno-modulnyi-budynok-93m","Каркасний будинок 93 м²"]]) {
+    const sourcePage="/proekty/"+slug+"/";
+    const details={...frame,sourcePage,sourceCta:"typical_project_estimate",retryId:randomUUID(),scale:"3–10",projectTitle:"forged"};
+    const {ticket}=await (await submit(details)).json();
+    assert(ticket);
+    const data={account_id:"em",connection_id:"local",person_id:"A",leadgentool_id:"6b200ea38542103b4aa2f647",
+      utm_marks:{utm_content:"txframe_"+ticket.slice(2)}};
+    const result=await deliver({type:"SUBSCRIBE",data});
+    const entry=await one("select * from lead_events where source_page=$1 and lead_id=$2",[sourcePage,result.leadId]);
+    assert.equal(entry.metadata.project_slug,slug);
+    assert.equal(entry.metadata.project_category,"frame");
+    assert.equal(entry.metadata.project_type,model);
+    assert.equal(entry.metadata.scale,"3–10");
+    assert.equal(entry.metadata.routing,slug.includes("77m")?"new":"repeat");
+    if(entry.metadata.routing==="repeat"){
+      const split=await route(entry.id,"new");
+      const lead=await one("select * from leads where public_id=$1",[split.code]);
+      assert.equal(lead.project_type,model);
+      assert.equal(lead.project_title,"Каркасно-панельний будинок Сімейний 93 м²");
+      assert.equal(lead.scale,"3–10");
+    }
+  }
+  console.log("PASS both frame catalog models, quantity, repeat and split");
 } finally {
   await db.close();
 }

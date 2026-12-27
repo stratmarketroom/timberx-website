@@ -11,7 +11,7 @@ import {
   trussDirection,
   trussEntryUrl,
   frameHomesLeelooSiteEntryUrl,
-  framePilotEnabled,
+  frameDirection,
   getLeadAttribution,
   resolveLeelooSiteEntryUrl,
 } from "@/lib/lead-system/attribution";
@@ -126,10 +126,10 @@ export function EstimateQuiz({
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [leadPublicId, setLeadPublicId] = useState("");
-  const isFramePilot = !isProjectEstimate && framePilotEnabled(productInterest, pathname);
+  const isFrame = productInterest === frameDirection && (!isProjectEstimate || projectCategory === "frame");
   const isGlulam = !isProjectEstimate && productInterest === glulamDirection;
   const isModular = productInterest === modularDirection && (!isProjectEstimate || projectCategory === "modular");
-  const usesChannelForm = isModular || isGlulam || isFramePilot || (pilot && productInterest === trussDirection);
+  const usesChannelForm = isModular || isGlulam || isFrame || (pilot && productInterest === trussDirection);
   const telegramHref = leelooEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -165,7 +165,7 @@ export function EstimateQuiz({
         const url = buildLeelooEntryUrl({
           sourceCta, productInterest,
           ...(isModular ? { modularTicket: result.ticket, entryUrl: modularEntryUrl }
-            : isGlulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl } : isFramePilot
+            : isGlulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl } : isFrame
             ? { frameTicket: result.ticket, entryUrl: frameHomesLeelooSiteEntryUrl }
             : { trussTicket: result.ticket, entryUrl: trussEntryUrl }),
         });

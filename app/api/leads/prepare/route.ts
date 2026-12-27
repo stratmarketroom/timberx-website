@@ -1,7 +1,7 @@
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { intakeRpc } from "@/lib/lead-system/supabase-rest";
-import { modularTypicalProjects } from "@/lib/typical-projects";
-import { modularDirection, modularDirectCtas, isModularPage, glulamDirection, glulamDirectCtas, isGlulamPage, frameDirectCtas, frameDirection, framePilotEnabled, trussDirection } from "@/lib/lead-system/attribution";
+import { generalTypicalProjects, modularTypicalProjects } from "@/lib/typical-projects";
+import { modularDirection, modularDirectCtas, isModularPage, glulamDirection, glulamDirectCtas, isGlulamPage, frameDirectCtas, frameDirection, isFramePage, trussDirection } from "@/lib/lead-system/attribution";
 
 const limits = {
   sourcePage: 500, sourceCta: 160, scale: 220, timeline: 220, location: 220,
@@ -27,10 +27,10 @@ export async function POST(request: Request) {
     glulamDirectCtas.includes(input.sourceCta) &&
     (input.sourcePage.replace(/\/$/, "") === "/kleyeni-konstruktsii" || ["glulam_header","glulam_mobile"].includes(input.sourceCta))
     : direct ? input.productInterest === frameDirection &&
-    ["/karkasno-panelni-budynky/", "/karkasno-panelni-budynky"].includes(input.sourcePage) &&
-    frameDirectCtas.includes(input.sourceCta)
+    isFramePage(input.sourcePage) && frameDirectCtas.includes(input.sourceCta) &&
+    (input.sourcePage.replace(/\/$/, "") === "/karkasno-panelni-budynky" || ["frame_header","frame_mobile"].includes(input.sourceCta))
     : input?.productInterest === modularDirection || input?.productInterest === glulamDirection || (trussEnabled && input?.productInterest === trussDirection) ||
-    framePilotEnabled(input?.productInterest, input?.sourcePage);
+    input?.productInterest === frameDirection;
   if (!allowed || (!direct && input?.hasConsent !== true) ||
       typeof input.retryId !== "string" ||
       !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.retryId)) {
@@ -40,6 +40,19 @@ export async function POST(request: Request) {
     field, typeof input[field] === "string" ? input[field].trim().slice(0, max) || null : null,
   ]));
   // Derive the model from the catalog, never from a browser-supplied title.
+  if (input.productInterest === frameDirection) {
+    const path = details.sourcePage?.replace(/\/$/, "");
+    const project = generalTypicalProjects.find(p => p.category === "frame" && path === "/proekty/" + p.slug);
+    if (!project && (details.sourceCta === "typical_project_estimate" || path?.startsWith("/proekty/") ||
+        path?.startsWith("/modulni-budynky/proekty/"))) {
+      return Response.json({ ok: false }, { status: 400 });
+    }
+    if (project) {
+      details.projectTitle = project.title;
+      details.projectSlug = project.slug;
+      details.projectType = project.slug === "panelno-modulnyi-budynok-93m" ? "Каркасний будинок 93 м²" : project.title;
+    }
+  }
   if (input.productInterest === modularDirection) {
     const path = details.sourcePage?.replace(/\/$/, "");
     const project = modularTypicalProjects.find(p => path === "/modulni-budynky/proekty/" + p.slug);

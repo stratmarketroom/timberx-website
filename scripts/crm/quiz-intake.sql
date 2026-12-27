@@ -39,12 +39,12 @@ returns text language plpgsql security invoker set search_path = public, pg_temp
 declare a quiz_attempts;
 begin
   if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки','Клеєний брус і конструкції','Модульні будинки')
-    or (p_details->>'productInterest'='Каркасні будинки' and
-        coalesce(p_details->>'sourcePage','') not in ('/karkasno-panelni-budynky','/karkasno-panelni-budynky/'))
     or p_details ? 'confirmedEvent'
     or (case when p_details->>'kind'='frame_direct' then
       p_details->>'productInterest' is distinct from 'Каркасні будинки'
-      or coalesce(p_details->>'sourceCta','') not in ('frame_community','frame_individual','frame_drawings')
+      or coalesce(p_details->>'sourcePage','') !~ '^/(karkasno-panelni-budynky|proekty/(karkasno-panelnyi-budynok-77m|panelno-modulnyi-budynok-93m))/?$'
+      or coalesce(p_details->>'sourceCta','') not in ('frame_community','frame_individual','frame_drawings','frame_header','frame_mobile')
+      or (p_details->>'sourcePage' like '/proekty/%' and p_details->>'sourceCta' not in ('frame_header','frame_mobile'))
       or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
     when p_details->>'kind'='glulam_direct' then
       p_details->>'productInterest' is distinct from 'Клеєний брус і конструкції'
@@ -147,7 +147,7 @@ begin
   end if;
   -- The locked client serializes independent clicks, including channel changes.
   -- Direct contacts can share a lead, so use the history event as their receipt.
-  if d->>'kind'='frame_direct' or p_form in ('otxyt4','vy1vvo') then
+  if p_form in ('ag6c2b','otxyt4','vy1vvo') then
     contact_event := case when p_form='vy1vvo' then 'modular_contact_confirmed'
                           when p_form='otxyt4' then 'glulam_contact_confirmed' else 'frame_contact_confirmed' end;
     if a.account_id is not null then
@@ -165,7 +165,7 @@ begin
     code := tx_next_number();
     insert into leads(public_id,client_id,initial_channel,product_interest,project_title,project_type,scale,location,timeline,
       source_page,source_cta,landing_page,referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,gclid,fbclid)
-    values(code,cid,p_channel::lead_channel,d->>'productInterest',d->>'projectTitle',d->>'projectTitle',d->>'scale',d->>'location',d->>'timeline',
+    values(code,cid,p_channel::lead_channel,d->>'productInterest',d->>'projectTitle',coalesce(d->>'projectType',d->>'projectTitle'),d->>'scale',d->>'location',d->>'timeline',
       d->>'sourcePage',d->>'sourceCta',d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',
       d->>'utmCampaign',d->>'utmContent',d->>'utmTerm',d->>'gclid',d->>'fbclid') returning id into lid;
   end if;
@@ -177,7 +177,8 @@ begin
       d->>'utmTerm',jsonb_build_object('routing',routing,'gclid',d->>'gclid','fbclid',d->>'fbclid',
       'product_interest',d->>'productInterest','leeloo_account_id',p_account,'leeloo_person_id',p_person)
       || case when d ? 'projectTitle' then jsonb_build_object('project_title',d->>'projectTitle',
-        'project_type',d->>'projectTitle','project_slug',d->>'projectSlug','project_category','modular') else '{}'::jsonb end
+        'project_type',coalesce(d->>'projectType',d->>'projectTitle'),'project_slug',d->>'projectSlug',
+        'project_category',case when p_form='ag6c2b' then 'frame' else 'modular' end) else '{}'::jsonb end
       || case when d->'hasConsent'='true'::jsonb then jsonb_build_object('personal_data_consent',true,
         'submitted_phone',d->>'phone','submitted_name',d->>'name','scale',d->>'scale',
         'location',d->>'location','timeline',d->>'timeline') else '{}'::jsonb end)

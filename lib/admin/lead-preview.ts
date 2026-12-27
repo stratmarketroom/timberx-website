@@ -159,18 +159,14 @@ function activity(row: Row, code: string): Activity | null {
         : delivery || type === "business_letter_sent"
           ? "Передано в Leeloo"
           : "";
-  const frame = type === "frame_contact_confirmed";
-  const productContact = type === "glulam_contact_confirmed" || type === "modular_contact_confirmed";
-  const title = (productContact && contactTitleByCta(row.source_cta)) || (frame && ({
-    frame_individual: "Індивідуальний проєкт", frame_drawings: "Креслення й технічне завдання",
-    frame_community: "Завдання для громади",
-  }[text(row.source_cta)] || "Каркасні будинки")) ||
+  const productContact = type === "frame_contact_confirmed" || type === "glulam_contact_confirmed" || type === "modular_contact_confirmed";
+  const title = (productContact && contactTitleByCta(row.source_cta)) ||
     text(m.subject) ||
     text(m.file_name) ||
     ({ Нотатки: "Нотатка", Дзвінки: "Дзвінок", Листи: "Лист" }[kind] ??
       "Повідомлення");
   return {
-    frameRepeat: (frame || productContact) && m.routing === "repeat" ? text(row.id) : undefined,
+    frameRepeat: productContact && m.routing === "repeat" ? text(row.id) : undefined,
     noteId: type === "manager_note" ? text(row.id) : undefined,
     kind,
     title,
@@ -186,7 +182,7 @@ function activity(row: Row, code: string): Activity | null {
           ? text(m.result)
           : status,
     failed,
-    channel: frame || productContact ? channel(row.channel) : kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
+    channel: productContact ? channel(row.channel) : kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
   };
 }
 
@@ -449,7 +445,7 @@ export async function getLeadPreview(publicId: string) {
   const original = metadata(
     events.findLast(
       (e) =>
-        e.event_type === "quiz_submitted" || e.event_type === "glulam_contact_confirmed" || e.event_type === "modular_contact_confirmed" ||
+        e.event_type === "quiz_submitted" || e.event_type === "frame_contact_confirmed" || e.event_type === "glulam_contact_confirmed" || e.event_type === "modular_contact_confirmed" ||
         e.event_type === "manual_lead_created",
     ),
   );

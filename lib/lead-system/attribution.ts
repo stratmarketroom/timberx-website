@@ -41,11 +41,16 @@ export const glulamDirectCtas = ["glulam_hero","glulam_production","glulam_heade
 export function isGlulamPage(path: unknown) {
   return typeof path === "string" && /^\/kleyeni-konstruktsii(?:\/dlya-genpidriadnykiv)?\/?$/.test(path);
 }
-export const frameDirectCtas = ["frame_community", "frame_individual", "frame_drawings"] as const;
+export const frameDirectCtas = [
+  "frame_community", "frame_individual", "frame_drawings", "frame_header", "frame_mobile",
+] as const;
 
-export function framePilotEnabled(direction: unknown, page: unknown) {
-  return process.env.NEXT_PUBLIC_FRAME_PILOT === "1" && direction === frameDirection &&
-    typeof page === "string" && page.replace(/\/$/, "") === "/karkasno-panelni-budynky";
+export function isFramePage(path: unknown) {
+  return typeof path === "string" && [
+    "/karkasno-panelni-budynky",
+    "/proekty/karkasno-panelnyi-budynok-77m",
+    "/proekty/panelno-modulnyi-budynok-93m",
+  ].includes(path.replace(/\/$/, ""));
 }
 
 export function resolveLeelooSiteEntryUrl(pathname: string) {

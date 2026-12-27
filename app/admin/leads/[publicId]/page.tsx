@@ -1307,15 +1307,9 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Діловий лист передано в Leeloo";
     case "manual_lead_created":
       return "Заявку створено вручну";
+    case "frame_contact_confirmed":
     case "modular_contact_confirmed":
     case "glulam_contact_confirmed": return contactTitleByCta(event.sourceCta);
-    case "frame_contact_confirmed":
-      switch (event.sourceCta) {
-        case "frame_community": return "Завдання для громади";
-        case "frame_individual": return "Індивідуальний проєкт";
-        case "frame_drawings": return "Креслення й технічне завдання";
-        default: return "Звернення зі сторінки каркасних будинків";
-      }
     case "quiz_submitted":
       return "Клієнт заповнив квіз";
     case "messenger_opened":
@@ -1514,7 +1508,7 @@ function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
                 </span>
               ) : null}
             </div>
-            {["modular_contact_confirmed", "glulam_contact_confirmed"].includes(event.type) && <p>{contactDetails(event.metadata)}</p>}
+            {["frame_contact_confirmed", "modular_contact_confirmed", "glulam_contact_confirmed"].includes(event.type) && <p>{contactDetails(event.metadata)}</p>}
             {["frame_contact_confirmed", "glulam_contact_confirmed", "modular_contact_confirmed"].includes(event.type) && event.metadata.routing === "repeat" &&
               <SplitContact id={event.id} />}
             {event.sourcePage ? (

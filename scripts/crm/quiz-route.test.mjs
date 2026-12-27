@@ -122,3 +122,22 @@ assert.equal(attribution.isModularPage("/monomodul/"),false);
 assert.equal((await post({kind:"modular_direct",sourceCta:"modular_mobile",sourcePage:"/monomodul/",
   productInterest:attribution.modularDirection})).status,400);
 console.log("PASS six modular catalog models and excluded pages");
+
+const frameModels=modules.get("@/lib/typical-projects").generalTypicalProjects.filter(p=>p.category==="frame");
+assert.equal(frameModels.length,2);
+for(const model of frameModels) {
+  const sourcePage="/proekty/"+model.slug+"/";
+  assert(attribution.isFramePage(sourcePage));
+  assert.equal((await post({...direct,sourcePage})).status,400);
+  for(const sourceCta of ["frame_header","frame_mobile"]) {
+    assert.equal((await post({...direct,sourcePage,sourceCta})).status,200);
+    assert.equal(saved.p_details.projectTitle,model.title);
+    assert.equal(saved.p_details.projectSlug,model.slug);
+    assert(!("hasConsent" in saved.p_details));
+  }
+}
+for(const sourcePage of ["/","/proekty/","/modulni-budynky/proekty/skaut-50/","/monomodul/"]) {
+  assert(!attribution.isFramePage(sourcePage));
+  assert.equal((await post({...direct,sourcePage,sourceCta:"frame_header"})).status,400);
+}
+console.log("PASS frame header routes and model ownership");

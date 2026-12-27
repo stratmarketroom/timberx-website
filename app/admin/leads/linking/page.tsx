@@ -143,10 +143,7 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
           {contacts.map(({ event, candidates, client, direction, answers }) => (
             <section key={String(event.id)} className="rounded-lg border border-amber-300 bg-white p-5">
               <h2 className="font-bold">{direction} · {client}</h2>
-              <p>{formatDate(String(event.created_at))} · {event.channel === "email" ? "Email" : "Telegram"} · {
-                event.event_type !== "frame_contact_confirmed" ? contactTitleByCta(event.source_cta) :
-                event.source_cta === "frame_community" ? "Завдання для громади" :
-                event.source_cta === "frame_individual" ? "Індивідуальний проєкт" : "Креслення й технічне завдання"}</p>
+              <p>{formatDate(String(event.created_at))} · {event.channel === "email" ? "Email" : "Telegram"} · {contactTitleByCta(event.source_cta)}</p>
               {answers && <p>{answers}</p>}
               <form action={routeFrameContact} className="mt-3 flex flex-wrap gap-3">
                 <input type="hidden" name="event" value={String(event.id)} />
