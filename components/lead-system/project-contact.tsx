@@ -5,17 +5,19 @@ import { useEffect, useRef, useState } from "react";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl, frameDirection, frameHomesLeelooSiteEntryUrl, getLeadAttribution,
+  modularDirection, modularEntryUrl, type modularDirectCtas,
   type frameDirectCtas, type glulamDirectCtas, glulamDirection, glulamEntryUrl,
 } from "@/lib/lead-system/attribution";
 
 export function ProjectContact({ sourceCta, className, children, label }: {
-  sourceCta: typeof frameDirectCtas[number] | typeof glulamDirectCtas[number];
+  sourceCta: typeof modularDirectCtas[number] | typeof frameDirectCtas[number] | typeof glulamDirectCtas[number];
   label?: string;
   className: string;
   children: ReactNode;
 }) {
   const glulam = sourceCta.startsWith("glulam_");
-  const productInterest = glulam ? glulamDirection : frameDirection;
+  const modular = sourceCta.startsWith("modular_");
+  const productInterest = modular ? modularDirection : glulam ? glulamDirection : frameDirection;
   const request = useRef<string | null>(null);
   const busy = useRef(false);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
@@ -36,7 +38,7 @@ export function ProjectContact({ sourceCta, className, children, label }: {
     setStatus("loading");
     try {
       request.current ??= JSON.stringify({
-        ...getLeadAttribution(), retryId: crypto.randomUUID(), kind: glulam ? "glulam_direct" : "frame_direct",
+        ...getLeadAttribution(), retryId: crypto.randomUUID(), kind: modular ? "modular_direct" : glulam ? "glulam_direct" : "frame_direct",
         sourceCta, sourcePage: window.location.pathname, productInterest,
       });
       const response = await fetch("/api/leads/prepare/", {
@@ -49,7 +51,7 @@ export function ProjectContact({ sourceCta, className, children, label }: {
       if (!result.ok || !result.ticket) throw new Error("Missing ticket");
       const url = buildLeelooEntryUrl({
         sourceCta, productInterest,
-        ...(glulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl }
+        ...(modular ? { modularTicket: result.ticket, entryUrl: modularEntryUrl } : glulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl }
           : { frameTicket: result.ticket, entryUrl: frameHomesLeelooSiteEntryUrl }),
       });
       window.location.assign(url);
@@ -58,14 +60,15 @@ export function ProjectContact({ sourceCta, className, children, label }: {
       setStatus("error");
       return;
     }
-    trackAnalyticsEvent(glulam ? "glulam_contact_click" : "frame_contact_click", { source_cta: sourceCta });
+    trackAnalyticsEvent(modular ? "modular_contact_click" : glulam ? "glulam_contact_click" : "frame_contact_click", { source_cta: sourceCta });
   }
 
   return (
     <>
       <button type="button" className={className + " cursor-pointer text-left"}
         disabled={status === "loading"} onClick={openForm} aria-label={label} title={label}
-        data-frame-contact={glulam ? undefined : sourceCta} data-glulam-contact={glulam ? sourceCta : undefined}>
+        data-modular-contact={modular ? sourceCta : undefined}
+        data-frame-contact={glulam || modular ? undefined : sourceCta} data-glulam-contact={glulam ? sourceCta : undefined}>
         {status === "loading" ? (label ? "…" : "Відкриваємо форму…") : children}
       </button>
       {status === "error" && (

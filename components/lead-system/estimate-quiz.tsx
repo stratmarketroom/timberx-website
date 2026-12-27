@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl,
+  modularDirection, modularEntryUrl, isModularPage,
   glulamDirection, glulamEntryUrl, isGlulamPage,
   trussDirection,
   trussEntryUrl,
@@ -109,7 +110,8 @@ export function EstimateQuiz({
   const retry = useRef<{ body: string; id: string } | null>(null);
   const [productInterest, setProductInterest] = useState(
     normalizeProductDirection(initialProductInterest) ??
-      (!isProjectEstimate && isGlulamPage(pathname) ? glulamDirection :
+      (!isProjectEstimate && isModularPage(pathname) ? modularDirection :
+       !isProjectEstimate && isGlulamPage(pathname) ? glulamDirection :
        pilot && pathname.replace(/\/$/, "") === "/derevyani-fermy-mzp" ? trussDirection : ""),
   );
   const [scale, setScale] = useState(
@@ -126,7 +128,8 @@ export function EstimateQuiz({
   const [leadPublicId, setLeadPublicId] = useState("");
   const isFramePilot = !isProjectEstimate && framePilotEnabled(productInterest, pathname);
   const isGlulam = !isProjectEstimate && productInterest === glulamDirection;
-  const usesChannelForm = isGlulam || isFramePilot || (pilot && productInterest === trussDirection);
+  const isModular = productInterest === modularDirection && (!isProjectEstimate || projectCategory === "modular");
+  const usesChannelForm = isModular || isGlulam || isFramePilot || (pilot && productInterest === trussDirection);
   const telegramHref = leelooEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -161,11 +164,13 @@ export function EstimateQuiz({
         }
         const url = buildLeelooEntryUrl({
           sourceCta, productInterest,
-          ...(isGlulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl } : isFramePilot
+          ...(isModular ? { modularTicket: result.ticket, entryUrl: modularEntryUrl }
+            : isGlulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl } : isFramePilot
             ? { frameTicket: result.ticket, entryUrl: frameHomesLeelooSiteEntryUrl }
             : { trussTicket: result.ticket, entryUrl: trussEntryUrl }),
         });
-        trackAnalyticsEvent("quiz_completed", { source_cta: sourceCta, product_interest: productInterest });
+        trackAnalyticsEvent("quiz_completed", { source_cta: sourceCta, product_interest: productInterest,
+          is_project_estimate: isProjectEstimate, project_slug: projectSlug });
         window.location.assign(url);
         return;
       }

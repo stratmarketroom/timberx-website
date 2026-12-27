@@ -13,6 +13,7 @@ export type LeadAttribution = {
 const storageKey = "timberx_lead_attribution_v1";
 
 export const trussDirection = "Покрівельні ферми з МЗП";
+export const modularDirection = "Модульні будинки";
 export const glulamDirection = "Клеєний брус і конструкції";
 export const frameDirection = "Каркасні будинки";
 const base = "https://go.timberx.com.ua/";
@@ -20,7 +21,7 @@ export const tunnelForms = {
   [trussDirection]: { quiz: "893ihl", email: "jhtnti" },
   [frameDirection]: { quiz: "ag6c2b", email: "1ei303" },
   [glulamDirection]: { quiz: "otxyt4", email: "e44j09" },
-  "Модульні будинки": { quiz: "vy1vvo", email: "k5ieap" },
+  [modularDirection]: { quiz: "vy1vvo", email: "k5ieap" },
   "Мономодулі": { quiz: "yle2qk", email: "hbwgid" },
   "Інше": { quiz: "jto6ee", email: "f5zldy" },
 } as const;
@@ -30,6 +31,11 @@ export const trussEmailEntryUrl = base + tunnelForms[trussDirection].email;
 export const leelooSiteEntryUrl = base + tunnelForms.Інше.quiz;
 export const frameHomesLeelooSiteEntryUrl = base + tunnelForms[frameDirection].quiz;
 export const emailProjectLeelooEntryUrl = base + tunnelForms.Інше.email;
+export const modularEntryUrl = base + tunnelForms[modularDirection].quiz;
+export const modularDirectCtas = ["modular_header", "modular_mobile"] as const;
+export function isModularPage(path: unknown) {
+  return typeof path === "string" && /^\/modulni-budynky(?:\/(?:dlya-developeriv|dlya-gromad|dlya-zhk|faq|proekty(?:\/[a-z0-9-]+)?))?\/?$/.test(path);
+}
 export const glulamEntryUrl = base + tunnelForms[glulamDirection].quiz;
 export const glulamDirectCtas = ["glulam_hero","glulam_production","glulam_header","glulam_mobile"] as const;
 export function isGlulamPage(path: unknown) {
@@ -114,6 +120,7 @@ export function buildLeelooEntryUrl({
   sourceCta,
   leadPublicId,
   trussTicket,
+  modularTicket,
   glulamTicket,
   frameTicket,
   productInterest,
@@ -122,6 +129,7 @@ export function buildLeelooEntryUrl({
   sourceCta: string;
   leadPublicId?: string | null;
   trussTicket?: string;
+  modularTicket?: string;
   glulamTicket?: string;
   frameTicket?: string;
   productInterest?: string | null;
@@ -145,6 +153,11 @@ export function buildLeelooEntryUrl({
       !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(trussTicket))) {
     throw new Error("Некоректний код переходу до форми ферм.");
   }
+  if (modularTicket !== undefined && (trussTicket !== undefined || frameTicket !== undefined || glulamTicket !== undefined ||
+      leadPublicId || resolvedEntryUrl !== modularEntryUrl || productInterest !== modularDirection ||
+      !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(modularTicket))) {
+    throw new Error("Некоректний код переходу до форми модульних будинків.");
+  }
   if (glulamTicket !== undefined && (trussTicket !== undefined || frameTicket !== undefined || leadPublicId ||
       resolvedEntryUrl !== glulamEntryUrl || productInterest !== glulamDirection ||
       !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(glulamTicket))) {
@@ -160,7 +173,7 @@ export function buildLeelooEntryUrl({
     utm_medium: attribution?.utmMedium ?? "website_messenger",
     utm_campaign: attribution?.utmCampaign,
     utm_term: attribution?.utmTerm,
-    utm_content: glulamTicket ? `txglulam_${glulamTicket.slice(2)}` : frameTicket ? `txframe_${frameTicket.slice(2)}` : trussTicket ? `roof_${trussTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
+    utm_content: modularTicket ? `txmod_${modularTicket.slice(2)}` : glulamTicket ? `txglulam_${glulamTicket.slice(2)}` : frameTicket ? `txframe_${frameTicket.slice(2)}` : trussTicket ? `roof_${trussTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
     gclid: attribution?.gclid,
     fbclid: attribution?.fbclid,
     crm_lead_id: leadPublicId,

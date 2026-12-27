@@ -21,6 +21,7 @@ function load(file, context={}) {
 }
 const attribution = load("lib/lead-system/attribution.ts");
 modules.set("@/lib/lead-system/attribution",attribution);
+modules.set("@/lib/typical-projects",load("lib/typical-projects.ts"));
 modules.set("@/lib/rate-limit",{checkRateLimit:()=>({allowed:true}),getClientIp:()=>"local"});
 let saved;
 const ticket = "Q-" + crypto.randomUUID();
@@ -78,8 +79,10 @@ modules.set("react",{useState:value=>[value,()=>{}],useRef:current=>({current}),
 const render=(type,props)=>({type,props});
 modules.set("react/jsx-runtime",{jsx:render,jsxs:render});
 modules.set("@/lib/analytics",{trackAnalyticsEvent:()=>{}});
-for(const sourceCta of [...attribution.frameDirectCtas,...attribution.glulamDirectCtas]) {
+for(const sourceCta of [...attribution.frameDirectCtas,...attribution.glulamDirectCtas,...attribution.modularDirectCtas]) {
   const glulam=sourceCta.startsWith("glulam_");
+  const modular=sourceCta.startsWith("modular_");
+  if(modular) window.location.pathname="/modulni-budynky/";
   if(glulam) window.location.pathname="/kleyeni-konstruktsii/";
   const calls=[],links=[];
   window.location.assign=link=>links.push(new URL(link));
@@ -99,7 +102,23 @@ for(const sourceCta of [...attribution.frameDirectCtas,...attribution.glulamDire
   assert.equal(calls[0].path,"/api/leads/prepare/");
   assert.equal(saved.p_details.sourceCta,sourceCta);
   assert.equal(links.length,1);
-  assert.equal(links[0].origin+links[0].pathname,glulam?"https://go.timberx.com.ua/otxyt4":"https://go.timberx.com.ua/ag6c2b");
-  assert.equal(links[0].searchParams.get("utm_content"),(glulam?"txglulam_":"txframe_")+ticket.slice(2));
+  assert.equal(links[0].origin+links[0].pathname,modular?"https://go.timberx.com.ua/vy1vvo":glulam?"https://go.timberx.com.ua/otxyt4":"https://go.timberx.com.ua/ag6c2b");
+  assert.equal(links[0].searchParams.get("utm_content"),(modular?"txmod_":glulam?"txglulam_":"txframe_")+ticket.slice(2));
 }
-console.log("PASS frame and glulam click handlers, double click, offline and retry");
+console.log("PASS frame, glulam and modular click handlers, double click, offline and retry");
+
+const models=modules.get("@/lib/typical-projects").modularTypicalProjects;
+assert.equal(models.length,6);
+for (const project of models) {
+  const values={productInterest:attribution.modularDirection,sourceCta:"typical_project_estimate",
+    sourcePage:"/modulni-budynky/proekty/"+project.slug+"/",projectTitle:"forged"};
+  assert.equal((await post(values)).status,200);
+  assert.equal(saved.p_details.projectTitle,project.title);
+  assert.equal(saved.p_details.projectSlug,project.slug);
+  assert.equal((await post({...values,sourcePage:"/monomodul/"})).status,400);
+}
+assert.equal(attribution.isModularPage("/proekty/panelno-modulnyi-budynok-93m/"),false);
+assert.equal(attribution.isModularPage("/monomodul/"),false);
+assert.equal((await post({kind:"modular_direct",sourceCta:"modular_mobile",sourcePage:"/monomodul/",
+  productInterest:attribution.modularDirection})).status,400);
+console.log("PASS six modular catalog models and excluded pages");

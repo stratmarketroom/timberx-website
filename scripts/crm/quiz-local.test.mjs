@@ -173,7 +173,7 @@ try {
   assert.equal((await stats()).clients,1);
   assert.equal((await one("select count(*)::int n from lead_events where event_type='frame_contact_confirmed'")).n,4);
   console.log("PASS direct requests, retries, ambiguity, manual routing, split, archive and channel switch");
-  async function glulam(account,sourceCta,options={}) {
+  async function product(account,sourceCta,options={},modular=false) {
     const details={...ad,kind:"glulam_direct",sourceCta,productInterest:attribution.glulamDirection,
       sourcePage:"/kleyeni-konstruktsii/",...options,retryId:randomUUID(),utmContent:sourceCta};
     const before=(await stats()).leads;
@@ -181,13 +181,13 @@ try {
     assert(ticket);
     assert.equal((await (await submit(details)).json()).ticket,ticket);
     assert.equal((await stats()).leads,before);
-    const link=new URL(attribution.buildLeelooEntryUrl({...details,glulamTicket:ticket,
-      entryUrl:attribution.glulamEntryUrl}));
-    assert.equal(link.pathname,"/otxyt4");
-    const data={account_id:account,connection_id:"local",person_id:"A",leadgentool_id:"6b2ce0dab4497a00b80973fc",
+    const link=new URL(attribution.buildLeelooEntryUrl({...details,...(modular ? {modularTicket:ticket,entryUrl:attribution.modularEntryUrl} :
+      {glulamTicket:ticket,entryUrl:attribution.glulamEntryUrl})}));
+    assert.equal(link.pathname,modular?"/vy1vvo":"/otxyt4");
+    const data={account_id:account,connection_id:"local",person_id:"A",leadgentool_id:modular?"6b2ce1305e2b4d7ecc7701d2":"6b2ce0dab4497a00b80973fc",
       utm_marks:{utm_content:link.searchParams.get("utm_content")}};
     const event={type:"SUBSCRIBE",data};
-    assert.equal(data.utm_marks.utm_content,"txglulam_"+ticket.slice(2));
+    assert.equal(data.utm_marks.utm_content,(modular?"txmod_":"txglulam_")+ticket.slice(2));
     await deliver({type:"SUBSCRIBE",data:{...data,leadgentool_id:"6b200ea38542103b4aa2f647"}},500);
     await deliver({type:"SUBSCRIBE",data:{...data,leadgentool_id:"6b200ea38542103b4aa2f647",
       utm_marks:{utm_content:"txframe_"+ticket.slice(2)}}},500);
@@ -197,31 +197,56 @@ try {
     assert.equal((await deliver({...event,data:{...data,created_at:"retry"}})).leadId,result.leadId);
     assert.equal((await submit(details)).status,409);
     assert.equal(await one(watch),undefined);
-    const row=await one("select * from lead_events where event_type='glulam_contact_confirmed' and source_cta=$1 order by created_at desc limit 1",[sourceCta]);
+    const row=await one("select * from lead_events where event_type=$2 and source_cta=$1 order by created_at desc limit 1",[sourceCta,modular?"modular_contact_confirmed":"glulam_contact_confirmed"]);
     assert.equal(row.lead_id,result.leadId);
     assert.equal(row.channel,account==="tg"?"telegram":"email");
     assert.equal(row.utm_content,sourceCta);
     assert.equal(row.metadata.personal_data_consent,options.hasConsent);
     return row;
   }
-  const glFirst=await glulam("tg","glulam_mobile",{sourcePage:"/kleyeni-konstruktsii/dlya-genpidriadnykiv/"});
+  const glFirst=await product("tg","glulam_mobile",{sourcePage:"/kleyeni-konstruktsii/dlya-genpidriadnykiv/"});
   assert.equal(glFirst.metadata.routing,"new");
   assert.notEqual(glFirst.lead_id,fresh.lead_id);
-  const glQuiz=await glulam("em","standard_cta_send_data",{kind:undefined,sourcePage:"/",hasConsent:true,
+  const glQuiz=await product("em","standard_cta_send_data",{kind:undefined,sourcePage:"/",hasConsent:true,
     location:"Львів",name:"Test",scale:"100–300 м²",timeline:"тест"});
   assert.equal(glQuiz.lead_id,glFirst.lead_id);
   assert.equal(glQuiz.metadata.submitted_name,"Test");
   const split=await route(glQuiz.id,"new");
   assert.equal((await one("select location from leads where public_id=$1",[split.code])).location,"Львів");
-  const glPending=await glulam("em","glulam_hero");
+  const glPending=await product("em","glulam_hero");
   assert.equal(glPending.metadata.routing,"pending");
   await assert.rejects(route(glPending.id,"TX-1007"));
   await route(glPending.id,split.code);
   await db.exec("update leads set archived_at=now() where product_interest='Клеєний брус і конструкції'");
-  assert.equal((await glulam("tg","standard_cta_send_data",{kind:undefined,hasConsent:true})).metadata.routing,"new");
+  assert.equal((await product("tg","standard_cta_send_data",{kind:undefined,hasConsent:true})).metadata.routing,"new");
   assert.equal((await stats()).leads,10);
   assert.equal((await one("select count(*)::int n from lead_events where event_type='glulam_contact_confirmed'")).n,4);
   console.log("PASS glulam forms, original UTM, split with answers, matching direction, ambiguity, retries and archive");
+  const modular = (account,cta,opts={}) => product(account,cta,{sourcePage:"/modulni-budynky/",
+    kind:"modular_direct",productInterest:attribution.modularDirection,...opts},true);
+  const model = {kind:undefined,sourcePage:"/modulni-budynky/proekty/skaut-50/",
+    projectTitle:"forged",scale:"3–10",hasConsent:true};
+  const firstModel=await modular("em","typical_project_estimate",model);
+  assert.equal(firstModel.metadata.routing,"new");
+  assert.equal(firstModel.metadata.project_slug,"skaut-50");
+  assert.deepEqual(await one("select project_title,project_type,scale from leads where id=$1",[firstModel.lead_id]),
+    {project_title:"Skaut 50",project_type:"Skaut 50",scale:"3–10"});
+  assert.equal((await modular("tg","modular_mobile")).lead_id,firstModel.lead_id);
+  const another=await modular("tg","typical_project_estimate",{...model,sourcePage:"/modulni-budynky/proekty/blok-ohorony/"});
+  assert.equal(another.metadata.routing,"repeat");
+  const otherModel=await route(another.id,"new");
+  assert.equal((await one("select project_title from leads where public_id=$1",[otherModel.code])).project_title,"Блок охорони");
+  const choice=await modular("em","modular_header",{sourcePage:"/modulni-budynky/dlya-gromad/"});
+  assert.equal(choice.metadata.routing,"pending");
+  await assert.rejects(route(choice.id,"TX-1010"));
+  await route(choice.id,otherModel.code);
+  await db.exec("update leads set archived_at=now() where product_interest='Модульні будинки'");
+  const general=await modular("tg","standard_cta_send_data",{kind:undefined,hasConsent:true,sourcePage:"/"});
+  assert.equal(general.metadata.routing,"new");
+  assert.equal((await stats()).clients,1);
+  assert.equal((await stats()).leads,13);
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='modular_contact_confirmed'")).n,5);
+  console.log("PASS modular project, channel switch, split, manual assignment, general quiz and archive");
 } finally {
   await db.close();
 }

@@ -1,4 +1,4 @@
-import { glulamDetails, glulamTitle } from "@/lib/admin/glulam";
+import { contactDetails, contactTitleByCta } from "@/lib/admin/product-contact";
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -144,7 +144,7 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
             <section key={String(event.id)} className="rounded-lg border border-amber-300 bg-white p-5">
               <h2 className="font-bold">{direction} · {client}</h2>
               <p>{formatDate(String(event.created_at))} · {event.channel === "email" ? "Email" : "Telegram"} · {
-                event.event_type === "glulam_contact_confirmed" ? glulamTitle(event.source_cta) :
+                event.event_type !== "frame_contact_confirmed" ? contactTitleByCta(event.source_cta) :
                 event.source_cta === "frame_community" ? "Завдання для громади" :
                 event.source_cta === "frame_individual" ? "Індивідуальний проєкт" : "Креслення й технічне завдання"}</p>
               {answers && <p>{answers}</p>}
@@ -286,7 +286,7 @@ async function pendingContacts() {
   const events = await selectSupabaseRows({
     table: "lead_events", select: "id,client_id,event_type,channel,source_cta,metadata,created_at,clients(name,company,public_id)",
     filters: { "metadata->>routing": "pending" },
-    rawFilters: { event_type: "in.(frame_contact_confirmed,glulam_contact_confirmed)", lead_id: "is.null" }, order: "created_at.asc", limit: 100,
+    rawFilters: { event_type: "in.(frame_contact_confirmed,glulam_contact_confirmed,modular_contact_confirmed)", lead_id: "is.null" }, order: "created_at.asc", limit: 100,
   });
   if (!events.length) return [];
   const leads = await selectSupabaseRows({
@@ -295,8 +295,9 @@ async function pendingContacts() {
   });
   return events.map(event => {
     const owner = event.clients as Record<string, string> | null;
-    const direction = event.event_type === "glulam_contact_confirmed" ? "Клеєний брус і конструкції" : "Каркасні будинки";
-    return { event, direction, answers: glulamDetails(event.metadata as Record<string, unknown>), client: owner?.company || owner?.name || owner?.public_id || "Клієнт",
+    const direction = event.event_type === "modular_contact_confirmed" ? "Модульні будинки" :
+      event.event_type === "glulam_contact_confirmed" ? "Клеєний брус і конструкції" : "Каркасні будинки";
+    return { event, direction, answers: contactDetails(event.metadata as Record<string, unknown>), client: owner?.company || owner?.name || owner?.public_id || "Клієнт",
       candidates: leads.filter(l => l.client_id === event.client_id && l.product_interest === direction) };
   });
 }

@@ -1,14 +1,17 @@
-export function glulamTitle(cta: unknown) {
+export function contactTitleByCta(cta: unknown) {
   switch (cta) {
     case "glulam_hero": return "Надіслати проєкт · перший екран";
     case "glulam_production": return "Надіслати проєкт · виробництво";
+    case "typical_project_estimate": return "Прорахунок типового проєкту";
+    case "modular_header":
     case "glulam_header": return "Звернення з шапки сайту";
+    case "modular_mobile":
     case "glulam_mobile": return "Звернення з мобільного меню";
     default: return "Анкета на прорахунок";
   }
 }
 
-export function glulamDetails(data: Record<string, unknown>) {
-  return [data.submitted_name, data.submitted_phone, data.location, data.scale, data.timeline]
+export function contactDetails(data: Record<string, unknown>) {
+  return [data.project_title, data.submitted_name, data.submitted_phone, data.location, data.scale, data.timeline]
     .filter(value => typeof value === "string" && value.trim()).join(" · ");
 }

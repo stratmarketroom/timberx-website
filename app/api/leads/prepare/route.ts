@@ -1,6 +1,7 @@
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { intakeRpc } from "@/lib/lead-system/supabase-rest";
-import { glulamDirection, glulamDirectCtas, isGlulamPage, frameDirectCtas, frameDirection, framePilotEnabled, trussDirection } from "@/lib/lead-system/attribution";
+import { modularTypicalProjects } from "@/lib/typical-projects";
+import { modularDirection, modularDirectCtas, isModularPage, glulamDirection, glulamDirectCtas, isGlulamPage, frameDirectCtas, frameDirection, framePilotEnabled, trussDirection } from "@/lib/lead-system/attribution";
 
 const limits = {
   sourcePage: 500, sourceCta: 160, scale: 220, timeline: 220, location: 220,
@@ -18,14 +19,17 @@ export async function POST(request: Request) {
   if (!rate.allowed) return rateLimitResponse(rate);
   const input = await request.json().catch(() => null);
   const glulam = input?.kind === "glulam_direct";
-  const direct = glulam || input?.kind === "frame_direct";
-  const allowed = glulam ? input.productInterest === glulamDirection && isGlulamPage(input.sourcePage) &&
+  const modular = input?.kind === "modular_direct";
+  const direct = modular || glulam || input?.kind === "frame_direct";
+  const allowed = modular ? input.productInterest === modularDirection && isModularPage(input.sourcePage) &&
+    modularDirectCtas.includes(input.sourceCta)
+    : glulam ? input.productInterest === glulamDirection && isGlulamPage(input.sourcePage) &&
     glulamDirectCtas.includes(input.sourceCta) &&
     (input.sourcePage.replace(/\/$/, "") === "/kleyeni-konstruktsii" || ["glulam_header","glulam_mobile"].includes(input.sourceCta))
     : direct ? input.productInterest === frameDirection &&
     ["/karkasno-panelni-budynky/", "/karkasno-panelni-budynky"].includes(input.sourcePage) &&
     frameDirectCtas.includes(input.sourceCta)
-    : input?.productInterest === glulamDirection || (trussEnabled && input?.productInterest === trussDirection) ||
+    : input?.productInterest === modularDirection || input?.productInterest === glulamDirection || (trussEnabled && input?.productInterest === trussDirection) ||
     framePilotEnabled(input?.productInterest, input?.sourcePage);
   if (!allowed || (!direct && input?.hasConsent !== true) ||
       typeof input.retryId !== "string" ||
@@ -35,6 +39,18 @@ export async function POST(request: Request) {
   const details = Object.fromEntries(Object.entries(limits).map(([field, max]) => [
     field, typeof input[field] === "string" ? input[field].trim().slice(0, max) || null : null,
   ]));
+  // Derive the model from the catalog, never from a browser-supplied title.
+  if (input.productInterest === modularDirection) {
+    const path = details.sourcePage?.replace(/\/$/, "");
+    const project = modularTypicalProjects.find(p => path === "/modulni-budynky/proekty/" + p.slug);
+    if (!project && (path?.startsWith("/modulni-budynky/proekty/") || details.sourceCta === "typical_project_estimate")) {
+      return Response.json({ ok: false }, { status: 400 });
+    }
+    if (project) {
+      details.projectTitle = project.title;
+      details.projectSlug = project.slug;
+    }
+  }
   // Only Leeloo collects contact details for direct requests.
   if (direct) {
     for (const field of ["name", "phone", "scale", "timeline", "location"]) delete details[field];

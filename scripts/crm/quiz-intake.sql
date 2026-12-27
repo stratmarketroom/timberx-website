@@ -38,7 +38,7 @@ create or replace function public.tx_prepare(p_retry uuid, p_details jsonb)
 returns text language plpgsql security invoker set search_path = public, pg_temp as $$
 declare a quiz_attempts;
 begin
-  if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки','Клеєний брус і конструкції')
+  if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки','Клеєний брус і конструкції','Модульні будинки')
     or (p_details->>'productInterest'='Каркасні будинки' and
         coalesce(p_details->>'sourcePage','') not in ('/karkasno-panelni-budynky','/karkasno-panelni-budynky/'))
     or p_details ? 'confirmedEvent'
@@ -51,6 +51,11 @@ begin
       or coalesce(p_details->>'sourcePage','') !~ '^/kleyeni-konstruktsii(/dlya-genpidriadnykiv)?/?$'
       or coalesce(p_details->>'sourceCta','') not in ('glulam_hero','glulam_production','glulam_header','glulam_mobile')
       or (p_details->>'sourcePage' like '%/dlya-genpidriadnykiv%' and p_details->>'sourceCta' in ('glulam_hero','glulam_production'))
+      or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
+    when p_details->>'kind'='modular_direct' then
+      p_details->>'productInterest' is distinct from 'Модульні будинки'
+      or coalesce(p_details->>'sourcePage','') !~ '^/modulni-budynky(/(dlya-developeriv|dlya-gromad|dlya-zhk|faq|proekty(/[a-z0-9-]+)?))?/?$'
+      or coalesce(p_details->>'sourceCta','') not in ('modular_header','modular_mobile')
       or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
     else p_details->'hasConsent' is distinct from 'true'::jsonb end) then
     raise exception 'Invalid quiz';
@@ -91,9 +96,10 @@ begin
   -- Check even on retries, when details have already been cleared.
   if (case p_form when '893ihl' then 'Покрівельні ферми з МЗП'
                   when 'ag6c2b' then 'Каркасні будинки'
-                  when 'otxyt4' then 'Клеєний брус і конструкції' end) is distinct from
+                  when 'otxyt4' then 'Клеєний брус і конструкції'
+                  when 'vy1vvo' then 'Модульні будинки' end) is distinct from
       coalesce(a.details->>'productInterest',(select product_interest from leads where id=a.lead_id))
-      or p_form is null or p_form not in ('893ihl','ag6c2b','otxyt4') then
+      or p_form is null or p_form not in ('893ihl','ag6c2b','otxyt4','vy1vvo') then
     raise exception 'Wrong quiz form';
   end if;
   -- Serialize identity resolution across distinct attempts by the same person.
@@ -141,8 +147,9 @@ begin
   end if;
   -- The locked client serializes independent clicks, including channel changes.
   -- Direct contacts can share a lead, so use the history event as their receipt.
-  if d->>'kind'='frame_direct' or p_form='otxyt4' then
-    contact_event := case when p_form='otxyt4' then 'glulam_contact_confirmed' else 'frame_contact_confirmed' end;
+  if d->>'kind'='frame_direct' or p_form in ('otxyt4','vy1vvo') then
+    contact_event := case when p_form='vy1vvo' then 'modular_contact_confirmed'
+                          when p_form='otxyt4' then 'glulam_contact_confirmed' else 'frame_contact_confirmed' end;
     if a.account_id is not null then
       if a.account_id<>p_account or a.person_id<>p_person then raise exception 'Ticket already used'; end if;
       select lead_id into strict lid from lead_events where id=(d->>'confirmedEvent')::uuid
@@ -156,9 +163,9 @@ begin
   end if;
   if routing is null or routing='new' then
     code := tx_next_number();
-    insert into leads(public_id,client_id,initial_channel,product_interest,scale,location,timeline,
+    insert into leads(public_id,client_id,initial_channel,product_interest,project_title,project_type,scale,location,timeline,
       source_page,source_cta,landing_page,referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,gclid,fbclid)
-    values(code,cid,p_channel::lead_channel,d->>'productInterest',d->>'scale',d->>'location',d->>'timeline',
+    values(code,cid,p_channel::lead_channel,d->>'productInterest',d->>'projectTitle',d->>'projectTitle',d->>'scale',d->>'location',d->>'timeline',
       d->>'sourcePage',d->>'sourceCta',d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',
       d->>'utmCampaign',d->>'utmContent',d->>'utmTerm',d->>'gclid',d->>'fbclid') returning id into lid;
   end if;
@@ -169,6 +176,8 @@ begin
       d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',d->>'utmCampaign',d->>'utmContent',
       d->>'utmTerm',jsonb_build_object('routing',routing,'gclid',d->>'gclid','fbclid',d->>'fbclid',
       'product_interest',d->>'productInterest','leeloo_account_id',p_account,'leeloo_person_id',p_person)
+      || case when d ? 'projectTitle' then jsonb_build_object('project_title',d->>'projectTitle',
+        'project_type',d->>'projectTitle','project_slug',d->>'projectSlug','project_category','modular') else '{}'::jsonb end
       || case when d->'hasConsent'='true'::jsonb then jsonb_build_object('personal_data_consent',true,
         'submitted_phone',d->>'phone','submitted_name',d->>'name','scale',d->>'scale',
         'location',d->>'location','timeline',d->>'timeline') else '{}'::jsonb end)
@@ -207,18 +216,19 @@ declare e lead_events;
   owner_id uuid;
   direction text;
 begin
-  select client_id into strict owner_id from lead_events where id=p_event and event_type in ('frame_contact_confirmed','glulam_contact_confirmed');
+  select client_id into strict owner_id from lead_events where id=p_event and event_type in ('frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed');
   perform 1 from clients where id=owner_id and merged_into_client_id is null for update;
   if not found then raise exception 'Invalid owner'; end if;
   select * into strict e from lead_events where id=p_event and client_id=owner_id
-    and event_type in ('frame_contact_confirmed','glulam_contact_confirmed') for update;
-  direction := case when e.event_type='glulam_contact_confirmed' then 'Клеєний брус і конструкції' else 'Каркасні будинки' end;
+    and event_type in ('frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed') for update;
+  direction := case when e.event_type='modular_contact_confirmed' then 'Модульні будинки'
+                    when e.event_type='glulam_contact_confirmed' then 'Клеєний брус і конструкції' else 'Каркасні будинки' end;
   if p_target='new' and ((e.metadata->>'routing'='repeat' and e.lead_id is not null)
     or (e.metadata->>'routing'='pending' and e.lead_id is null)) then
     code := tx_next_number();
-    insert into leads(public_id,client_id,initial_channel,product_interest,scale,location,timeline,source_page,source_cta,landing_page,
+    insert into leads(public_id,client_id,initial_channel,product_interest,project_title,project_type,scale,location,timeline,source_page,source_cta,landing_page,
       referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,gclid,fbclid)
-    values(code,owner_id,e.channel,direction,e.metadata->>'scale',e.metadata->>'location',e.metadata->>'timeline',e.source_page,e.source_cta,e.landing_page,
+    values(code,owner_id,e.channel,direction,e.metadata->>'project_title',e.metadata->>'project_type',e.metadata->>'scale',e.metadata->>'location',e.metadata->>'timeline',e.source_page,e.source_cta,e.landing_page,
       e.referrer,e.utm_source,e.utm_medium,e.utm_campaign,e.utm_content,e.utm_term,
       e.metadata->>'gclid',e.metadata->>'fbclid') returning id into lid;
   elsif e.metadata->>'routing'='pending' and e.lead_id is null then

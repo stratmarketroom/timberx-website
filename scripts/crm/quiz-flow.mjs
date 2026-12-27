@@ -86,6 +86,7 @@ export function quizRuntime(one, { secret, lgtId } = {}) {
   }
   const attribution = load("lib/lead-system/attribution.ts");
   modules.set("@/lib/lead-system/attribution",attribution);
+  modules.set("@/lib/typical-projects",load("lib/typical-projects.ts"));
   const {POST} = load("app/api/leads/prepare/route.ts");
   const {syncLeelooWebhookEvent} = load("lib/integrations/leeloo-sync.ts");
   modules.set("@/lib/integrations/leeloo-sync", {syncLeelooWebhookEvent});
