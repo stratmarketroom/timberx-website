@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { getAdminActorName, getAdminRole, isAdminAuthenticated, isAdminConfigured } from "@/lib/admin/auth";
 import { getUnresolvedLeelooWorkQueue, type AdminLead } from "@/lib/admin/leads";
 import { getProductDirectionLabel } from "@/lib/product-catalog";
-import { assignLeelooQueueItemAction } from "./actions";
+import { selectSupabaseRows } from "@/lib/lead-system/supabase-rest";
+import { assignLeelooQueueItemAction, routeFrameContact } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -70,6 +71,8 @@ function errorMessage(value: string | undefined) {
       return "Це повідомлення вже не потребує ручного прив’язування.";
     case "not_found":
       return "Заявку або повідомлення не знайдено. Оновіть сторінку.";
+    case "frame":
+      return "Не вдалося розподілити звернення. Перевірте, чи його вже опрацювали.";
     case "unknown":
       return "Не вдалося прив’язати повідомлення. Дані не змінено, спробуйте ще раз.";
     default:
@@ -88,10 +91,11 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
   const error = errorMessage(firstValue(params.error));
   const [actorName, adminRole] = await Promise.all([getAdminActorName(), getAdminRole()]);
   let queue: Awaited<ReturnType<typeof getUnresolvedLeelooWorkQueue>> = [];
+  let frames: Awaited<ReturnType<typeof pendingFrames>> = [];
   let loadingError: string | null = null;
 
   try {
-    queue = await getUnresolvedLeelooWorkQueue();
+    [queue, frames] = await Promise.all([getUnresolvedLeelooWorkQueue(), pendingFrames()]);
   } catch (queueError) {
     console.error("Leeloo linking queue load failed", queueError);
     loadingError = "Не вдалося завантажити чергу. Спробуйте оновити сторінку.";
@@ -135,6 +139,27 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
               {error}
             </section>
           ) : null}
+          {frames.map(({ event, candidates, client }) => (
+            <section key={String(event.id)} className="rounded-lg border border-amber-300 bg-white p-5">
+              <h2 className="font-bold">Каркасні будинки · {client}</h2>
+              <p>{formatDate(String(event.created_at))} · {event.channel === "email" ? "Email" : "Telegram"} · {
+                event.source_cta === "frame_community" ? "Завдання для громади" :
+                event.source_cta === "frame_individual" ? "Індивідуальний проєкт" : "Креслення й технічне завдання"}</p>
+              <form action={routeFrameContact} className="mt-3 flex flex-wrap gap-3">
+                <input type="hidden" name="event" value={String(event.id)} />
+                <select required name="target" defaultValue="" className="max-w-full rounded border p-2">
+                  <option value="" disabled>Оберіть проєкт</option>
+                  {candidates.map((lead) => (
+                    <option key={String(lead.public_id)} value={String(lead.public_id)}>
+                      {[lead.public_id,lead.project_title,lead.location].filter(Boolean).join(" · ")}
+                    </option>
+                  ))}
+                  <option value="new">Інший проєкт — створити заявку</option>
+                </select>
+                <button className="rounded bg-amber-100 px-4 py-2 font-semibold">Підтвердити</button>
+              </form>
+            </section>
+          ))}
           {loadingError ? (
             <section className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-4 text-base font-semibold text-red-700">
               {loadingError}
@@ -236,7 +261,7 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
             </>
           ) : (
             <section className="rounded-[10px] border border-[#E1D7C8] bg-white px-5 py-10 text-center">
-              <p className="text-xl font-bold">Усі повідомлення розподілено</p>
+              <p className="text-xl font-bold">{frames.length ? "Інших повідомлень немає" : "Усі повідомлення розподілено"}</p>
               <p className="mt-2 text-base leading-7 text-[#6F675E]">
                 Нові повідомлення з однозначною TX-заявкою додаються до історії автоматично.
               </p>
@@ -252,4 +277,23 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
       </div>
     </main>
   );
+}
+
+async function pendingFrames() {
+  const events = await selectSupabaseRows({
+    table: "lead_events", select: "id,client_id,channel,source_cta,created_at,clients(name,company,public_id)",
+    filters: { event_type: "frame_contact_confirmed", "metadata->>routing": "pending" },
+    rawFilters: { lead_id: "is.null" }, order: "created_at.asc", limit: 100,
+  });
+  if (!events.length) return [];
+  const leads = await selectSupabaseRows({
+    table: "leads", select: "public_id,project_title,location,client_id",
+    filters: { product_interest: "Каркасні будинки" },
+    rawFilters: { archived_at: "is.null", client_id: "in.(" + events.map(e => e.client_id).join(",") + ")" },
+  });
+  return events.map(event => {
+    const owner = event.clients as Record<string, string> | null;
+    return { event, client: owner?.company || owner?.name || owner?.public_id || "Клієнт",
+      candidates: leads.filter(l => l.client_id === event.client_id) };
+  });
 }

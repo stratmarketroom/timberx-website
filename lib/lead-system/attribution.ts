@@ -29,9 +29,7 @@ export const trussEmailEntryUrl = base + tunnelForms[trussDirection].email;
 export const leelooSiteEntryUrl = base + tunnelForms.Інше.quiz;
 export const frameHomesLeelooSiteEntryUrl = base + tunnelForms[frameDirection].quiz;
 export const emailProjectLeelooEntryUrl = base + tunnelForms.Інше.email;
-// Enable only after the standalone form and reply path have passed acceptance.
-export const frameProjectEmailUrl = process.env.NEXT_PUBLIC_FRAME_EMAIL === "1"
-  ? base + tunnelForms[frameDirection].email : emailProjectLeelooEntryUrl;
+export const frameDirectCtas = ["frame_community", "frame_individual", "frame_drawings"] as const;
 
 export function framePilotEnabled(direction: unknown, page: unknown) {
   return process.env.NEXT_PUBLIC_FRAME_PILOT === "1" && direction === frameDirection &&

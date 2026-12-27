@@ -85,5 +85,20 @@ assert.equal((await one("select count(*)::int n from leeloo_communication_channe
 console.log("PASS new email, existing owner conflict, hidden address and merged client");
 await db.exec("insert into leads(public_id,client_id) select 'TX-2158',id from clients where public_id='old-client'");
 assert.equal((await one("select tx_next_number() code")).code,"TX-2159");
+const direct = {kind:"frame_direct",sourceCta:"frame_community",sourcePage:"/karkasno-panelni-budynky/",
+  productInterest:"Каркасні будинки"};
+for (const invalid of [{sourceCta:"bad"},{hasConsent:true},{confirmedEvent:crypto.randomUUID()}]) {
+  await assert.rejects(prepare(crypto.randomUUID(),{...direct,...invalid}),/Invalid quiz/);
+}
+const submitDirect = async (account,channel,mail) => {
+  const key = await prepare(crypto.randomUUID(),direct);
+  return (await one("select tx_confirm_routed('ag6c2b',$1,$2,'new-frame-person',$3,null,$4) code",
+    [key.slice(2),account,channel,mail])).code;
+};
+const freshFrame = await submitDirect("frame-email","email","new-frame@example.test");
+assert.match(freshFrame,/^DIRECT:.{36}:.{36}$/);
+assert.equal(await submitDirect("frame-tg","telegram",null),freshFrame);
+assert.equal((await one("select count(*)::int n from leads where client_id=$1",[freshFrame.split(":")[1]])).n,1);
+console.log("PASS new frame contact across both channels and invalid direct payloads");
 await db.close();
 console.log("PASS quiz preparation, consent, retries, attribution, 3 requests/1 client, conflicts, expiry, grants, numbering and rerun");

@@ -122,6 +122,7 @@ async function confirmQuiz(ticket: {id: string; form: string}, data: LeelooWebho
     p_channel: channel, p_connection: account.connection_id ?? null,
     p_email: channel === "email" ? email : null,
   });
+  if (code?.startsWith("DIRECT:")) return code;
   const lead = code && await findLeadByPublicId(code);
   if (!lead) throw new Error("Confirmed quiz missing");
   return lead;
@@ -501,6 +502,18 @@ async function syncLeelooWebhookEventWithReceipt(
     const channel = incomingChannel(person, data, accountId);
     const ticket = quizTicket(type, data);
     const confirmed = ticket ? await confirmQuiz(ticket, data, person, accountId, channel) : null;
+    if (typeof confirmed === "string") {
+      // The transaction already recorded the channel, attribution and single history event.
+      const [, clientId, target] = confirmed.split(":");
+      const leadId = target || null;
+      await saveLeelooMapping({ accountId, clientId, data, person });
+      await updateSupabaseRows({
+        table: "integration_webhook_events", filters: { id: receipt.receiptId },
+        payload: { client_id: clientId, lead_id: leadId, status: "processed",
+          processed_at: new Date().toISOString(), last_error: null, payload: event },
+      });
+      return { ok: true, duplicate: false, type, clientId, leadId };
+    }
     // A header click can use the same LGT as the quiz. Without a ticket,
     // a profile TX or a single open lead does not establish a match.
     const unboundFrame = type === "SUBSCRIBE" && !confirmed && !cleanString(data.crm_lead_id) &&

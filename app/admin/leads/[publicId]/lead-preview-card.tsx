@@ -1,4 +1,5 @@
 "use client";
+import { SplitContact } from "../linking/frame-contact";
 import { LinkChat } from "./link-chat";
 import { Editor } from "./card-editor";
 
@@ -140,6 +141,7 @@ function History({ card, chat }: { card: LeadPreview; chat: boolean }) {
           </div>
           <h3>{e.title}</h3>
           <small>{e.context}</small>
+          {card.work && e.frameRepeat && <SplitContact id={e.frameRepeat} />}
           {e.body && <p>{e.body}</p>}
           {card.work && e.noteId && <PinAction card={card} note={e.noteId} />}
           {e.status && (

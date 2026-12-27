@@ -1,3 +1,4 @@
+import { SplitContact } from "../linking/frame-contact";
 import { getLeadPreview } from "@/lib/admin/lead-preview";
 import { LeadPreviewCard } from "./lead-preview-card";
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
@@ -1305,6 +1306,13 @@ function getEventTitle(event: AdminLeadEvent) {
       return "Діловий лист передано в Leeloo";
     case "manual_lead_created":
       return "Заявку створено вручну";
+    case "frame_contact_confirmed":
+      switch (event.sourceCta) {
+        case "frame_community": return "Завдання для громади";
+        case "frame_individual": return "Індивідуальний проєкт";
+        case "frame_drawings": return "Креслення й технічне завдання";
+        default: return "Звернення зі сторінки каркасних будинків";
+      }
     case "quiz_submitted":
       return "Клієнт заповнив квіз";
     case "messenger_opened":
@@ -1503,6 +1511,8 @@ function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
                 </span>
               ) : null}
             </div>
+            {event.type === "frame_contact_confirmed" && event.metadata.routing === "repeat" &&
+              <SplitContact id={event.id} />}
             {event.sourcePage ? (
               <p className="mt-2 break-words text-base leading-6 text-[#6F675E]">{event.sourcePage}</p>
             ) : null}

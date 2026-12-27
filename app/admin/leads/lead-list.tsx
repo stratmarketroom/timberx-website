@@ -13,6 +13,7 @@ import s from "./lead-list.module.css";
 type Task = Lead["tasks"][number];
 type Props = {
   archived: boolean;
+  needsRouting: boolean;
   initialBoard: boolean;
   labels: Record<
     "channel" | "priority" | "clientType" | "relation",
@@ -119,6 +120,7 @@ const names = {
 export function LeadList({
   items,
   archived,
+  needsRouting,
   initialBoard,
   labels,
   owners,
@@ -497,6 +499,9 @@ export function LeadList({
         </div>
       </header>
       <div className={s.wrap} inert={busy} aria-busy={busy}>
+        {needsRouting && <Link className="block rounded bg-amber-100 p-3 font-semibold" href="/admin/leads/linking/">
+          Перевірити звернення для вибору заявки →
+        </Link>}
         <div className={s.line}>
           <h1>{archived ? "Архів" : board ? "Дошка" : "Заявки"}</h1>
           <Link

@@ -190,7 +190,7 @@ export async function deleteSupabaseRows({ table, filters }: SupabaseMutationOpt
 }
 
 export async function intakeRpc(
-  name: "tx_next_number" | "tx_prepare" | "tx_confirm" | "tx_confirm_routed",
+  name: "tx_next_number" | "tx_prepare" | "tx_confirm" | "tx_confirm_routed" | "tx_route_frame_event",
   payload: Record<string, unknown> = {},
 ) {
   const { url } = getSupabaseConfig();
@@ -203,6 +203,8 @@ export async function intakeRpc(
   if (!response.ok) throw new Error(`${name} failed (${response.status})`);
   const result: unknown = await response.json();
   if (name === "tx_prepare" && result === null) return null;
+  if (name === "tx_confirm_routed" && typeof result === "string" &&
+      /^DIRECT:[a-f0-9-]{36}:(?:[a-f0-9-]{36})?$/.test(result)) return result;
   const pattern = name === "tx_prepare"
     ? /^Q-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
     : /^TX-\d+$/;

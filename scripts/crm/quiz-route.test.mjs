@@ -9,12 +9,12 @@ const window = {
   location: { pathname: "/karkasno-panelni-budynky/" },
   sessionStorage: { getItem: () => JSON.stringify({utmSource:"test",utmContent:"ad 1"}) },
 };
-function load(file) {
+function load(file, context={}) {
   const exports = {};
   const code = ts.transpileModule(readFileSync(new URL("../../"+file,import.meta.url),"utf8"),
-    {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+    {fileName:file, compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   vm.runInNewContext(code, {
-    exports, process:{env}, window, URL, Response,
+    exports, process:{env}, window, URL, Response, ...context,
     require: key => { assert(modules.has(key)); return modules.get(key); },
   });
   return exports;
@@ -60,9 +60,44 @@ assert.throws(()=>attribution.buildLeelooEntryUrl({sourceCta:"test",trussTicket:
 assert.equal(link.searchParams.get("product_interest"),input.productInterest);
 assert(!link.href.includes("hidden"));
 console.log("PASS gated route, consent, no phone, allowed fields, truss override, UTM and ticket");
-assert.equal(attribution.frameProjectEmailUrl,attribution.emailProjectLeelooEntryUrl);
-env.NEXT_PUBLIC_FRAME_EMAIL="1";
-assert.equal(load("lib/lead-system/attribution.ts").frameProjectEmailUrl,"https://go.timberx.com.ua/1ei303");
+const direct = {kind:"frame_direct",productInterest:attribution.frameDirection,hasConsent:undefined,
+  sourceCta:"frame_individual",phone:"123",name:"ignored"};
+for(const invalid of [{sourcePage:"/"},{sourceCta:"unknown"},{productInterest:attribution.trussDirection}]){
+  assert.equal((await post({...direct,...invalid})).status,400);
+}
+for (const sourceCta of attribution.frameDirectCtas) {
+  assert.equal((await post({...direct,sourceCta})).status,200);
+  for(const key of ["email","name","phone","hasConsent"]) assert(!(key in saved.p_details));
+}
 const routes = Object.values(attribution.tunnelForms).flatMap(({quiz,email})=>[quiz,email]);
 assert.deepEqual([...routes].sort(),"893ihl jhtnti ag6c2b 1ei303 otxyt4 e44j09 vy1vvo k5ieap yle2qk hbwgid jto6ee f5zldy".split(" ").sort());
-console.log("PASS 12 LGT codes and independent frame Email switch");
+console.log("PASS 12 LGT codes and three direct buttons");
+
+// No browser navigation or network. Exercise the actual button handlers.
+modules.set("react",{useState:value=>[value,()=>{}],useRef:current=>({current}),useEffect:()=>{}});
+const render=(type,props)=>({type,props});
+modules.set("react/jsx-runtime",{jsx:render,jsxs:render});
+modules.set("@/lib/analytics",{trackAnalyticsEvent:()=>{}});
+for(const sourceCta of attribution.frameDirectCtas) {
+  const calls=[],links=[];
+  window.location.assign=link=>links.push(new URL(link));
+  const {ProjectContact}=load("app/karkasno-panelni-budynky/project-contact.tsx",{
+    crypto,AbortSignal,fetch:async(path,options)=>{
+      calls.push({path,body:options.body});
+      if(calls.length===1) throw Error("offline");
+      return POST({json:async()=>JSON.parse(options.body)});
+    },
+  });
+  const click=ProjectContact({sourceCta,className:"",children:"test"}).props.children[0].props.onClick;
+  await Promise.all([click(),click()]);
+  assert.equal(links.length,0);
+  assert.equal(calls.length,1);
+  await click();
+  assert.deepEqual(calls[0],calls[1]);
+  assert.equal(calls[0].path,"/api/leads/prepare/");
+  assert.equal(saved.p_details.sourceCta,sourceCta);
+  assert.equal(links.length,1);
+  assert.equal(links[0].origin+links[0].pathname,"https://go.timberx.com.ua/ag6c2b");
+  assert.equal(links[0].searchParams.get("utm_content"),"txframe_"+ticket.slice(2));
+}
+console.log("PASS three click handlers, double click, offline and retry");

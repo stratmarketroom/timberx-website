@@ -1,3 +1,4 @@
+import { selectSupabaseRows } from "@/lib/lead-system/supabase-rest";
 import { LeadList } from "./lead-list";
 import { listSnapshot } from "@/lib/admin/lead-list";
 import { crmOwners } from "@/lib/admin/auth";
@@ -752,6 +753,9 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const saved = firstValue(rawSearchParams.saved);
   const archive = firstValue(rawSearchParams.archive) === "archived" ? "archived" : "active";
   const view = archive === "active" && firstValue(rawSearchParams.view) === "kanban" ? "kanban" : "list";
+  const pendingContacts = selectSupabaseRows({table:"lead_events", select:"id", limit:1,
+        filters:{event_type:"frame_contact_confirmed","metadata->>routing":"pending"},
+        rawFilters:{lead_id:"is.null"}}).catch(() => null);
   const simpleListAvailable =
     process.env.TIMBERX_CRM_SIMPLE_LIST === "1" &&
     cardIsDefault() && adminRole &&
@@ -759,9 +763,12 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   if (simpleListAvailable && adminRole &&
       (!firstValue(rawSearchParams.view) || view === "kanban") &&
       ![status, priority, channel, direction, clientType, relationshipStatus, q].some(Boolean)) {
-    const snapshot = await listSnapshot(archive==="archived").catch(() => null);
+    const [snapshot, pending] = await Promise.all([
+      listSnapshot(archive==="archived").catch(() => null),
+      pendingContacts,
+    ]);
     if (!snapshot) return <main className="p-8">Не вдалося завантажити список. <a className="underline" href={archive==="archived"?"?view=list&archive=archived":"?view=list"}>Відкрити попередній список</a></main>;
-    return <LeadList key={archive+view} archived={archive==="archived"} initialBoard={view==="kanban"}
+    return <LeadList needsRouting={pending?.length !== 0} key={archive+view} archived={archive==="archived"} initialBoard={view==="kanban"}
       labels={{channel:channelLabels,priority:priorityLabels,clientType:clientTypeLabels,relation:relationshipStatusLabels}} {...snapshot} owners={crmOwners()} role={adminRole} actor={actorName} stages={statusLabels} />;
   }
   const returnTo = createReturnTo({
@@ -793,9 +800,13 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
     errorMessage = error instanceof Error ? error.message : "Не вдалося отримати заявки.";
   }
 
+  const pending = await pendingContacts;
   return (
     <main className="min-h-screen bg-[#F6F1EA] px-4 py-6 text-[#25201A] md:px-6 lg:px-8">
       <div className="mx-auto max-w-[96rem]">
+        {pending?.length !== 0 && <Link className="mb-3 block rounded bg-amber-100 p-3" href="/admin/leads/linking/">
+          Перевірити звернення для вибору заявки →
+        </Link>}
         {simpleListAvailable && (
           <Link
             href={archive === "archived" ? "/admin/leads/?archive=archived" : "/admin/leads/"}

@@ -14,5 +14,5 @@ left join lateral (
   where provider='leeloo' and created_at >= q.created_at
     and payload #>> '{data,utm_marks,utm_content}' in ('roof_'||q.ticket::text,'txframe_'||q.ticket::text)
 ) w on true
-where q.lead_id is null
+where q.lead_id is null and q.account_id is null
 order by q.created_at;

@@ -123,6 +123,56 @@ try {
   assert.equal((await stats()).leads,5);
   assert.equal((await stats()).clients,1);
   console.log("PASS frame Email + Telegram, cross-form rejection, retry, UTM, delayed confirmation after switch-off");
+  env.NEXT_PUBLIC_FRAME_PILOT="0";
+  const route = (id,target) => one("select tx_route_frame_event($1,$2,'test') code",[id,target]);
+  async function direct(account,sourceCta) {
+    const details={...ad,kind:"frame_direct",sourceCta,productInterest:frame.productInterest,
+      sourcePage:frame.sourcePage,retryId:randomUUID(),utmContent:sourceCta};
+    const before=(await stats()).leads;
+    const {ticket}=await (await submit(details)).json();
+    assert(ticket);
+    assert.equal((await (await submit(details)).json()).ticket,ticket);
+    assert.equal((await stats()).leads,before);
+    const link=new URL(attribution.buildLeelooEntryUrl({...details,frameTicket:ticket,
+      entryUrl:attribution.frameHomesLeelooSiteEntryUrl}));
+    assert.equal(link.pathname,"/ag6c2b");
+    const data={account_id:account,connection_id:"local",person_id:"A",leadgentool_id:"6b200ea38542103b4aa2f647",
+      utm_marks:{utm_content:link.searchParams.get("utm_content")}};
+    const event={type:"SUBSCRIBE",data};
+    const result=await deliver(event);
+    assert.equal(result.clientId,first.clientId);
+    assert.equal((await deliver(event)).duplicate,true);
+    assert.equal((await deliver({...event,data:{...data,created_at:"retry"}})).leadId,result.leadId);
+    assert.equal((await submit(details)).status,409);
+    assert.equal(await one(watch),undefined);
+    const row=await one("select * from lead_events where event_type='frame_contact_confirmed' and source_cta=$1 order by created_at desc limit 1",[sourceCta]);
+    assert.equal(row.lead_id,result.leadId);
+    assert.equal(row.channel,account==="tg"?"telegram":"email");
+    assert.equal(row.utm_content,sourceCta);
+    assert(!("personal_data_consent" in row.metadata));
+    return row;
+  }
+  const pending=await direct("tg","frame_drawings");
+  assert.equal(pending.lead_id,null);
+  assert.equal(pending.metadata.routing,"pending");
+  await assert.rejects(route(pending.id,"TX-1003"));
+  await route(pending.id,"TX-1004");
+  await assert.rejects(route(pending.id,"new"));
+  await db.exec("update leads set archived_at=now() where public_id='TX-1005'");
+  const repeat=await direct("em","frame_individual");
+  assert.equal(repeat.metadata.routing,"repeat");
+  assert.equal((await one("select utm_content from leads where id=$1",[repeat.lead_id])).utm_content,ad.utmContent);
+  assert.equal((await stats()).leads,5);
+  assert.equal((await route(repeat.id,"new")).code,"TX-1006");
+  await assert.rejects(route(repeat.id,"new"));
+  await db.exec("update leads set archived_at=now() where product_interest='Каркасні будинки'");
+  const fresh=await direct("em","frame_community");
+  assert.equal(fresh.metadata.routing,"new");
+  assert.equal((await direct("tg","frame_individual")).lead_id,fresh.lead_id);
+  assert.equal((await stats()).leads,7);
+  assert.equal((await stats()).clients,1);
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='frame_contact_confirmed'")).n,4);
+  console.log("PASS direct requests, retries, ambiguity, manual routing, split, archive and channel switch");
 } finally {
   await db.close();
 }

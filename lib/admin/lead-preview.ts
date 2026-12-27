@@ -114,6 +114,7 @@ const eventLabels: Record<string, string> = {
   leeloo_deal_synced: "Синхронізація угоди",
 };
 const kinds: Record<string, string> = {
+  frame_contact_confirmed: "Звернення",
   manager_note: "Нотатки",
   call: "Дзвінки",
   phone_call: "Дзвінки",
@@ -124,6 +125,7 @@ const kinds: Record<string, string> = {
   sendgrid_dropped: "Листи",
 };
 type Activity = {
+  frameRepeat?: string;
   noteId?: string;
   kind: string;
   title: string;
@@ -153,12 +155,17 @@ function activity(row: Row, code: string): Activity | null {
         : delivery || type === "business_letter_sent"
           ? "Передано в Leeloo"
           : "";
-  const title =
+  const frame = type === "frame_contact_confirmed";
+  const title = (frame && ({
+    frame_individual: "Індивідуальний проєкт", frame_drawings: "Креслення й технічне завдання",
+    frame_community: "Завдання для громади",
+  }[text(row.source_cta)] || "Каркасні будинки")) ||
     text(m.subject) ||
     text(m.file_name) ||
     ({ Нотатки: "Нотатка", Дзвінки: "Дзвінок", Листи: "Лист" }[kind] ??
       "Повідомлення");
   return {
+    frameRepeat: frame && m.routing === "repeat" ? text(row.id) : undefined,
     noteId: type === "manager_note" ? text(row.id) : undefined,
     kind,
     title,
@@ -174,7 +181,7 @@ function activity(row: Row, code: string): Activity | null {
           ? text(m.result)
           : status,
     failed,
-    channel: kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
+    channel: frame ? channel(row.channel) : kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
   };
 }
 
@@ -247,7 +254,7 @@ export async function getLeadPreview(publicId: string) {
     all({
       table: "lead_events",
       filters: { lead_id: id },
-      select: "id,event_type,created_at,metadata",
+      select: "id,event_type,created_at,metadata,channel,source_cta",
       order: "created_at.desc,id.asc",
     }),
     all({

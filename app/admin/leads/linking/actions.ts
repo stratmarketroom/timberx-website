@@ -1,5 +1,6 @@
 "use server";
 
+import { intakeRpc } from "@/lib/lead-system/supabase-rest";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminActorName, isAdminAuthenticated } from "@/lib/admin/auth";
@@ -49,4 +50,20 @@ export async function assignLeelooQueueItemAction(formData: FormData) {
   revalidatePath("/admin/leads/linking");
   revalidatePath(`/admin/leads/${publicId}`);
   redirect(`/admin/leads/linking?saved=linked&lead=${encodeURIComponent(publicId)}`);
+}
+
+export async function routeFrameContact(form: FormData) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/leads?auth=invalid");
+  const event = readRequired(form, "event");
+  const target = readRequired(form, "target");
+  let code;
+  try {
+    code = await intakeRpc("tx_route_frame_event", {
+      p_event: event, p_target: target, p_actor: await getAdminActorName(),
+    });
+  } catch {
+    redirect("/admin/leads/linking?error=frame");
+  }
+  revalidatePath("/admin/leads", "layout");
+  redirect("/admin/leads/" + encodeURIComponent(code!));
 }
