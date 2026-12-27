@@ -95,6 +95,7 @@ function formatAnalyticsRefreshDate(value: string | null) {
 
   return new Intl.DateTimeFormat("uk-UA", {
     timeZone: kyivTimeZone,
+    year: "numeric",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -105,6 +106,7 @@ function formatAnalyticsRefreshDate(value: string | null) {
 function analyticsStatusMessage(status: string | undefined, fallback: string) {
   const messages: Record<string, string> = {
     ready: "Аналітику оновлено.",
+    reauthorize: "Google відхилив доступ. Потрібно повторно підключити GA4 до дашборда.",
     limit_reached: "Денний ліміт запитів уже використано.",
     not_configured: "Google Analytics OAuth env ще не налаштовані.",
     error: "Не вдалося оновити аналітику. Перевірте env, доступи GA4 і таблицю кешу.",
@@ -439,7 +441,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
                 <MarketingValue
                   label="Трафік"
                   value={metrics.traffic.sessions === null ? "Немає даних" : String(metrics.traffic.sessions)}
-                  hint="GA4 після підключення аналітики."
+                  hint="Сеанси GA4 за вибраний період."
                 />
                 <MarketingValue
                   label="Конверсія в заявку"
@@ -459,8 +461,11 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
               <div className="mt-4 flex flex-col gap-3 border-t border-[#3A2D22] pt-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-sm font-semibold leading-6 text-[#F2994A]">
-                    {analyticsStatusMessage(analyticsStatus, metrics.traffic.message)}
+                    {analyticsStatusMessage(analyticsStatus === "ready" && metrics.traffic.status !== "ready" ? undefined : analyticsStatus, metrics.traffic.message)}
                   </p>
+                  {metrics.traffic.status === "stale" && analyticsStatus && analyticsStatus !== "ready" && (
+                    <p role="status">Застарілі дані GA4 приховано.</p>
+                  )}
                   <p className="mt-1 text-sm font-semibold leading-6 text-[#BEB2A6]">
                     Оновлено: {formatAnalyticsRefreshDate(metrics.traffic.refreshedAt)} · Запити сьогодні:{" "}
                     {metrics.traffic.refreshesToday}/{metrics.traffic.dailyLimit}

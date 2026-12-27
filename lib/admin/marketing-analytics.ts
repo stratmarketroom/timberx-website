@@ -5,7 +5,7 @@ import type { DashboardRange } from "@/lib/admin/dashboard";
 
 type SupabaseRow = Record<string, unknown>;
 
-type AnalyticsStatus = "not_configured" | "cache_missing" | "ready" | "limit_reached" | "error";
+type AnalyticsStatus = "not_configured" | "cache_missing" | "stale" | "ready" | "limit_reached" | "error";
 
 export type DashboardTrafficMetrics = {
   connected: boolean;
@@ -225,7 +225,7 @@ async function getGoogleAccessToken() {
   const responseData = (await response.json()) as Record<string, unknown>;
 
   if (!response.ok) {
-    throw new Error(`Google OAuth token refresh failed: ${response.status} ${JSON.stringify(responseData)}`);
+    throw new Error(responseData.error === "invalid_grant" ? "ga4_reauthorize" : "Google OAuth token refresh failed");
   }
 
   const accessToken = asString(responseData.access_token);
@@ -301,6 +301,17 @@ export async function getMarketingAnalyticsMetrics({
       };
     }
 
+    // The rolling report includes today, so yesterday's sessions do not match today's leads.
+    const updated = refreshedAt ? new Date(refreshedAt) : null;
+    const valid = updated && Number.isFinite(updated.getTime()) && updated.getTime() <= Date.now();
+    if (!valid || kyivDateKey(updated) !== kyivDateKey()) {
+      return {
+        ...emptyTrafficMetrics("stale", "Дані GA4 застаріли. Натисніть «Оновити GA4», щоб побачити трафік і конверсію за вибраний період."),
+        refreshedAt: valid ? refreshedAt : null,
+        refreshesToday,
+      };
+    }
+
     return {
       connected: true,
       status: "ready",
@@ -344,7 +355,8 @@ export async function refreshMarketingAnalytics(range: DashboardRange) {
     await incrementRefreshesToday(refreshesToday);
 
     return "ready" as const;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "ga4_reauthorize") return "reauthorize" as const;
     return "error" as const;
   }
 }
