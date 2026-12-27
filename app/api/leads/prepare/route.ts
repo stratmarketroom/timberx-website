@@ -1,6 +1,6 @@
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { intakeRpc } from "@/lib/lead-system/supabase-rest";
-import { frameDirectCtas, frameDirection, framePilotEnabled, trussDirection } from "@/lib/lead-system/attribution";
+import { glulamDirection, glulamDirectCtas, isGlulamPage, frameDirectCtas, frameDirection, framePilotEnabled, trussDirection } from "@/lib/lead-system/attribution";
 
 const limits = {
   sourcePage: 500, sourceCta: 160, scale: 220, timeline: 220, location: 220,
@@ -17,11 +17,15 @@ export async function POST(request: Request) {
   const rate = checkRateLimit({ key: "quiz:" + getClientIp(request), limit: 5, windowMs: 600000 });
   if (!rate.allowed) return rateLimitResponse(rate);
   const input = await request.json().catch(() => null);
-  const direct = input?.kind === "frame_direct";
-  const allowed = direct ? input.productInterest === frameDirection &&
+  const glulam = input?.kind === "glulam_direct";
+  const direct = glulam || input?.kind === "frame_direct";
+  const allowed = glulam ? input.productInterest === glulamDirection && isGlulamPage(input.sourcePage) &&
+    glulamDirectCtas.includes(input.sourceCta) &&
+    (input.sourcePage.replace(/\/$/, "") === "/kleyeni-konstruktsii" || ["glulam_header","glulam_mobile"].includes(input.sourceCta))
+    : direct ? input.productInterest === frameDirection &&
     ["/karkasno-panelni-budynky/", "/karkasno-panelni-budynky"].includes(input.sourcePage) &&
     frameDirectCtas.includes(input.sourceCta)
-    : (trussEnabled && input?.productInterest === trussDirection) ||
+    : input?.productInterest === glulamDirection || (trussEnabled && input?.productInterest === trussDirection) ||
     framePilotEnabled(input?.productInterest, input?.sourcePage);
   if (!allowed || (!direct && input?.hasConsent !== true) ||
       typeof input.retryId !== "string" ||
@@ -38,7 +42,7 @@ export async function POST(request: Request) {
   const ticket = await intakeRpc("tx_prepare", {
     p_retry: input.retryId,
     p_details: { ...details, productInterest: input.productInterest,
-      ...(direct ? { kind: "frame_direct" } : { hasConsent: true }) },
+      ...(direct ? { kind: input.kind } : { hasConsent: true }) },
   });
   return ticket ? Response.json({ ok: true, ticket }, { headers: { "Cache-Control": "no-store" } })
     : Response.json({ ok: false, error: "Спроба вже завершена або застаріла. Відкрийте квіз знову." }, { status: 409 });

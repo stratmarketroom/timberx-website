@@ -1,4 +1,6 @@
 import "server-only";
+import { glulamDetails, glulamTitle } from "@/lib/admin/glulam";
+
 import {
   pilotMailEnabled,
   pilotDeliveryEnabled,
@@ -114,6 +116,7 @@ const eventLabels: Record<string, string> = {
   leeloo_deal_synced: "Синхронізація угоди",
 };
 const kinds: Record<string, string> = {
+  glulam_contact_confirmed: "Звернення",
   frame_contact_confirmed: "Звернення",
   manager_note: "Нотатки",
   call: "Дзвінки",
@@ -156,7 +159,8 @@ function activity(row: Row, code: string): Activity | null {
           ? "Передано в Leeloo"
           : "";
   const frame = type === "frame_contact_confirmed";
-  const title = (frame && ({
+  const glulam = type === "glulam_contact_confirmed";
+  const title = (glulam && glulamTitle(row.source_cta)) || (frame && ({
     frame_individual: "Індивідуальний проєкт", frame_drawings: "Креслення й технічне завдання",
     frame_community: "Завдання для громади",
   }[text(row.source_cta)] || "Каркасні будинки")) ||
@@ -165,14 +169,14 @@ function activity(row: Row, code: string): Activity | null {
     ({ Нотатки: "Нотатка", Дзвінки: "Дзвінок", Листи: "Лист" }[kind] ??
       "Повідомлення");
   return {
-    frameRepeat: frame && m.routing === "repeat" ? text(row.id) : undefined,
+    frameRepeat: (frame || glulam) && m.routing === "repeat" ? text(row.id) : undefined,
     noteId: type === "manager_note" ? text(row.id) : undefined,
     kind,
     title,
     context: [code, text(m.actor), text(m.address) || text(m.recipient)]
       .filter(Boolean)
       .join(" · "),
-    body: displayText(m.body || m.message_text || m.text || m.note),
+    body: glulam ? glulamDetails(m) : displayText(m.body || m.message_text || m.text || m.note),
     time: text(row.created_at),
     status:
       m.outcome === "unknown"
@@ -181,7 +185,7 @@ function activity(row: Row, code: string): Activity | null {
           ? text(m.result)
           : status,
     failed,
-    channel: frame ? channel(row.channel) : kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
+    channel: frame || glulam ? channel(row.channel) : kind === "Листи" ? "Email" : m.demo === true ? channel(m.channel) : "",
   };
 }
 
@@ -444,7 +448,7 @@ export async function getLeadPreview(publicId: string) {
   const original = metadata(
     events.findLast(
       (e) =>
-        e.event_type === "quiz_submitted" ||
+        e.event_type === "quiz_submitted" || e.event_type === "glulam_contact_confirmed" ||
         e.event_type === "manual_lead_created",
     ),
   );

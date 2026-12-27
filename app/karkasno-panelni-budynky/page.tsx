@@ -9,7 +9,7 @@ import { ZoomableImage } from "@/components/zoomable-image";
 import { ProjectRealizationShowcase } from "@/components/project-realization-showcase";
 import { findTypicalProject } from "@/lib/typical-projects";
 import { getSeoRobots } from "@/lib/seo-pages";
-import { ProjectContact } from "./project-contact";
+import { ProjectContact } from "@/components/lead-system/project-contact";
 import { frameHomesLeelooSiteEntryUrl } from "@/lib/lead-system/attribution";
 import {
   intro, navigation, specs, applications, assemblyRoles, benefits, quoteItems, steps,

@@ -91,6 +91,13 @@ function quizTicket(type: string, data: LeelooWebhookData) {
     }
     return { id: frame[1], form: "ag6c2b" };
   }
+  if (typeof content === "string" && content.startsWith("txglulam_")) {
+    const glulam = /^txglulam_([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.exec(content);
+    if (!glulam || data.leadgentool_id !== "6b2ce0dab4497a00b80973fc") {
+      throw new Error("Missing or mismatched glulam ticket");
+    }
+    return { id: glulam[1], form: "otxyt4" };
+  }
   const expectedId = process.env.TIMBERX_TRUSS_LGT_ID?.trim();
   const isTruss = expectedId ? data.leadgentool_id === expectedId
     : data.leadgentool_name === "Ферми МЗП_Месенджер";
@@ -115,9 +122,9 @@ async function confirmQuiz(ticket: {id: string; form: string}, data: LeelooWebho
   if (channel === "email" && (!email || (eventEmail && eventEmail !== email))) {
     throw new Error("Conflicting quiz address");
   }
-  const isFrame = ticket.form === "ag6c2b";
-  const code = await intakeRpc(isFrame ? "tx_confirm_routed" : "tx_confirm", {
-    ...(isFrame ? { p_form: ticket.form } : {}),
+  const routed = ticket.form === "ag6c2b" || ticket.form === "otxyt4";
+  const code = await intakeRpc(routed ? "tx_confirm_routed" : "tx_confirm", {
+    ...(routed ? { p_form: ticket.form } : {}),
     p_ticket: ticket.id, p_person: person.id, p_account: accountId,
     p_channel: channel, p_connection: account.connection_id ?? null,
     p_email: channel === "email" ? email : null,
@@ -516,15 +523,16 @@ async function syncLeelooWebhookEventWithReceipt(
     }
     // A header click can use the same LGT as the quiz. Without a ticket,
     // a profile TX or a single open lead does not establish a match.
-    const unboundFrame = type === "SUBSCRIBE" && !confirmed && !cleanString(data.crm_lead_id) &&
+    const unboundProduct = type === "SUBSCRIBE" && !confirmed && !cleanString(data.crm_lead_id) &&
       !quizReference(data.custom_fields) && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
       (data.leadgentool_id === "6b200ea38542103b4aa2f647" ||
-       data.leadgentool_id === "6b2020f075b7005998c8b5e3");
+       data.leadgentool_id === "6b2020f075b7005998c8b5e3" ||
+       data.leadgentool_id === "6b2ce0dab4497a00b80973fc");
     const profileOnly = type === "SUBSCRIBE" && !confirmed && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
       !cleanString(data.crm_lead_id) && !quizReference(data.custom_fields) &&
       quizReference(person.custom_fields)?.startsWith("Q-");
     // A customer's message or a stale profile may mention an unrelated TX code.
-    const explicitLeadPublicId = type === "SUBSCRIBE" && !profileOnly && !unboundFrame
+    const explicitLeadPublicId = type === "SUBSCRIBE" && !profileOnly && !unboundProduct
       ? confirmed?.publicId ?? getLeadPublicId(data, person.custom_fields)
       : null;
     const explicitLead = confirmed ?? (explicitLeadPublicId
@@ -563,7 +571,7 @@ async function syncLeelooWebhookEventWithReceipt(
       person,
     });
 
-    const lead = unboundFrame ? null : resolvedClient.lead ??
+    const lead = unboundProduct ? null : resolvedClient.lead ??
       await resolveConversationLead(resolvedClient.clientId, type, channel);
 
     if (lead) {

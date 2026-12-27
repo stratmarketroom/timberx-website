@@ -1,3 +1,4 @@
+import { glulamDetails, glulamTitle } from "@/lib/admin/glulam";
 import { kyivTimeZone } from "@/lib/admin/kyiv-time";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -91,11 +92,11 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
   const error = errorMessage(firstValue(params.error));
   const [actorName, adminRole] = await Promise.all([getAdminActorName(), getAdminRole()]);
   let queue: Awaited<ReturnType<typeof getUnresolvedLeelooWorkQueue>> = [];
-  let frames: Awaited<ReturnType<typeof pendingFrames>> = [];
+  let contacts: Awaited<ReturnType<typeof pendingContacts>> = [];
   let loadingError: string | null = null;
 
   try {
-    [queue, frames] = await Promise.all([getUnresolvedLeelooWorkQueue(), pendingFrames()]);
+    [queue, contacts] = await Promise.all([getUnresolvedLeelooWorkQueue(), pendingContacts()]);
   } catch (queueError) {
     console.error("Leeloo linking queue load failed", queueError);
     loadingError = "Не вдалося завантажити чергу. Спробуйте оновити сторінку.";
@@ -139,12 +140,14 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
               {error}
             </section>
           ) : null}
-          {frames.map(({ event, candidates, client }) => (
+          {contacts.map(({ event, candidates, client, direction, answers }) => (
             <section key={String(event.id)} className="rounded-lg border border-amber-300 bg-white p-5">
-              <h2 className="font-bold">Каркасні будинки · {client}</h2>
+              <h2 className="font-bold">{direction} · {client}</h2>
               <p>{formatDate(String(event.created_at))} · {event.channel === "email" ? "Email" : "Telegram"} · {
+                event.event_type === "glulam_contact_confirmed" ? glulamTitle(event.source_cta) :
                 event.source_cta === "frame_community" ? "Завдання для громади" :
                 event.source_cta === "frame_individual" ? "Індивідуальний проєкт" : "Креслення й технічне завдання"}</p>
+              {answers && <p>{answers}</p>}
               <form action={routeFrameContact} className="mt-3 flex flex-wrap gap-3">
                 <input type="hidden" name="event" value={String(event.id)} />
                 <select required name="target" defaultValue="" className="max-w-full rounded border p-2">
@@ -261,7 +264,7 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
             </>
           ) : (
             <section className="rounded-[10px] border border-[#E1D7C8] bg-white px-5 py-10 text-center">
-              <p className="text-xl font-bold">{frames.length ? "Інших повідомлень немає" : "Усі повідомлення розподілено"}</p>
+              <p className="text-xl font-bold">{contacts.length ? "Інших повідомлень немає" : "Усі повідомлення розподілено"}</p>
               <p className="mt-2 text-base leading-7 text-[#6F675E]">
                 Нові повідомлення з однозначною TX-заявкою додаються до історії автоматично.
               </p>
@@ -279,21 +282,21 @@ export default async function LeelooLinkingQueuePage({ searchParams }: PageProps
   );
 }
 
-async function pendingFrames() {
+async function pendingContacts() {
   const events = await selectSupabaseRows({
-    table: "lead_events", select: "id,client_id,channel,source_cta,created_at,clients(name,company,public_id)",
-    filters: { event_type: "frame_contact_confirmed", "metadata->>routing": "pending" },
-    rawFilters: { lead_id: "is.null" }, order: "created_at.asc", limit: 100,
+    table: "lead_events", select: "id,client_id,event_type,channel,source_cta,metadata,created_at,clients(name,company,public_id)",
+    filters: { "metadata->>routing": "pending" },
+    rawFilters: { event_type: "in.(frame_contact_confirmed,glulam_contact_confirmed)", lead_id: "is.null" }, order: "created_at.asc", limit: 100,
   });
   if (!events.length) return [];
   const leads = await selectSupabaseRows({
-    table: "leads", select: "public_id,project_title,location,client_id",
-    filters: { product_interest: "Каркасні будинки" },
+    table: "leads", select: "public_id,project_title,location,client_id,product_interest",
     rawFilters: { archived_at: "is.null", client_id: "in.(" + events.map(e => e.client_id).join(",") + ")" },
   });
   return events.map(event => {
     const owner = event.clients as Record<string, string> | null;
-    return { event, client: owner?.company || owner?.name || owner?.public_id || "Клієнт",
-      candidates: leads.filter(l => l.client_id === event.client_id) };
+    const direction = event.event_type === "glulam_contact_confirmed" ? "Клеєний брус і конструкції" : "Каркасні будинки";
+    return { event, direction, answers: glulamDetails(event.metadata as Record<string, unknown>), client: owner?.company || owner?.name || owner?.public_id || "Клієнт",
+      candidates: leads.filter(l => l.client_id === event.client_id && l.product_interest === direction) };
   });
 }

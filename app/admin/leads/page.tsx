@@ -754,8 +754,8 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const archive = firstValue(rawSearchParams.archive) === "archived" ? "archived" : "active";
   const view = archive === "active" && firstValue(rawSearchParams.view) === "kanban" ? "kanban" : "list";
   const pendingContacts = selectSupabaseRows({table:"lead_events", select:"id", limit:1,
-        filters:{event_type:"frame_contact_confirmed","metadata->>routing":"pending"},
-        rawFilters:{lead_id:"is.null"}}).catch(() => null);
+        filters:{"metadata->>routing":"pending"},
+        rawFilters:{event_type:"in.(frame_contact_confirmed,glulam_contact_confirmed)",lead_id:"is.null"}}).catch(() => null);
   const simpleListAvailable =
     process.env.TIMBERX_CRM_SIMPLE_LIST === "1" &&
     cardIsDefault() && adminRole &&

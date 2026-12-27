@@ -78,10 +78,12 @@ modules.set("react",{useState:value=>[value,()=>{}],useRef:current=>({current}),
 const render=(type,props)=>({type,props});
 modules.set("react/jsx-runtime",{jsx:render,jsxs:render});
 modules.set("@/lib/analytics",{trackAnalyticsEvent:()=>{}});
-for(const sourceCta of attribution.frameDirectCtas) {
+for(const sourceCta of [...attribution.frameDirectCtas,...attribution.glulamDirectCtas]) {
+  const glulam=sourceCta.startsWith("glulam_");
+  if(glulam) window.location.pathname="/kleyeni-konstruktsii/";
   const calls=[],links=[];
   window.location.assign=link=>links.push(new URL(link));
-  const {ProjectContact}=load("app/karkasno-panelni-budynky/project-contact.tsx",{
+  const {ProjectContact}=load("components/lead-system/project-contact.tsx",{
     crypto,AbortSignal,fetch:async(path,options)=>{
       calls.push({path,body:options.body});
       if(calls.length===1) throw Error("offline");
@@ -97,7 +99,7 @@ for(const sourceCta of attribution.frameDirectCtas) {
   assert.equal(calls[0].path,"/api/leads/prepare/");
   assert.equal(saved.p_details.sourceCta,sourceCta);
   assert.equal(links.length,1);
-  assert.equal(links[0].origin+links[0].pathname,"https://go.timberx.com.ua/ag6c2b");
-  assert.equal(links[0].searchParams.get("utm_content"),"txframe_"+ticket.slice(2));
+  assert.equal(links[0].origin+links[0].pathname,glulam?"https://go.timberx.com.ua/otxyt4":"https://go.timberx.com.ua/ag6c2b");
+  assert.equal(links[0].searchParams.get("utm_content"),(glulam?"txglulam_":"txframe_")+ticket.slice(2));
 }
-console.log("PASS three click handlers, double click, offline and retry");
+console.log("PASS frame and glulam click handlers, double click, offline and retry");

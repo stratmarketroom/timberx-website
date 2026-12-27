@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
   buildLeelooEntryUrl,
+  glulamDirection, glulamEntryUrl, isGlulamPage,
   trussDirection,
   trussEntryUrl,
   frameHomesLeelooSiteEntryUrl,
@@ -108,7 +109,8 @@ export function EstimateQuiz({
   const retry = useRef<{ body: string; id: string } | null>(null);
   const [productInterest, setProductInterest] = useState(
     normalizeProductDirection(initialProductInterest) ??
-      (pilot && pathname.replace(/\/$/, "") === "/derevyani-fermy-mzp" ? trussDirection : ""),
+      (!isProjectEstimate && isGlulamPage(pathname) ? glulamDirection :
+       pilot && pathname.replace(/\/$/, "") === "/derevyani-fermy-mzp" ? trussDirection : ""),
   );
   const [scale, setScale] = useState(
     isProjectEstimate ? projectQuantityOptions[0] : scaleOptions[0],
@@ -123,7 +125,8 @@ export function EstimateQuiz({
   const [errorMessage, setErrorMessage] = useState("");
   const [leadPublicId, setLeadPublicId] = useState("");
   const isFramePilot = !isProjectEstimate && framePilotEnabled(productInterest, pathname);
-  const usesChannelForm = isFramePilot || (pilot && productInterest === trussDirection);
+  const isGlulam = !isProjectEstimate && productInterest === glulamDirection;
+  const usesChannelForm = isGlulam || isFramePilot || (pilot && productInterest === trussDirection);
   const telegramHref = leelooEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -147,7 +150,7 @@ export function EstimateQuiz({
         };
         const body = JSON.stringify(details);
         if (retry.current?.body !== body) retry.current = { body, id: crypto.randomUUID() };
-        const response = await fetch("/api/leads/prepare", {
+        const response = await fetch("/api/leads/prepare/", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ ...details, retryId: retry.current.id }),
@@ -158,7 +161,7 @@ export function EstimateQuiz({
         }
         const url = buildLeelooEntryUrl({
           sourceCta, productInterest,
-          ...(isFramePilot
+          ...(isGlulam ? { glulamTicket: result.ticket, entryUrl: glulamEntryUrl } : isFramePilot
             ? { frameTicket: result.ticket, entryUrl: frameHomesLeelooSiteEntryUrl }
             : { trussTicket: result.ticket, entryUrl: trussEntryUrl }),
         });

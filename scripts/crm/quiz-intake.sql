@@ -38,13 +38,19 @@ create or replace function public.tx_prepare(p_retry uuid, p_details jsonb)
 returns text language plpgsql security invoker set search_path = public, pg_temp as $$
 declare a quiz_attempts;
 begin
-  if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки')
+  if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки','Клеєний брус і конструкції')
     or (p_details->>'productInterest'='Каркасні будинки' and
         coalesce(p_details->>'sourcePage','') not in ('/karkasno-panelni-budynky','/karkasno-panelni-budynky/'))
     or p_details ? 'confirmedEvent'
     or (case when p_details->>'kind'='frame_direct' then
       p_details->>'productInterest' is distinct from 'Каркасні будинки'
       or coalesce(p_details->>'sourceCta','') not in ('frame_community','frame_individual','frame_drawings')
+      or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
+    when p_details->>'kind'='glulam_direct' then
+      p_details->>'productInterest' is distinct from 'Клеєний брус і конструкції'
+      or coalesce(p_details->>'sourcePage','') !~ '^/kleyeni-konstruktsii(/dlya-genpidriadnykiv)?/?$'
+      or coalesce(p_details->>'sourceCta','') not in ('glulam_hero','glulam_production','glulam_header','glulam_mobile')
+      or (p_details->>'sourcePage' like '%/dlya-genpidriadnykiv%' and p_details->>'sourceCta' in ('glulam_hero','glulam_production'))
       or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
     else p_details->'hasConsent' is distinct from 'true'::jsonb end) then
     raise exception 'Invalid quiz';
@@ -69,6 +75,7 @@ declare
   matches_ids uuid[];
   eid uuid;
   routing text;
+  contact_event text;
   cid uuid;
   lid uuid;
   code text;
@@ -83,9 +90,10 @@ begin
   if a.created_at < now()-interval '24 hours' then raise exception 'Expired ticket'; end if;
   -- Check even on retries, when details have already been cleared.
   if (case p_form when '893ihl' then 'Покрівельні ферми з МЗП'
-                  when 'ag6c2b' then 'Каркасні будинки' end) is distinct from
+                  when 'ag6c2b' then 'Каркасні будинки'
+                  when 'otxyt4' then 'Клеєний брус і конструкції' end) is distinct from
       coalesce(a.details->>'productInterest',(select product_interest from leads where id=a.lead_id))
-      or p_form is null or p_form not in ('893ihl','ag6c2b') then
+      or p_form is null or p_form not in ('893ihl','ag6c2b','otxyt4') then
     raise exception 'Wrong quiz form';
   end if;
   -- Serialize identity resolution across distinct attempts by the same person.
@@ -133,15 +141,16 @@ begin
   end if;
   -- The locked client serializes independent clicks, including channel changes.
   -- Direct contacts can share a lead, so use the history event as their receipt.
-  if d->>'kind'='frame_direct' then
+  if d->>'kind'='frame_direct' or p_form='otxyt4' then
+    contact_event := case when p_form='otxyt4' then 'glulam_contact_confirmed' else 'frame_contact_confirmed' end;
     if a.account_id is not null then
       if a.account_id<>p_account or a.person_id<>p_person then raise exception 'Ticket already used'; end if;
       select lead_id into strict lid from lead_events where id=(d->>'confirmedEvent')::uuid
-        and client_id=cid and channel::text=p_channel and event_type='frame_contact_confirmed';
+        and client_id=cid and channel::text=p_channel and event_type=contact_event;
       return 'DIRECT:'||cid||':'||coalesce(lid::text,'');
     end if;
     matches_ids := array(select id from leads where client_id=cid and archived_at is null
-      and product_interest='Каркасні будинки' order by id limit 2 for update);
+      and product_interest=d->>'productInterest' order by id limit 2 for update);
     routing := case cardinality(matches_ids) when 0 then 'new' when 1 then 'repeat' else 'pending' end;
     if routing='repeat' then lid := matches_ids[1]; end if;
   end if;
@@ -156,13 +165,16 @@ begin
   if routing is not null then
     insert into lead_events(client_id,lead_id,event_type,channel,source_page,source_cta,landing_page,referrer,
       utm_source,utm_medium,utm_campaign,utm_content,utm_term,metadata)
-    values(cid,lid,'frame_contact_confirmed',p_channel::lead_channel,d->>'sourcePage',d->>'sourceCta',
+    values(cid,lid,contact_event,p_channel::lead_channel,d->>'sourcePage',d->>'sourceCta',
       d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',d->>'utmCampaign',d->>'utmContent',
       d->>'utmTerm',jsonb_build_object('routing',routing,'gclid',d->>'gclid','fbclid',d->>'fbclid',
-      'product_interest',d->>'productInterest','leeloo_account_id',p_account,'leeloo_person_id',p_person))
+      'product_interest',d->>'productInterest','leeloo_account_id',p_account,'leeloo_person_id',p_person)
+      || case when d->'hasConsent'='true'::jsonb then jsonb_build_object('personal_data_consent',true,
+        'submitted_phone',d->>'phone','submitted_name',d->>'name','scale',d->>'scale',
+        'location',d->>'location','timeline',d->>'timeline') else '{}'::jsonb end)
       returning id into eid;
     update quiz_attempts set account_id=p_account,person_id=p_person,
-      details=jsonb_build_object('kind','frame_direct','productInterest',d->>'productInterest','confirmedEvent',eid)
+      details=jsonb_build_object('kind',d->>'kind','productInterest',d->>'productInterest','confirmedEvent',eid)
       where ticket=p_ticket;
     return 'DIRECT:'||cid||':'||coalesce(lid::text,'');
   end if;
@@ -193,23 +205,25 @@ declare e lead_events;
   lid uuid;
   code text;
   owner_id uuid;
+  direction text;
 begin
-  select client_id into strict owner_id from lead_events where id=p_event and event_type='frame_contact_confirmed';
+  select client_id into strict owner_id from lead_events where id=p_event and event_type in ('frame_contact_confirmed','glulam_contact_confirmed');
   perform 1 from clients where id=owner_id and merged_into_client_id is null for update;
   if not found then raise exception 'Invalid owner'; end if;
   select * into strict e from lead_events where id=p_event and client_id=owner_id
-    and event_type='frame_contact_confirmed' for update;
+    and event_type in ('frame_contact_confirmed','glulam_contact_confirmed') for update;
+  direction := case when e.event_type='glulam_contact_confirmed' then 'Клеєний брус і конструкції' else 'Каркасні будинки' end;
   if p_target='new' and ((e.metadata->>'routing'='repeat' and e.lead_id is not null)
     or (e.metadata->>'routing'='pending' and e.lead_id is null)) then
     code := tx_next_number();
-    insert into leads(public_id,client_id,initial_channel,product_interest,source_page,source_cta,landing_page,
+    insert into leads(public_id,client_id,initial_channel,product_interest,scale,location,timeline,source_page,source_cta,landing_page,
       referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,gclid,fbclid)
-    values(code,owner_id,e.channel,'Каркасні будинки',e.source_page,e.source_cta,e.landing_page,
+    values(code,owner_id,e.channel,direction,e.metadata->>'scale',e.metadata->>'location',e.metadata->>'timeline',e.source_page,e.source_cta,e.landing_page,
       e.referrer,e.utm_source,e.utm_medium,e.utm_campaign,e.utm_content,e.utm_term,
       e.metadata->>'gclid',e.metadata->>'fbclid') returning id into lid;
   elsif e.metadata->>'routing'='pending' and e.lead_id is null then
     select id,public_id into strict lid,code from leads where public_id=p_target and client_id=owner_id
-      and archived_at is null and product_interest='Каркасні будинки' for update;
+      and archived_at is null and product_interest=direction for update;
   else
     raise exception 'Already routed';
   end if;

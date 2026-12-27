@@ -1,5 +1,7 @@
 "use client";
 
+import { ProjectContact } from "./project-contact";
+import { isGlulamPage } from "@/lib/lead-system/attribution";
 import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
@@ -100,6 +102,9 @@ export function MessengerQuickLinks({
 }: MessengerQuickLinksProps) {
   const pathname = usePathname();
   const isMobile = layout === "mobile";
+  const style = isMobile
+              ? "inline-flex h-12 items-center justify-center gap-2 rounded-[12px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] px-4 text-sm font-semibold text-[#f4dfcf] transition hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
+              : "inline-flex h-12 w-12 items-center justify-center rounded-[14px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] text-[#f4dfcf] shadow-[0_16px_32px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]";
   const resolvedTelegramEntryUrl = telegramEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   return (
@@ -107,7 +112,12 @@ export function MessengerQuickLinks({
       className={`items-center ${isMobile ? "grid grid-cols-2 gap-3" : "gap-2"} ${className}`}
       aria-label="Швидкий зв'язок у месенджерах"
     >
-      {messengerLinks.map((link) => (
+      {messengerLinks.map((link) => link.channel === "telegram" && !telegramEntryUrl && isGlulamPage(pathname) ? (
+        <ProjectContact key={link.channel} className={style} label="Написати через Telegram або Email"
+          sourceCta={isMobile ? "glulam_mobile" : "glulam_header"}>
+          <TelegramIcon />{isMobile ? <span>Telegram / Email</span> : null}
+        </ProjectContact>
+      ) : (
         <a
           key={link.channel}
           href={link.channel === "telegram" ? resolvedTelegramEntryUrl : link.href}
@@ -124,11 +134,7 @@ export function MessengerQuickLinks({
             }
             trackMessengerClick(link, sourceCtaPrefix);
           }}
-          className={
-            isMobile
-              ? "inline-flex h-12 items-center justify-center gap-2 rounded-[12px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] px-4 text-sm font-semibold text-[#f4dfcf] transition hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
-              : "inline-flex h-12 w-12 items-center justify-center rounded-[14px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] text-[#f4dfcf] shadow-[0_16px_32px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
-          }
+          className={style}
         >
           {link.channel === "telegram" ? <TelegramIcon /> : <ViberIcon />}
           {isMobile ? <span>{link.label}</span> : null}
