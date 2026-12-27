@@ -9,7 +9,7 @@ const db = new PGlite();
 const one = async (q, args=[]) => (await db.query(q,args)).rows[0];
 const secret = randomUUID();
 const lgtId = "local-" + randomUUID();
-const {POST, webhook, attribution, ad} = quizRuntime(one, {secret, lgtId});
+const {POST, webhook, attribution, ad, env} = quizRuntime(one, {secret, lgtId});
 const request = (path, body, key) => new Request("https://local.invalid/" + path, {
   method:"POST", headers:{"content-type":"application/json", ...(key && {"x-leeloo-webhook-secret":key})},
   body:JSON.stringify(body),
@@ -73,6 +73,49 @@ try {
   assert(rows.every(l=>l.utm_content===ad.utmContent));
   assert.equal((await stats()).clients,1);
   console.log("PASS in-memory webhook: Email -> Telegram -> Email; 1 synthetic client, 3 leads, original UTM, retries and archive");
+  const frame = {...ad, hasConsent:true, productInterest:"Каркасні будинки",
+    sourcePage:"/karkasno-panelni-budynky/", sourceCta:"frame_estimate"};
+  const submit = details => POST(request("api/leads/prepare",details));
+  assert.equal((await submit({...frame,retryId:randomUUID()})).status,400);
+  env.NEXT_PUBLIC_FRAME_PILOT="1";
+  env.NEXT_PUBLIC_TRUSS_PILOT="0";
+  assert.equal((await submit({...frame,retryId:randomUUID(),sourcePage:"/"})).status,400);
+  const watch = readFileSync(new URL("quiz-watch.sql",import.meta.url),"utf8");
+  const noTicket = await deliver({type:"SUBSCRIBE",data:{account_id:"em",person_id:"A",
+    connection_id:"local",leadgentool_id:"6b200ea38542103b4aa2f647"}});
+  assert.equal(noTicket.leadId,null);
+  for (const account of ["tg","em"]) {
+    const details = {...frame,retryId:randomUUID()};
+    const {ticket} = await (await submit(details)).json();
+    assert(ticket);
+    assert.equal((await one(watch)).state,"waiting");
+    assert.equal((await (await submit(details)).json()).ticket,ticket);
+    const link = new URL(attribution.buildLeelooEntryUrl({...details,frameTicket:ticket,
+      entryUrl:attribution.frameHomesLeelooSiteEntryUrl}));
+    assert.equal(link.pathname,"/ag6c2b");
+    assert.equal(link.searchParams.get("utm_content"),"txframe_"+ticket.slice(2));
+    assert(!link.searchParams.has("traffic_mark"));
+    const data = {account_id:account,connection_id:"local",person_id:"A",
+      leadgentool_id:"6b200ea38542103b4aa2f647",utm_marks:{utm_content:link.searchParams.get("utm_content")}};
+    const event = {type:"SUBSCRIBE",data};
+    await deliver({...event,data:{...data,leadgentool_id:lgtId}},500);
+    await deliver({...event,data:{...data,leadgentool_id:lgtId,utm_marks:{utm_content:"roof_"+ticket.slice(2)}}},500);
+    assert.equal((await one("select lead_id from quiz_attempts where retry_id=$1",[details.retryId])).lead_id,null);
+    env.NEXT_PUBLIC_FRAME_PILOT="0";
+    const result = await deliver(event);
+    assert.equal(await one(watch),undefined);
+    assert.equal(result.clientId,first.clientId);
+    assert.equal((await deliver(event)).duplicate,true);
+    const row = await one("select * from leads where id=$1",[result.leadId]);
+    assert.equal(row.product_interest,frame.productInterest);
+    assert.equal(row.source_cta,frame.sourceCta);
+    assert.equal(row.utm_content,ad.utmContent);
+    assert.equal(row.initial_channel,account==="tg"?"telegram":"email");
+    env.NEXT_PUBLIC_FRAME_PILOT="1";
+  }
+  assert.equal((await stats()).leads,5);
+  assert.equal((await stats()).clients,1);
+  console.log("PASS frame Email + Telegram, cross-form rejection, retry, UTM, delayed confirmation after switch-off");
 } finally {
   await db.close();
 }

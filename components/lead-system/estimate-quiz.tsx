@@ -8,6 +8,8 @@ import {
   buildLeelooEntryUrl,
   trussDirection,
   trussEntryUrl,
+  frameHomesLeelooSiteEntryUrl,
+  framePilotEnabled,
   getLeadAttribution,
   resolveLeelooSiteEntryUrl,
 } from "@/lib/lead-system/attribution";
@@ -120,7 +122,8 @@ export function EstimateQuiz({
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [leadPublicId, setLeadPublicId] = useState("");
-  const isTruss = pilot && productInterest === trussDirection;
+  const isFramePilot = !isProjectEstimate && framePilotEnabled(productInterest, pathname);
+  const usesChannelForm = isFramePilot || (pilot && productInterest === trussDirection);
   const telegramHref = leelooEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -137,7 +140,7 @@ export function EstimateQuiz({
 
     try {
       const attribution = getLeadAttribution();
-      if (isTruss) {
+      if (usesChannelForm) {
         const details = {
           name, phone, hasConsent, productInterest, scale, location, timeline,
           sourcePage: window.location.pathname, sourceCta, ...attribution,
@@ -154,7 +157,10 @@ export function EstimateQuiz({
           throw new Error(result.error || "Не вдалося відкрити вибір каналу. Спробуйте ще раз.");
         }
         const url = buildLeelooEntryUrl({
-          sourceCta, productInterest, trussTicket: result.ticket, entryUrl: trussEntryUrl,
+          sourceCta, productInterest,
+          ...(isFramePilot
+            ? { frameTicket: result.ticket, entryUrl: frameHomesLeelooSiteEntryUrl }
+            : { trussTicket: result.ticket, entryUrl: trussEntryUrl }),
         });
         trackAnalyticsEvent("quiz_completed", { source_cta: sourceCta, product_interest: productInterest });
         window.location.assign(url);
@@ -328,17 +334,17 @@ export function EstimateQuiz({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/56">
-            Телефон{isTruss ? " (необов’язково)" : ""}
+            Телефон{usesChannelForm ? " (необов’язково)" : ""}
           </span>
           <input
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
-            required={!isTruss}
+            required={!usesChannelForm}
             placeholder="+380..."
             className="mt-3 h-12 w-full rounded-[10px] border border-white/12 bg-white/[0.055] px-4 text-sm font-semibold text-white outline-none transition placeholder:text-white/34 focus:border-[#F2994A]/58"
           />
         </label>
-        {!isTruss && (
+        {!usesChannelForm && (
           <label className="block">
             <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/56">
               Email (необов&apos;язково)
@@ -379,7 +385,7 @@ export function EstimateQuiz({
         disabled={status === "submitting"}
         className="inline-flex min-h-12 w-full items-center justify-center rounded-[10px] bg-[#F2994A] px-6 py-4 text-base font-bold text-[#1B1D1F] transition hover:bg-[#de8232] disabled:cursor-not-allowed disabled:opacity-70"
       >
-        {isTruss ? (status === "submitting" ? "Відкриваємо форму…" : "Обрати канал зв’язку")
+        {usesChannelForm ? (status === "submitting" ? "Відкриваємо форму…" : "Обрати канал зв’язку")
           : (status === "submitting" ? "Надсилаємо запит..." : "Надіслати запит")}
       </button>
     </form>

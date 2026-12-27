@@ -38,7 +38,9 @@ create or replace function public.tx_prepare(p_retry uuid, p_details jsonb)
 returns text language plpgsql security invoker set search_path = public, pg_temp as $$
 declare a quiz_attempts;
 begin
-  if p_details->>'productInterest' is distinct from 'Покрівельні ферми з МЗП'
+  if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки')
+    or (p_details->>'productInterest'='Каркасні будинки' and
+        coalesce(p_details->>'sourcePage','') not in ('/karkasno-panelni-budynky','/karkasno-panelni-budynky/'))
     or p_details->'hasConsent' is distinct from 'true'::jsonb then
     raise exception 'Invalid quiz';
   end if;
@@ -52,7 +54,7 @@ begin
   return 'Q-' || a.ticket;
 end $$;
 
-create or replace function public.tx_confirm(p_ticket uuid, p_account text, p_person text,
+create or replace function public.tx_confirm_routed(p_form text, p_ticket uuid, p_account text, p_person text,
   p_channel text, p_connection text, p_email text)
 returns text language plpgsql security invoker set search_path = public, pg_temp as $$
 declare
@@ -71,6 +73,13 @@ begin
   end if;
   select * into strict a from quiz_attempts where ticket=p_ticket for update;
   if a.created_at < now()-interval '24 hours' then raise exception 'Expired ticket'; end if;
+  -- Check even on retries, when details have already been cleared.
+  if (case p_form when '893ihl' then 'Покрівельні ферми з МЗП'
+                  when 'ag6c2b' then 'Каркасні будинки' end) is distinct from
+      coalesce(a.details->>'productInterest',(select product_interest from leads where id=a.lead_id))
+      or p_form is null or p_form not in ('893ihl','ag6c2b') then
+    raise exception 'Wrong quiz form';
+  end if;
   -- Serialize identity resolution across distinct attempts by the same person.
   perform pg_advisory_xact_lock(hashtextextended('quiz-person:'||p_person,0));
   if p_channel='email' then
@@ -131,6 +140,15 @@ begin
   return code;
 end $$;
 
+-- The original six-argument RPC remains restricted to truss tickets.
+create or replace function public.tx_confirm(p_ticket uuid, p_account text, p_person text,
+  p_channel text, p_connection text, p_email text)
+returns text language sql security invoker set search_path = public, pg_temp as $$
+  select public.tx_confirm_routed('893ihl',p_ticket,p_account,p_person,p_channel,p_connection,p_email);
+$$;
+
+revoke all on function public.tx_confirm_routed(text,uuid,text,text,text,text,text) from public,anon,authenticated;
+grant execute on function public.tx_confirm_routed(text,uuid,text,text,text,text,text) to service_role;
 revoke all on public.quiz_attempts, public.tx_lead_number from public, anon, authenticated;
 grant select,insert,update,delete on public.quiz_attempts to service_role;
 grant usage on sequence public.tx_lead_number to service_role;

@@ -78,11 +78,19 @@ function quizReference(fields: unknown) {
 }
 
 // Use only the SUBSCRIBE event's own UTM. A profile can still point to a closed lead.
-function trussTicket(type: string, data: LeelooWebhookData) {
+function quizTicket(type: string, data: LeelooWebhookData) {
   if (type !== "SUBSCRIBE" || process.env.TIMBERX_QUIZ_CONFIRM !== "1") return null;
   const marks = data.utm_marks;
   const content = marks && typeof marks === "object" && "utm_content" in marks
     ? marks.utm_content : null;
+  // Accept outstanding frame tickets after the site stops issuing new ones.
+  if (typeof content === "string" && content.startsWith("txframe_")) {
+    const frame = /^txframe_([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.exec(content);
+    if (!frame || data.leadgentool_id !== "6b200ea38542103b4aa2f647") {
+      throw new Error("Missing or mismatched frame ticket");
+    }
+    return { id: frame[1], form: "ag6c2b" };
+  }
   const expectedId = process.env.TIMBERX_TRUSS_LGT_ID?.trim();
   const isTruss = expectedId ? data.leadgentool_id === expectedId
     : data.leadgentool_name === "Ферми МЗП_Месенджер";
@@ -91,10 +99,10 @@ function trussTicket(type: string, data: LeelooWebhookData) {
     : null;
   if (!isTruss && !match) return null;
   if (!isTruss || !match) throw new Error("Missing or mismatched truss ticket");
-  return match[1];
+  return { id: match[1], form: "893ihl" };
 }
 
-async function confirmQuiz(ticket: string, data: LeelooWebhookData, person: LeelooPerson,
+async function confirmQuiz(ticket: {id: string; form: string}, data: LeelooWebhookData, person: LeelooPerson,
   accountId: string, channel: string) {
   const account = person.accounts?.find(a => a.account_id === accountId);
   if ((data.person_id != null && data.person_id !== person.id) ||
@@ -107,8 +115,10 @@ async function confirmQuiz(ticket: string, data: LeelooWebhookData, person: Leel
   if (channel === "email" && (!email || (eventEmail && eventEmail !== email))) {
     throw new Error("Conflicting quiz address");
   }
-  const code = await intakeRpc("tx_confirm", {
-    p_ticket: ticket, p_person: person.id, p_account: accountId,
+  const isFrame = ticket.form === "ag6c2b";
+  const code = await intakeRpc(isFrame ? "tx_confirm_routed" : "tx_confirm", {
+    ...(isFrame ? { p_form: ticket.form } : {}),
+    p_ticket: ticket.id, p_person: person.id, p_account: accountId,
     p_channel: channel, p_connection: account.connection_id ?? null,
     p_email: channel === "email" ? email : null,
   });
@@ -489,13 +499,20 @@ async function syncLeelooWebhookEventWithReceipt(
   try {
     const person = await getLeelooPersonByAccountId(accountId);
     const channel = incomingChannel(person, data, accountId);
-    const ticket = trussTicket(type, data);
+    const ticket = quizTicket(type, data);
     const confirmed = ticket ? await confirmQuiz(ticket, data, person, accountId, channel) : null;
+    // A header click can use the same LGT as the quiz. Without a ticket,
+    // a profile TX or a single open lead does not establish a match.
+    const unboundFrame = type === "SUBSCRIBE" && !confirmed && !cleanString(data.crm_lead_id) &&
+      !quizReference(data.custom_fields) && (
+        (process.env.NEXT_PUBLIC_FRAME_PILOT === "1" && data.leadgentool_id === "6b200ea38542103b4aa2f647") ||
+        (process.env.NEXT_PUBLIC_FRAME_EMAIL === "1" && data.leadgentool_id === "6b2020f075b7005998c8b5e3")
+      );
     const profileOnly = type === "SUBSCRIBE" && !confirmed && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
       !cleanString(data.crm_lead_id) && !quizReference(data.custom_fields) &&
       quizReference(person.custom_fields)?.startsWith("Q-");
     // A customer's message or a stale profile may mention an unrelated TX code.
-    const explicitLeadPublicId = type === "SUBSCRIBE" && !profileOnly
+    const explicitLeadPublicId = type === "SUBSCRIBE" && !profileOnly && !unboundFrame
       ? confirmed?.publicId ?? getLeadPublicId(data, person.custom_fields)
       : null;
     const explicitLead = confirmed ?? (explicitLeadPublicId
@@ -534,7 +551,7 @@ async function syncLeelooWebhookEventWithReceipt(
       person,
     });
 
-    const lead = resolvedClient.lead ??
+    const lead = unboundFrame ? null : resolvedClient.lead ??
       await resolveConversationLead(resolvedClient.clientId, type, channel);
 
     if (lead) {

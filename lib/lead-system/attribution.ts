@@ -13,11 +13,30 @@ export type LeadAttribution = {
 const storageKey = "timberx_lead_attribution_v1";
 
 export const trussDirection = "Покрівельні ферми з МЗП";
-export const trussEntryUrl = "https://go.timberx.com.ua/893ihl";
-export const trussEmailEntryUrl = "https://go.timberx.com.ua/jhtnti";
-export const leelooSiteEntryUrl = "https://go.timberx.com.ua/jto6ee";
-export const frameHomesLeelooSiteEntryUrl = "https://go.timberx.com.ua/ag6c2b";
-export const emailProjectLeelooEntryUrl = "https://go.timberx.com.ua/f5zldy";
+export const frameDirection = "Каркасні будинки";
+const base = "https://go.timberx.com.ua/";
+export const tunnelForms = {
+  [trussDirection]: { quiz: "893ihl", email: "jhtnti" },
+  [frameDirection]: { quiz: "ag6c2b", email: "1ei303" },
+  "Клеєний брус і конструкції": { quiz: "otxyt4", email: "e44j09" },
+  "Модульні будинки": { quiz: "vy1vvo", email: "k5ieap" },
+  "Мономодулі": { quiz: "yle2qk", email: "hbwgid" },
+  "Інше": { quiz: "jto6ee", email: "f5zldy" },
+} as const;
+
+export const trussEntryUrl = base + tunnelForms[trussDirection].quiz;
+export const trussEmailEntryUrl = base + tunnelForms[trussDirection].email;
+export const leelooSiteEntryUrl = base + tunnelForms.Інше.quiz;
+export const frameHomesLeelooSiteEntryUrl = base + tunnelForms[frameDirection].quiz;
+export const emailProjectLeelooEntryUrl = base + tunnelForms.Інше.email;
+// Enable only after the standalone form and reply path have passed acceptance.
+export const frameProjectEmailUrl = process.env.NEXT_PUBLIC_FRAME_EMAIL === "1"
+  ? base + tunnelForms[frameDirection].email : emailProjectLeelooEntryUrl;
+
+export function framePilotEnabled(direction: unknown, page: unknown) {
+  return process.env.NEXT_PUBLIC_FRAME_PILOT === "1" && direction === frameDirection &&
+    typeof page === "string" && page.replace(/\/$/, "") === "/karkasno-panelni-budynky";
+}
 
 export function resolveLeelooSiteEntryUrl(pathname: string) {
   return pathname.replace(/\/$/, "") === "/karkasno-panelni-budynky"
@@ -91,12 +110,14 @@ export function buildLeelooEntryUrl({
   sourceCta,
   leadPublicId,
   trussTicket,
+  frameTicket,
   productInterest,
   entryUrl,
 }: {
   sourceCta: string;
   leadPublicId?: string | null;
   trussTicket?: string;
+  frameTicket?: string;
   productInterest?: string | null;
   entryUrl?: string;
 }) {
@@ -118,12 +139,17 @@ export function buildLeelooEntryUrl({
       !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(trussTicket))) {
     throw new Error("Некоректний код переходу до форми ферм.");
   }
+  if (frameTicket !== undefined && (trussTicket !== undefined || leadPublicId ||
+      resolvedEntryUrl !== frameHomesLeelooSiteEntryUrl || productInterest !== frameDirection ||
+      !/^Q-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(frameTicket))) {
+    throw new Error("Некоректний код переходу до форми каркасних будинків.");
+  }
   const params = {
     utm_source: attribution?.utmSource ?? "timberx_site",
     utm_medium: attribution?.utmMedium ?? "website_messenger",
     utm_campaign: attribution?.utmCampaign,
     utm_term: attribution?.utmTerm,
-    utm_content: trussTicket ? `roof_${trussTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
+    utm_content: frameTicket ? `txframe_${frameTicket.slice(2)}` : trussTicket ? `roof_${trussTicket.slice(2)}` : attribution?.utmContent ?? sourceCta,
     gclid: attribution?.gclid,
     fbclid: attribution?.fbclid,
     crm_lead_id: leadPublicId,

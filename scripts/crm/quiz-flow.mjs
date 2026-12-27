@@ -32,6 +32,8 @@ export function quizRuntime(one, { secret, lgtId } = {}) {
     ["@/lib/lead-system/supabase-rest", {
       intakeRpc: async (name,p) => {
         if (name === "tx_prepare") return (await one("select tx_prepare($1,$2) v",[p.p_retry,p.p_details])).v;
+        if (name === "tx_confirm_routed") return (await one("select tx_confirm_routed($1,$2,$3,$4,$5,$6,$7) v",
+          [p.p_form,p.p_ticket,p.p_account,p.p_person,p.p_channel,p.p_connection,p.p_email])).v;
         assert.equal(name,"tx_confirm");
         return (await one("select tx_confirm($1,$2,$3,$4,$5,$6) v",
           [p.p_ticket,p.p_account,p.p_person,p.p_channel,p.p_connection,p.p_email])).v;
@@ -88,7 +90,7 @@ export function quizRuntime(one, { secret, lgtId } = {}) {
   const {syncLeelooWebhookEvent} = load("lib/integrations/leeloo-sync.ts");
   modules.set("@/lib/integrations/leeloo-sync", {syncLeelooWebhookEvent});
   const {POST: webhook} = load("app/api/leeloo/webhook/route.ts");
-  return {POST, webhook, attribution, ad, syncLeelooWebhookEvent};
+  return {POST, webhook, attribution, ad, env, syncLeelooWebhookEvent};
 }
 
 export async function testQuizFlow(one) {

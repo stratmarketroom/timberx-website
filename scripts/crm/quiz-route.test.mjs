@@ -60,3 +60,9 @@ assert.throws(()=>attribution.buildLeelooEntryUrl({sourceCta:"test",trussTicket:
 assert.equal(link.searchParams.get("product_interest"),input.productInterest);
 assert(!link.href.includes("hidden"));
 console.log("PASS gated route, consent, no phone, allowed fields, truss override, UTM and ticket");
+assert.equal(attribution.frameProjectEmailUrl,attribution.emailProjectLeelooEntryUrl);
+env.NEXT_PUBLIC_FRAME_EMAIL="1";
+assert.equal(load("lib/lead-system/attribution.ts").frameProjectEmailUrl,"https://go.timberx.com.ua/1ei303");
+const routes = Object.values(attribution.tunnelForms).flatMap(({quiz,email})=>[quiz,email]);
+assert.deepEqual([...routes].sort(),"893ihl jhtnti ag6c2b 1ei303 otxyt4 e44j09 vy1vvo k5ieap yle2qk hbwgid jto6ee f5zldy".split(" ").sort());
+console.log("PASS 12 LGT codes and independent frame Email switch");
