@@ -77,6 +77,13 @@ try {
     sourcePage:"/karkasno-panelni-budynky/", sourceCta:"frame_estimate"};
   const submit = details => POST(request("api/leads/prepare",details));
   assert.equal((await submit({...frame,retryId:randomUUID()})).status,400);
+  // Production webhook must protect old leads even before public buttons are enabled.
+  for (const id of ["6b200ea38542103b4aa2f647","6b2020f075b7005998c8b5e3"]) {
+    const unbound = await deliver({type:"SUBSCRIBE",data:{account_id:"em",person_id:"A",
+      connection_id:"local",leadgentool_id:id,created_at:"before-pilot"}});
+    assert.equal(unbound.leadId,null);
+    assert.equal(unbound.clientId,first.clientId);
+  }
   env.NEXT_PUBLIC_FRAME_PILOT="1";
   env.NEXT_PUBLIC_TRUSS_PILOT="0";
   assert.equal((await submit({...frame,retryId:randomUUID(),sourcePage:"/"})).status,400);

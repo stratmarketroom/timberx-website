@@ -504,10 +504,9 @@ async function syncLeelooWebhookEventWithReceipt(
     // A header click can use the same LGT as the quiz. Without a ticket,
     // a profile TX or a single open lead does not establish a match.
     const unboundFrame = type === "SUBSCRIBE" && !confirmed && !cleanString(data.crm_lead_id) &&
-      !quizReference(data.custom_fields) && (
-        (process.env.NEXT_PUBLIC_FRAME_PILOT === "1" && data.leadgentool_id === "6b200ea38542103b4aa2f647") ||
-        (process.env.NEXT_PUBLIC_FRAME_EMAIL === "1" && data.leadgentool_id === "6b2020f075b7005998c8b5e3")
-      );
+      !quizReference(data.custom_fields) && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
+      (data.leadgentool_id === "6b200ea38542103b4aa2f647" ||
+       data.leadgentool_id === "6b2020f075b7005998c8b5e3");
     const profileOnly = type === "SUBSCRIBE" && !confirmed && process.env.TIMBERX_QUIZ_CONFIRM === "1" &&
       !cleanString(data.crm_lead_id) && !quizReference(data.custom_fields) &&
       quizReference(person.custom_fields)?.startsWith("Q-");
