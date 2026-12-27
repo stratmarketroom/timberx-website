@@ -47,6 +47,16 @@ function TelegramIcon() {
   );
 }
 
+function EmailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="m3.5 6.5 7.3 5.6a2 2 0 0 0 2.4 0l7.3-5.6" />
+    </svg>
+  );
+}
+
 function ViberIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
@@ -106,23 +116,28 @@ export function MessengerQuickLinks({
   const frame = isFramePage(pathname);
   const general = isGeneralHeaderPage(pathname);
   const isMobile = layout === "mobile";
+  const combined = !telegramEntryUrl && (truss || general || frame || modular || isGlulamPage(pathname));
   const style = isMobile
-              ? "inline-flex h-12 items-center justify-center gap-2 rounded-[12px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] px-4 text-sm font-semibold text-[#f4dfcf] transition hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
+              ? "inline-flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] px-1 text-xs font-semibold text-[#f4dfcf] transition hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]"
               : "inline-flex h-12 w-12 items-center justify-center rounded-[14px] border border-[#F2994A]/34 bg-[rgba(242,153,74,0.12)] text-[#f4dfcf] shadow-[0_16px_32px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:border-[#F2994A]/58 hover:bg-[#F2994A] hover:text-[#1B1D1F]";
   const resolvedTelegramEntryUrl = telegramEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   return (
     <div
-      className={`items-center ${isMobile ? "grid grid-cols-2 gap-3" : "gap-2"} ${className}`}
-      aria-label="Швидкий зв'язок у месенджерах"
+      className={`items-center ${isMobile ? (combined ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-3") : "shrink-0 gap-2"} ${className}`}
+      aria-label="Швидкий зв’язок"
     >
-      {messengerLinks.map((link) => link.channel === "telegram" && !telegramEntryUrl && (truss || general || frame || modular || isGlulamPage(pathname)) ? (
-        <ProjectContact key={link.channel} className={style} label="Написати через Telegram або Email"
+      {messengerLinks.map((link) => link.channel === "telegram" && combined ? (
+        <ProjectContact key={link.channel} className={style} label="Telegram — обрати канал зв’язку"
+          alternateButton={{
+            label: "Email — обрати канал зв’язку",
+            children: <><EmailIcon />{isMobile && <span>Email</span>}</>,
+          }}
           sourceCta={truss ? (isMobile ? "truss_mobile" : "truss_header")
             : general ? (isMobile ? "general_mobile" : "general_header")
             : frame ? (isMobile ? "frame_mobile" : "frame_header")
             : modular ? (isMobile ? "modular_mobile" : "modular_header") : isMobile ? "glulam_mobile" : "glulam_header"}>
-          <TelegramIcon />{isMobile ? <span>Telegram / Email</span> : null}
+          <TelegramIcon />{isMobile ? <span>Telegram</span> : null}
         </ProjectContact>
       ) : (
         <a

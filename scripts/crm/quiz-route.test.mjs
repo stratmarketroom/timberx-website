@@ -198,6 +198,25 @@ for (const [layout,sourceCta,path] of [["compact","truss_header",trussPage],["mo
   assert(!("phone" in saved.p_details));
   assert.deepEqual(analytics.pop(),["truss_contact_click",sourceCta]);
 }
+for (const [path,form] of [["/","jto6ee"],["/modulni-budynky/proekty/skaut-50/","vy1vvo"],
+  ["/proekty/panelno-modulnyi-budynok-93m/","ag6c2b"],["/kleyeni-konstruktsii/","otxyt4"],[trussPage,"893ihl"]]) {
+  window.location.pathname=path;
+  for (const layout of ["compact","mobile"]) {
+    const [contact,viber]=MessengerQuickLinks({layout}).props.children;
+    assert.match(viber.props.href,/^viber:/);
+    for(const index of [0,1]) {
+      const buttons=contact.type(contact.props).props.children;
+      assert.match(buttons[0].props["aria-label"],/^Telegram/);
+      assert.match(buttons[1].props["aria-label"],/^Email/);
+      await Promise.all([buttons[index].props.onClick(),buttons[1-index].props.onClick()]);
+      assert.equal(outgoing.length,1);
+      assert.equal(outgoing.pop().pathname,"/"+form);
+      assert.equal(saved.p_details.sourceCta,contact.props.sourceCta);
+      assert.equal(saved.p_details.sourcePage,path);
+    }
+  }
+}
+console.log("PASS Telegram and Email share a single request on all five header routes, Viber stays direct");
 const trussDirect={kind:"truss_direct",sourceCta:"truss_header",sourcePage:trussPage,hasConsent:undefined};
 for (const invalid of [{sourcePage:"/"},{sourceCta:"frame_mobile"},{productInterest:"Інше"},{kind:undefined,hasConsent:true}]) {
   assert.equal((await post({...trussDirect,...invalid})).status,400);

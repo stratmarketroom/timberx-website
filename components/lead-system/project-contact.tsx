@@ -11,9 +11,10 @@ import {
   type frameDirectCtas, type glulamDirectCtas, glulamDirection, glulamEntryUrl,
 } from "@/lib/lead-system/attribution";
 
-export function ProjectContact({ sourceCta, className, children, label }: {
+export function ProjectContact({ sourceCta, className, children, label, alternateButton }: {
   sourceCta: typeof trussDirectCtas[number] | typeof generalEmailCtas[number] | typeof generalDirectCtas[number] | typeof modularDirectCtas[number] | typeof frameDirectCtas[number] | typeof glulamDirectCtas[number];
   label?: string;
+  alternateButton?: { label: string; children: ReactNode };
   className: string;
   children: ReactNode;
 }) {
@@ -78,16 +79,24 @@ export function ProjectContact({ sourceCta, className, children, label }: {
     trackAnalyticsEvent(truss ? "truss_contact_click" : modular ? "modular_contact_click" : glulam ? "glulam_contact_click" : "frame_contact_click", { source_cta: sourceCta });
   }
 
-  return (
-    <>
+  // Both header icons share the same in-flight request and retry ID.
+  function renderButton(content: ReactNode, buttonLabel?: string) {
+    return (
       <button type="button" className={className + " cursor-pointer text-left"}
-        disabled={status === "loading"} onClick={openForm} aria-label={label} title={label}
+        disabled={status === "loading"} onClick={openForm} aria-label={buttonLabel} title={buttonLabel}
         data-truss-contact={truss ? sourceCta : undefined}
         data-modular-contact={modular ? sourceCta : undefined}
         data-general-contact={general ? sourceCta : undefined}
         data-frame-contact={frame ? sourceCta : undefined} data-glulam-contact={glulam ? sourceCta : undefined}>
-        {status === "loading" ? (label ? "…" : "Відкриваємо форму…") : children}
+        {status === "loading" ? (buttonLabel ? "…" : "Відкриваємо форму…") : content}
       </button>
+    );
+  }
+
+  return (
+    <>
+      {renderButton(children, label)}
+      {alternateButton && renderButton(alternateButton.children, alternateButton.label)}
       {status === "error" && (
         <span role="alert" className="block mt-2 text-sm text-orange-200">
           Не вдалося відкрити форму. Спробуйте ще раз або напишіть на{" "}
