@@ -828,7 +828,7 @@ export default function Home() {
                 </p>
                 <p>
                   <span className="font-medium text-white/88">Email:</span>{" "}
-                  <ProjectContact sourceCta="home_email" className="font-medium transition hover:text-[#F2994A]">sales@timberx.com.ua</ProjectContact>
+                  <ProjectContact sourceCta="home_email" className="font-medium transition hover:text-[#F2994A]">office@timberx.com.ua</ProjectContact>
                 </p>
                 <p>
                   <span className="font-medium text-white/88">Офіс:</span> 10001, м. Житомир, проспект

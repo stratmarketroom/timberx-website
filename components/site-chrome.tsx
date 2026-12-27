@@ -242,7 +242,7 @@ export function SiteFooter({ highlightBrand = false }: { highlightBrand?: boolea
             </p>
             <p>
               <span className="font-medium text-white/88">Email:</span>{" "}
-              <ProjectContact sourceCta="footer_email" className="font-medium transition hover:text-[#F2994A]">sales@timberx.com.ua</ProjectContact>
+              <ProjectContact sourceCta="footer_email" className="font-medium transition hover:text-[#F2994A]">office@timberx.com.ua</ProjectContact>
             </p>
             <SocialLinks placement="footer" className="pt-1" />
             <p>
