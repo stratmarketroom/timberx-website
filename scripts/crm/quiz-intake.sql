@@ -40,7 +40,12 @@ declare a quiz_attempts;
 begin
   if coalesce(p_details->>'productInterest','') not in ('Покрівельні ферми з МЗП','Каркасні будинки','Клеєний брус і конструкції','Модульні будинки','Інше')
     or p_details ? 'confirmedEvent'
-    or (case when p_details->>'kind'='frame_direct' then
+    or (case when p_details->>'kind'='truss_direct' then
+      p_details->>'productInterest' is distinct from 'Покрівельні ферми з МЗП'
+      or coalesce(p_details->>'sourcePage','') !~ '^/derevyani-fermy-mzp/?$'
+      or coalesce(p_details->>'sourceCta','') not in ('truss_header','truss_mobile')
+      or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
+    when p_details->>'kind'='frame_direct' then
       p_details->>'productInterest' is distinct from 'Каркасні будинки'
       or coalesce(p_details->>'sourcePage','') !~ '^/(karkasno-panelni-budynky|proekty/(karkasno-panelnyi-budynok-77m|panelno-modulnyi-budynok-93m))/?$'
       or coalesce(p_details->>'sourceCta','') not in ('frame_community','frame_individual','frame_drawings','frame_header','frame_mobile')
@@ -84,6 +89,7 @@ declare
   d jsonb;
   owners uuid[];
   matches_ids uuid[];
+  requested_model text;
   eid uuid;
   routing text;
   contact_event text;
@@ -161,28 +167,45 @@ begin
   end if;
   -- The locked client serializes independent clicks, including channel changes.
   -- Direct contacts can share a lead, so use the history event as their receipt.
-  if p_form in ('ag6c2b','otxyt4','vy1vvo','jto6ee','f5zldy') then
-    contact_event := case when p_form in ('jto6ee','f5zldy') then 'general_contact_confirmed'
-                          when p_form='vy1vvo' then 'modular_contact_confirmed'
-                          when p_form='otxyt4' then 'glulam_contact_confirmed' else 'frame_contact_confirmed' end;
-    if a.account_id is not null then
-      if a.account_id<>p_account or a.person_id<>p_person then raise exception 'Ticket already used'; end if;
-      select lead_id into strict lid from lead_events where id=(d->>'confirmedEvent')::uuid
-        and client_id=cid and channel::text=p_channel and event_type=contact_event;
-      return 'DIRECT:'||cid||':'||coalesce(lid::text,'');
-    end if;
-    matches_ids := array(select id from leads where client_id=cid and archived_at is null
-      and product_interest=d->>'productInterest'
-      and (contact_event<>'general_contact_confirmed' or product_interest_other='Загальне звернення із сайту')
-      order by id limit 2 for update);
-    routing := case cardinality(matches_ids) when 0 then 'new' when 1 then 'repeat' else 'pending' end;
-    -- A general message may concern a specific project. Let its owner choose.
-    if contact_event='general_contact_confirmed' and routing='new' and exists(
-      select 1 from leads where client_id=cid and archived_at is null
-    ) then routing := 'pending'; end if;
-    if routing='repeat' then lid := matches_ids[1]; end if;
+  contact_event := case when p_form='893ihl' then 'truss_contact_confirmed'
+                        when p_form in ('jto6ee','f5zldy') then 'general_contact_confirmed'
+                        when p_form='vy1vvo' then 'modular_contact_confirmed'
+                        when p_form='otxyt4' then 'glulam_contact_confirmed' else 'frame_contact_confirmed' end;
+  if a.account_id is not null then
+    if a.account_id<>p_account or a.person_id<>p_person then raise exception 'Ticket already used'; end if;
+    select lead_id into strict lid from lead_events where id=(d->>'confirmedEvent')::uuid
+      and client_id=cid and channel::text=p_channel and event_type=contact_event;
+    return 'DIRECT:'||cid||':'||coalesce(lid::text,'');
   end if;
-  if routing is null or routing='new' then
+  -- The API derives these catalog values from the page, never from free text.
+  if p_form in ('ag6c2b','vy1vvo') and d ? 'projectSlug' then
+    requested_model := lower(trim(coalesce(d->>'projectType', d->>'projectTitle')));
+  end if;
+  matches_ids := array(select id from leads where client_id=cid and archived_at is null
+    and product_interest=d->>'productInterest'
+    and (contact_event<>'general_contact_confirmed' or product_interest_other='Загальне звернення із сайту')
+    and (requested_model is null or
+      lower(trim(coalesce(nullif(trim(project_type),''),project_title)))
+        in (requested_model,lower(trim(d->>'projectTitle'))))
+    order by id limit 2 for update);
+  routing := case cardinality(matches_ids) when 0 then 'new' when 1 then 'repeat' else 'pending' end;
+  -- A lead with no identified model might be the same request.
+  if requested_model is not null and routing='new' and exists(
+    select 1 from leads where client_id=cid and archived_at is null
+      and product_interest=d->>'productInterest'
+      and coalesce(nullif(trim(project_type),''),'Інше')='Інше'
+  ) then routing := 'pending'; end if;
+  -- A general message may concern a specific project. Let its owner choose.
+  if contact_event='general_contact_confirmed' and routing='new' and exists(
+    select 1 from leads where client_id=cid and archived_at is null
+  ) then routing := 'pending'; end if;
+  -- A different location may be another construction site. Ask the manager.
+  if routing='repeat' and exists(
+    select 1 from leads where id=matches_ids[1] and nullif(trim(location),'') is not null
+      and nullif(trim(d->>'location'),'') is not null and lower(trim(location))<>lower(trim(d->>'location'))
+  ) then routing := 'pending'; end if;
+  if routing='repeat' then lid := matches_ids[1]; end if;
+  if routing='new' then
     code := tx_next_number();
     insert into leads(public_id,client_id,initial_channel,product_interest,product_interest_other,project_title,project_type,scale,location,timeline,
       source_page,source_cta,landing_page,referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,gclid,fbclid)
@@ -191,34 +214,23 @@ begin
       d->>'sourcePage',d->>'sourceCta',d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',
       d->>'utmCampaign',d->>'utmContent',d->>'utmTerm',d->>'gclid',d->>'fbclid') returning id into lid;
   end if;
-  if routing is not null then
-    insert into lead_events(client_id,lead_id,event_type,channel,source_page,source_cta,landing_page,referrer,
-      utm_source,utm_medium,utm_campaign,utm_content,utm_term,metadata)
-    values(cid,lid,contact_event,p_channel::lead_channel,d->>'sourcePage',d->>'sourceCta',
-      d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',d->>'utmCampaign',d->>'utmContent',
-      d->>'utmTerm',jsonb_build_object('routing',routing,'gclid',d->>'gclid','fbclid',d->>'fbclid',
-      'product_interest',d->>'productInterest','leeloo_account_id',p_account,'leeloo_person_id',p_person)
-      || case when d ? 'projectTitle' then jsonb_build_object('project_title',d->>'projectTitle',
-        'project_type',coalesce(d->>'projectType',d->>'projectTitle'),'project_slug',d->>'projectSlug',
-        'project_category',case when p_form='ag6c2b' then 'frame' else 'modular' end) else '{}'::jsonb end
-      || case when d->'hasConsent'='true'::jsonb then jsonb_build_object('personal_data_consent',true,
-        'submitted_phone',d->>'phone','submitted_name',d->>'name','scale',d->>'scale',
-        'location',d->>'location','timeline',d->>'timeline') else '{}'::jsonb end)
-      returning id into eid;
-    update quiz_attempts set account_id=p_account,person_id=p_person,
-      details=jsonb_build_object('kind',d->>'kind','productInterest',d->>'productInterest','confirmedEvent',eid,'confirmedForm',p_form)
-      where ticket=p_ticket;
-    return 'DIRECT:'||cid||':'||coalesce(lid::text,'');
-  end if;
   insert into lead_events(client_id,lead_id,event_type,channel,source_page,source_cta,landing_page,referrer,
     utm_source,utm_medium,utm_campaign,utm_content,utm_term,metadata)
-  select cid,lid,'quiz_submitted',initial_channel,source_page,source_cta,landing_page,referrer,
-    utm_source,utm_medium,utm_campaign,utm_content,utm_term,
-    jsonb_build_object('personal_data_consent',true,'product_interest',product_interest,
-      'submitted_phone',d->>'phone','submitted_name',d->>'name','gclid',gclid,'fbclid',fbclid)
-    from leads where id=lid;
-  update quiz_attempts set account_id=p_account,person_id=p_person,lead_id=lid,details='{}' where ticket=p_ticket;
-  return code;
+  values(cid,lid,contact_event,p_channel::lead_channel,d->>'sourcePage',d->>'sourceCta',
+    d->>'landingPage',d->>'referrer',d->>'utmSource',d->>'utmMedium',d->>'utmCampaign',d->>'utmContent',
+    d->>'utmTerm',jsonb_build_object('routing',routing,'gclid',d->>'gclid','fbclid',d->>'fbclid',
+    'product_interest',d->>'productInterest','leeloo_account_id',p_account,'leeloo_person_id',p_person)
+    || case when d ? 'projectTitle' then jsonb_build_object('project_title',d->>'projectTitle',
+      'project_type',coalesce(d->>'projectType',d->>'projectTitle'),'project_slug',d->>'projectSlug',
+      'project_category',case when p_form='ag6c2b' then 'frame' else 'modular' end) else '{}'::jsonb end
+    || case when d->'hasConsent'='true'::jsonb then jsonb_build_object('personal_data_consent',true,
+      'submitted_phone',d->>'phone','submitted_name',d->>'name','scale',d->>'scale',
+      'location',d->>'location','timeline',d->>'timeline') else '{}'::jsonb end)
+    returning id into eid;
+  update quiz_attempts set account_id=p_account,person_id=p_person,
+    details=jsonb_build_object('kind',d->>'kind','productInterest',d->>'productInterest','confirmedEvent',eid,'confirmedForm',p_form)
+    where ticket=p_ticket;
+  return 'DIRECT:'||cid||':'||coalesce(lid::text,'');
 end $$;
 
 -- The original six-argument RPC remains restricted to truss tickets.
@@ -239,12 +251,13 @@ declare e lead_events;
   owner_id uuid;
   direction text;
 begin
-  select client_id into strict owner_id from lead_events where id=p_event and event_type in ('frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed','general_contact_confirmed');
+  select client_id into strict owner_id from lead_events where id=p_event and event_type in ('truss_contact_confirmed','frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed','general_contact_confirmed');
   perform 1 from clients where id=owner_id and merged_into_client_id is null for update;
   if not found then raise exception 'Invalid owner'; end if;
   select * into strict e from lead_events where id=p_event and client_id=owner_id
-    and event_type in ('frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed','general_contact_confirmed') for update;
+    and event_type in ('truss_contact_confirmed','frame_contact_confirmed','glulam_contact_confirmed','modular_contact_confirmed','general_contact_confirmed') for update;
   direction := case when e.event_type='general_contact_confirmed' then 'Інше'
+                    when e.event_type='truss_contact_confirmed' then 'Покрівельні ферми з МЗП'
                     when e.event_type='modular_contact_confirmed' then 'Модульні будинки'
                     when e.event_type='glulam_contact_confirmed' then 'Клеєний брус і конструкції' else 'Каркасні будинки' end;
   if p_target='new' and ((e.metadata->>'routing'='repeat' and e.lead_id is not null)

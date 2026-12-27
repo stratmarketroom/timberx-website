@@ -2,7 +2,7 @@ import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit
 import { intakeRpc } from "@/lib/lead-system/supabase-rest";
 import { generalTypicalProjects, modularTypicalProjects } from "@/lib/typical-projects";
 import { generalDirection, generalDirectCtas, generalEmailCtas, isGeneralHeaderPage } from "@/lib/lead-system/attribution";
-import { modularDirection, modularDirectCtas, isModularPage, glulamDirection, glulamDirectCtas, isGlulamPage, frameDirectCtas, frameDirection, isFramePage, trussDirection } from "@/lib/lead-system/attribution";
+import { modularDirection, modularDirectCtas, isModularPage, glulamDirection, glulamDirectCtas, isGlulamPage, frameDirectCtas, frameDirection, isFramePage, isTrussPage, trussDirectCtas, trussDirection } from "@/lib/lead-system/attribution";
 
 const limits = {
   sourcePage: 500, sourceCta: 160, scale: 220, timeline: 220, location: 220,
@@ -35,8 +35,11 @@ export async function POST(request: Request) {
   const glulam = input?.kind === "glulam_direct";
   const modular = input?.kind === "modular_direct";
   const general = input?.kind === "general_direct";
-  const direct = general || modular || glulam || input?.kind === "frame_direct";
-  const allowed = general ? input.productInterest === generalDirection && generalAllowed(input.sourcePage, input.sourceCta)
+  const truss = input?.kind === "truss_direct";
+  const direct = truss || general || modular || glulam || input?.kind === "frame_direct";
+  const allowed = truss ? trussEnabled && input.productInterest === trussDirection &&
+    isTrussPage(input.sourcePage) && trussDirectCtas.includes(input.sourceCta)
+    : general ? input.productInterest === generalDirection && generalAllowed(input.sourcePage, input.sourceCta)
     : modular ? input.productInterest === modularDirection && isModularPage(input.sourcePage) &&
     modularDirectCtas.includes(input.sourceCta)
     : glulam ? input.productInterest === glulamDirection && isGlulamPage(input.sourcePage) &&
@@ -47,7 +50,7 @@ export async function POST(request: Request) {
     (input.sourcePage.replace(/\/$/, "") === "/karkasno-panelni-budynky" || ["frame_header","frame_mobile"].includes(input.sourceCta))
     : input?.productInterest === generalDirection || input?.productInterest === modularDirection || input?.productInterest === glulamDirection || (trussEnabled && input?.productInterest === trussDirection) ||
     input?.productInterest === frameDirection;
-  if (!allowed || (!direct && input?.hasConsent !== true) ||
+  if ((!truss && trussDirectCtas.includes(input?.sourceCta)) || !allowed || (!direct && input?.hasConsent !== true) ||
       typeof input.retryId !== "string" ||
       !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.retryId)) {
     return Response.json({ ok: false }, { status: 400 });

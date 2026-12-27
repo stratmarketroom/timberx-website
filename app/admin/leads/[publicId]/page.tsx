@@ -1308,6 +1308,7 @@ function getEventTitle(event: AdminLeadEvent) {
     case "manual_lead_created":
       return "Заявку створено вручну";
     case "general_contact_confirmed":
+    case "truss_contact_confirmed":
     case "frame_contact_confirmed":
     case "modular_contact_confirmed":
     case "glulam_contact_confirmed": return contactTitleByCta(event.sourceCta);
@@ -1509,8 +1510,8 @@ function EventsPanel({ events }: { events: AdminLeadEvent[] }) {
                 </span>
               ) : null}
             </div>
-            {["general_contact_confirmed", "frame_contact_confirmed", "modular_contact_confirmed", "glulam_contact_confirmed"].includes(event.type) && <p>{contactDetails(event.metadata)}</p>}
-            {["general_contact_confirmed", "frame_contact_confirmed", "glulam_contact_confirmed", "modular_contact_confirmed"].includes(event.type) && event.metadata.routing === "repeat" &&
+            {["general_contact_confirmed", "truss_contact_confirmed", "frame_contact_confirmed", "modular_contact_confirmed", "glulam_contact_confirmed"].includes(event.type) && <p>{contactDetails(event.metadata)}</p>}
+            {["general_contact_confirmed", "truss_contact_confirmed", "frame_contact_confirmed", "glulam_contact_confirmed", "modular_contact_confirmed"].includes(event.type) && event.metadata.routing === "repeat" &&
               <SplitContact id={event.id} />}
             {event.sourcePage ? (
               <p className="mt-2 break-words text-base leading-6 text-[#6F675E]">{event.sourcePage}</p>

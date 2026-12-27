@@ -1,7 +1,7 @@
 "use client";
 
 import { ProjectContact } from "./project-contact";
-import { isGeneralHeaderPage, isFramePage, isGlulamPage, isModularPage } from "@/lib/lead-system/attribution";
+import { isTrussPage, isGeneralHeaderPage, isFramePage, isGlulamPage, isModularPage } from "@/lib/lead-system/attribution";
 import { usePathname } from "next/navigation";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import {
@@ -102,6 +102,7 @@ export function MessengerQuickLinks({
 }: MessengerQuickLinksProps) {
   const pathname = usePathname();
   const modular = isModularPage(pathname);
+  const truss = isTrussPage(pathname);
   const frame = isFramePage(pathname);
   const general = isGeneralHeaderPage(pathname);
   const isMobile = layout === "mobile";
@@ -115,9 +116,10 @@ export function MessengerQuickLinks({
       className={`items-center ${isMobile ? "grid grid-cols-2 gap-3" : "gap-2"} ${className}`}
       aria-label="Швидкий зв'язок у месенджерах"
     >
-      {messengerLinks.map((link) => link.channel === "telegram" && !telegramEntryUrl && (general || frame || modular || isGlulamPage(pathname)) ? (
+      {messengerLinks.map((link) => link.channel === "telegram" && !telegramEntryUrl && (truss || general || frame || modular || isGlulamPage(pathname)) ? (
         <ProjectContact key={link.channel} className={style} label="Написати через Telegram або Email"
-          sourceCta={general ? (isMobile ? "general_mobile" : "general_header")
+          sourceCta={truss ? (isMobile ? "truss_mobile" : "truss_header")
+            : general ? (isMobile ? "general_mobile" : "general_header")
             : frame ? (isMobile ? "frame_mobile" : "frame_header")
             : modular ? (isMobile ? "modular_mobile" : "modular_header") : isMobile ? "glulam_mobile" : "glulam_header"}>
           <TelegramIcon />{isMobile ? <span>Telegram / Email</span> : null}

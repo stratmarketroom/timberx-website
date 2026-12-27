@@ -163,3 +163,48 @@ for(const sourceCta of [...attribution.generalDirectCtas,...attribution.generalE
 assert.equal((await post({sourcePage:"/",kind:"general_direct",sourceCta:"contacts_email",productInterest:"Інше"})).status,400);
 assert.throws(()=>attribution.buildLeelooEntryUrl({generalTicket:ticket,productInterest:"Інше",sourceCta:"contacts_email",entryUrl:attribution.leelooSiteEntryUrl}));
 console.log("PASS general buttons, combined and direct Email forms, invalid source, click deduplication");
+
+// Exercise the actual desktop and mobile menus, including their ProjectContact handlers.
+const trussPage = "/derevyani-fermy-mzp/";
+modules.set("next/navigation",{usePathname:()=>window.location.pathname});
+const analytics = [];
+modules.set("@/lib/analytics",{trackAnalyticsEvent:(name,data)=>analytics.push([name,data.source_cta])});
+const outgoing = [];
+window.location.assign = url => outgoing.push(new URL(url));
+modules.set("./project-contact",load("components/lead-system/project-contact.tsx",{
+  crypto,AbortSignal,fetch:async(path,options)=>{
+    assert.equal(path,"/api/leads/prepare/");
+    return POST({json:async()=>JSON.parse(options.body)});
+  },
+}));
+const {MessengerQuickLinks} = load("components/lead-system/messenger-quick-links.tsx");
+for (const [layout,sourceCta,path] of [["compact","truss_header",trussPage],["mobile","truss_mobile",trussPage.slice(0,-1)]]) {
+  window.location.pathname=path;
+  const [contact,viber]=MessengerQuickLinks({layout}).props.children;
+  assert.match(viber.props.href,/^viber:/);
+  assert.equal(contact.props.sourceCta,sourceCta);
+  const button=contact.type(contact.props).props.children[0];
+  assert.equal(button.props["data-truss-contact"],sourceCta);
+  await Promise.all([button.props.onClick(),button.props.onClick()]);
+  assert.equal(outgoing.length,1);
+  const url=outgoing.pop();
+  assert.equal(url.origin+url.pathname,"https://go.timberx.com.ua/893ihl");
+  assert.equal(url.searchParams.get("product_interest"),attribution.trussDirection);
+  assert.equal(url.searchParams.get("utm_content"),"roof_"+ticket.slice(2));
+  assert.equal(saved.p_details.kind,"truss_direct");
+  assert.equal(saved.p_details.sourcePage,path);
+  assert.equal(saved.p_details.sourceCta,sourceCta);
+  assert.equal(saved.p_details.utmContent,"ad 1");
+  assert(!("phone" in saved.p_details));
+  assert.deepEqual(analytics.pop(),["truss_contact_click",sourceCta]);
+}
+const trussDirect={kind:"truss_direct",sourceCta:"truss_header",sourcePage:trussPage,hasConsent:undefined};
+for (const invalid of [{sourcePage:"/"},{sourceCta:"frame_mobile"},{productInterest:"Інше"},{kind:undefined,hasConsent:true}]) {
+  assert.equal((await post({...trussDirect,...invalid})).status,400);
+}
+const generalOnTruss={kind:"general_direct",productInterest:"Інше",sourcePage:trussPage};
+assert.equal((await post({...generalOnTruss,sourceCta:"general_header"})).status,400);
+assert.equal((await post({...generalOnTruss,sourceCta:"footer_email"})).status,200);
+env.NEXT_PUBLIC_TRUSS_PILOT="0";
+assert.equal((await post(trussDirect)).status,400);
+console.log("PASS desktop and mobile truss menus, analytics, double click, CTA validation and unchanged footer Email");

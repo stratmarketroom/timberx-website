@@ -37,8 +37,12 @@ export const generalDirectCtas = [
 ] as const;
 export const generalEmailCtas = ["home_email", "footer_email", "contacts_email", "contacts_email_button"] as const;
 export function isGeneralHeaderPage(path: unknown) {
-  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty", "/derevyani-fermy-mzp"]
+  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty"]
     .includes(path.replace(/\/$/, ""));
+}
+export const trussDirectCtas = ["truss_header", "truss_mobile"] as const;
+export function isTrussPage(path: unknown) {
+  return typeof path === "string" && path.replace(/\/$/, "") === "/derevyani-fermy-mzp";
 }
 export const modularEntryUrl = base + tunnelForms[modularDirection].quiz;
 export const modularDirectCtas = ["modular_header", "modular_mobile"] as const;

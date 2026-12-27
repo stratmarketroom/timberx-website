@@ -17,9 +17,11 @@ export function contactTitleByCta(cta: unknown) {
     case "glulam_hero": return "Надіслати проєкт · перший екран";
     case "glulam_production": return "Надіслати проєкт · виробництво";
     case "typical_project_estimate": return "Прорахунок типового проєкту";
+    case "truss_header":
     case "frame_header":
     case "modular_header":
     case "glulam_header": return "Звернення з шапки сайту";
+    case "truss_mobile":
     case "frame_mobile":
     case "modular_mobile":
     case "glulam_mobile": return "Звернення з мобільного меню";

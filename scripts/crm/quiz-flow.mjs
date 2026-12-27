@@ -108,18 +108,18 @@ export async function testQuizFlow(one) {
       const result = await syncLeelooWebhookEvent({type:"SUBSCRIBE",data:{...data,created_at}});
       ids.add(result.leadId);
       const lead = await one("select * from leads where id=$1",[result.leadId]);
-      assert.equal(lead.public_id,"TX-"+(2155+i));
+      assert.equal(lead.public_id,"TX-2153");
       assert.equal(lead.utm_content,ad.utmContent);
-      assert.equal(lead.initial_channel,i===0?"email":"telegram");
+      assert.equal(lead.initial_channel,"email");
       const replay = await syncLeelooWebhookEvent({type:"SUBSCRIBE",data:{...data,created_at}});
       assert.equal(replay.duplicate,true);
     }
   }
-  assert.equal(ids.size,2);
+  assert.equal(ids.size,1);
   assert.equal((await one(`select count(*)::int n from integration_webhook_events e join leads l on l.id=e.lead_id
-    where e.status='processed' and e.client_id=l.client_id and l.public_id in ('TX-2155','TX-2156')`)).n,4);
+    where e.status='processed' and e.client_id=l.client_id and l.public_id='TX-2153'`)).n,4);
   assert.equal((await one("select count(*)::int n from clients")).n,1);
-  assert.equal((await one("select count(*)::int n from lead_events where event_type='quiz_submitted'")).n,5);
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='truss_contact_confirmed'")).n,5);
   assert.equal((await one("select count(*)::int n from lead_events e join leads l on l.id=e.lead_id where l.public_id='TX-1008'")).n,0);
   console.log("PASS route -> URL -> synthetic SUBSCRIBE -> PostgreSQL, Email + Telegram, retries and receipts, TX-1008 untouched");
 }

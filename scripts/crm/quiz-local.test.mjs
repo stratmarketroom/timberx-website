@@ -19,9 +19,9 @@ async function deliver(body, expected=200, key=secret) {
   assert.equal(response.status,expected);
   return (await response.json()).results?.[0];
 }
-async function prepare(account) {
+async function prepare(account, sourceCta, location="Київ") {
   const details = {...ad, retryId:randomUUID(), hasConsent:true, productInterest:attribution.trussDirection,
-    sourcePage:"/derevyani-fermy-mzp/", sourceCta:"local_test"};
+    sourcePage:"/derevyani-fermy-mzp/", ...(sourceCta ? {kind:"truss_direct",sourceCta} : {sourceCta:"local_test",location})};
   const response = await POST(request("api/leads/prepare",details));
   assert.equal(response.status,200);
   const {ticket} = await response.json();
@@ -56,17 +56,37 @@ try {
   assert.equal((await deliver({...email,data:{...email.data,created_at:"retry"}})).leadId,first.leadId);
   const message = (account_id,text) => deliver({type:"INCOME_MESSAGE",data:{account_id,text}});
   assert.equal((await message("em","Перша відповідь")).leadId,first.leadId);
-  const tg = await prepare("tg");
+  const tg = await prepare("tg","truss_mobile");
   const second = await deliver({SUBSCRIBE:tg.data});
   assert.equal(second.clientId,first.clientId);
-  assert.notEqual(second.leadId,first.leadId);
+  assert.equal(second.leadId,first.leadId);
+  assert.equal((await stats()).leads,1);
+  const eventFor = cta => one("select * from lead_events where event_type='truss_contact_confirmed' and source_cta=$1 order by created_at desc limit 1",[cta]);
+  const repeatTruss = await eventFor("truss_mobile");
+  assert.equal(repeatTruss.metadata.routing,"repeat");
+  assert.equal(repeatTruss.source_page,"/derevyani-fermy-mzp/");
+  assert.equal(repeatTruss.utm_content,ad.utmContent);
+  assert.equal(repeatTruss.landing_page,ad.landingPage);
+  assert.equal((await deliver(await prepare("em",null,"Одеса"))).leadId,null);
+  const otherSite = await eventFor("local_test");
+  assert.equal(otherSite.metadata.routing,"pending");
+  assert.equal(otherSite.metadata.location,"Одеса");
+  const routeTruss = (event,target) => one("select tx_route_frame_event($1,$2,'test') code",[event.id,target]);
+  await routeTruss(otherSite,"TX-1001");
+  assert.equal((await routeTruss(repeatTruss,"new")).code,"TX-1002");
+  await assert.rejects(routeTruss(repeatTruss,"new"));
+  assert.equal((await deliver(await prepare("tg","truss_header"))).leadId,null);
+  const pendingTruss = await eventFor("truss_header");
+  assert.equal(pendingTruss.metadata.routing,"pending");
+  await routeTruss(pendingTruss,"TX-1002");
+  console.log("PASS truss quiz and both header routes, cross-channel repeat, location review, manual split and multiple candidates");
   assert.equal((await message("tg","Дякую TX-1008")).leadId,null);
   await db.exec("update leads set archived_at=now()");
   assert.equal((await message("em","Після архівування")).leadId,null);
   assert.equal((await stats()).leads,2);
   const third = await deliver(await prepare("em"));
   assert.equal(third.clientId,first.clientId);
-  assert.equal(new Set([first.leadId,second.leadId,third.leadId]).size,3);
+  assert.equal(new Set([first.leadId,second.leadId,third.leadId]).size,2);
   const rows = (await db.query("select public_id,initial_channel,utm_content,archived_at from leads order by public_id")).rows;
   assert.deepEqual(rows.map(l=>l.initial_channel),["email","telegram","email"]);
   assert.deepEqual(rows.map(l=>Boolean(l.archived_at)),[true,true,false]);
@@ -244,9 +264,13 @@ try {
     {project_title:"Skaut 50",project_type:"Skaut 50",scale:"3–10"});
   assert.equal((await modular("tg","modular_mobile")).lead_id,firstModel.lead_id);
   const another=await modular("tg","typical_project_estimate",{...model,sourcePage:"/modulni-budynky/proekty/blok-ohorony/"});
-  assert.equal(another.metadata.routing,"repeat");
-  const otherModel=await route(another.id,"new");
-  assert.equal((await one("select project_title from leads where public_id=$1",[otherModel.code])).project_title,"Блок охорони");
+  assert.equal(another.metadata.routing,"new");
+  assert.notEqual(another.lead_id,firstModel.lead_id);
+  const otherModel=await one("select public_id as code,project_title from leads where id=$1",[another.lead_id]);
+  assert.equal(otherModel.project_title,"Блок охорони");
+  const sameModel=await modular("tg","modular_header",{sourcePage:model.sourcePage});
+  assert.equal(sameModel.metadata.routing,"repeat");
+  assert.equal(sameModel.lead_id,firstModel.lead_id);
   const choice=await modular("em","modular_header",{sourcePage:"/modulni-budynky/dlya-gromad/"});
   assert.equal(choice.metadata.routing,"pending");
   await assert.rejects(route(choice.id,"TX-1010"));
@@ -256,8 +280,8 @@ try {
   assert.equal(general.metadata.routing,"new");
   assert.equal((await stats()).clients,1);
   assert.equal((await stats()).leads,13);
-  assert.equal((await one("select count(*)::int n from lead_events where event_type='modular_contact_confirmed'")).n,5);
-  console.log("PASS modular project, channel switch, split, manual assignment, general quiz and archive");
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='modular_contact_confirmed'")).n,6);
+  console.log("PASS different modular models, same model across channels, manual assignment, general quiz and archive");
   await db.exec("update leads set archived_at=now() where product_interest='Каркасні будинки'");
   for (const [slug,model] of [["karkasno-panelnyi-budynok-77m","Каркасно-панельний будинок Сімейний 77 м²"],
       ["panelno-modulnyi-budynok-93m","Каркасний будинок 93 м²"]]) {
@@ -273,16 +297,15 @@ try {
     assert.equal(entry.metadata.project_category,"frame");
     assert.equal(entry.metadata.project_type,model);
     assert.equal(entry.metadata.scale,"3–10");
-    assert.equal(entry.metadata.routing,slug.includes("77m")?"new":"repeat");
-    if(entry.metadata.routing==="repeat"){
-      const split=await route(entry.id,"new");
-      const lead=await one("select * from leads where public_id=$1",[split.code]);
+    assert.equal(entry.metadata.routing,"new");
+    if(slug.includes("93m")){
+      const lead=await one("select * from leads where id=$1",[result.leadId]);
       assert.equal(lead.project_type,model);
       assert.equal(lead.project_title,"Каркасно-панельний будинок Сімейний 93 м²");
       assert.equal(lead.scale,"3–10");
     }
   }
-  console.log("PASS both frame catalog models, quantity, repeat and split");
+  console.log("PASS distinct frame leads for 77 and 93, canonical model names and quantity");
   async function generalContact(account,sourceCta,quiz=false){
     const details={...ad,sourcePage:quiz?"/":"/contacts/",sourceCta,retryId:randomUUID(),
       productInterest:"Інше",...(quiz?{hasConsent:true,location:"Київ"}:{kind:"general_direct"})};
@@ -331,6 +354,48 @@ try {
   assert.equal((await generalContact("tg","general_header")).metadata.routing,"pending");
   assert.equal((await one("select count(*)::int n from lead_events where event_type='general_contact_confirmed'")).n,5);
   console.log("PASS general quiz, direct Email, form isolation, retries, product assignment, archive and split");
+  // Same returning person, new SUBSCRIBE tickets. No real API or credentials.
+  await db.exec("update leads set archived_at=now()");
+  env.NEXT_PUBLIC_TRUSS_PILOT="1";
+  const beforeMatrix = (await stats()).leads;
+  for (const [code, events] of [
+    ["jto6ee", () => generalContact("tg","contacts_channels")],
+    ["f5zldy", () => generalContact("em","contacts_email_button")],
+    ["893ihl", async () => {
+      await deliver(await prepare("em","truss_header"));
+      return eventFor("truss_header");
+    }],
+    ["otxyt4", () => product("tg","glulam_production")],
+    ["vy1vvo", () => modular("em","modular_header")],
+    ["ag6c2b", () => direct("tg","frame_header")],
+  ]) {
+    const initial=await events();
+    assert.equal(initial.metadata.routing,code==="f5zldy"?"repeat":"new",code);
+    const again=await events();
+    assert.equal(again.metadata.routing,"repeat",code);
+    assert.equal(again.lead_id,initial.lead_id);
+    assert.notEqual(again.id,initial.id);
+    assert.equal(again.client_id,first.clientId);
+  }
+  assert.equal((await stats()).leads,beforeMatrix+5);
+  const unidentified = await modular("tg","typical_project_estimate",model);
+  assert.equal(unidentified.metadata.routing,"pending");
+  assert.equal(unidentified.lead_id,null);
+  await db.exec("update leads set archived_at=now() where product_interest='Модульні будинки'");
+  const skaut25 = {...model,sourcePage:"/modulni-budynky/proekty/modulnyi-budynok-25m/",location:"Київ"};
+  const scandi = {...model,sourcePage:"/modulni-budynky/proekty/modulnyi-budynok-70m-plus/"};
+  const skautLead = await modular("tg","typical_project_estimate",skaut25);
+  const scandiLead = await modular("em","typical_project_estimate",scandi);
+  assert.equal(skautLead.metadata.routing,"new");
+  assert.equal(scandiLead.metadata.routing,"new");
+  assert.notEqual(skautLead.lead_id,scandiLead.lead_id);
+  const same = await modular("em","typical_project_estimate",skaut25);
+  assert.equal(same.lead_id,skautLead.lead_id);
+  const changed = await modular("em","typical_project_estimate",{...skaut25,location:"Львів"});
+  assert.equal(changed.metadata.routing,"pending");
+  await route(changed.id,"new");
+  assert.equal((await modular("tg","modular_mobile",{sourcePage:skaut25.sourcePage})).metadata.routing,"pending");
+  console.log("PASS six LGT repeat routes, Skaut 25 vs Scandi 80, missing model, same model and location review");
 } finally {
   await db.close();
 }
