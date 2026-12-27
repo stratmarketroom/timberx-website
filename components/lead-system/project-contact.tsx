@@ -100,7 +100,7 @@ export function ProjectContact({ sourceCta, className, children, label, alternat
       {status === "error" && (
         <span role="alert" className="block mt-2 text-sm text-orange-200">
           Не вдалося відкрити форму. Спробуйте ще раз або напишіть на{" "}
-          <a className="underline" href="mailto:sales@timberx.com.ua">sales@timberx.com.ua</a>.
+          <a className="underline" href="mailto:office@timberx.com.ua">office@timberx.com.ua</a>.
         </span>
       )}
     </>

@@ -26,7 +26,7 @@ section{padding:24px 6% 34px}h1{font-size:25px;margin:0}p{color:#595f68}a{color:
 span{overflow-wrap:anywhere;min-width:0}small{display:block;color:#595f68}b{color:#a44909;font-size:14px;text-decoration:underline}
 footer{font-size:14px}footer a{display:inline-block;margin-right:12px}strong{color:#ffb65f}
 </style><main><header>Timber<strong>X</strong></header><section>${content}</section>
-<footer>Команда TimberX<br><a href="tel:+380674121310">+38 (067) 412 13 10</a> <a href="mailto:sales@timberx.com.ua">sales@timberx.com.ua</a></footer></main></html>`,
+<footer>Команда TimberX<br><a href="tel:+380674121310">+38 (067) 412 13 10</a> <a href="mailto:office@timberx.com.ua">office@timberx.com.ua</a></footer></main></html>`,
     {status, headers:{...headers,"content-type":"text/html; charset=utf-8"}});
 }
 const unavailable = () => page("<h1>Документи недоступні</h1><p>Зверніться до менеджера TimberX за новим посиланням.</p>",410);

@@ -131,7 +131,7 @@ export function EstimateQuiz({
   const isGlulam = !isProjectEstimate && productInterest === glulamDirection;
   const isModular = productInterest === modularDirection && (!isProjectEstimate || projectCategory === "modular");
   const isGeneral = !isProjectEstimate && productInterest === generalDirection;
-  const usesChannelForm = isGeneral || isModular || isGlulam || isFrame || (pilot && productInterest === trussDirection);
+  const usesChannelForm = !productInterest || isGeneral || isModular || isGlulam || isFrame || (pilot && productInterest === trussDirection);
   const telegramHref = leelooEntryUrl ?? resolveLeelooSiteEntryUrl(pathname);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

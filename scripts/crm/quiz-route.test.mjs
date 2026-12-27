@@ -227,3 +227,33 @@ assert.equal((await post({...generalOnTruss,sourceCta:"footer_email"})).status,2
 env.NEXT_PUBLIC_TRUSS_PILOT="0";
 assert.equal((await post(trussDirect)).status,400);
 console.log("PASS desktop and mobile truss menus, analytics, double click, CTA validation and unchanged footer Email");
+
+modules.set("@/lib/product-catalog",load("lib/product-catalog.ts"));
+env.NEXT_PUBLIC_TRUSS_PILOT="1";
+const {EstimateQuiz}=load("components/lead-system/estimate-quiz.tsx");
+function elements(node) {
+  if(Array.isArray(node)) return node.flatMap(elements);
+  if(!node?.props) return [];
+  return [node,...elements(node.props.children)];
+}
+for(const path of ["/","/cases/"]) {
+  window.location.pathname=path;
+  for(const productInterest of [undefined,...modules.get("@/lib/product-catalog").productDirectionOptions]) {
+    const form=EstimateQuiz({productInterest});
+    const nodes=elements(form);
+    const legacy=productInterest==="Мономодулі";
+    assert.equal(nodes.find(n=>n.props.placeholder==="+380...").props.required,legacy);
+    assert.equal(nodes.some(n=>n.props.type==="email"),legacy);
+    assert.equal(nodes.find(n=>n.props.type==="submit").props.children,legacy?"Надіслати запит":"Обрати канал зв’язку");
+  }
+}
+modules.set("@/lib/lead-system/file-shares",{});
+modules.set("@/lib/admin/upload-batch",{});
+const files=load("app/files/[token]/route.ts");
+const unavailable=await files.GET(null,{params:Promise.resolve({token:"invalid"})});
+assert.equal(unavailable.status,410);
+assert.match(await unavailable.text(),/mailto:office@timberx\.com\.ua/);
+console.log("PASS phone and email on initial quiz, five directions, unchanged monomodules and public document fallback");
+modules.set("react",{useState:()=>["error",()=>{}],useRef:current=>({current}),useEffect:()=>{}});
+const errorContact=load("components/lead-system/project-contact.tsx").ProjectContact({sourceCta:"general_header"});
+assert.equal(elements(errorContact).find(n=>n.type==="a").props.href,"mailto:office@timberx.com.ua");
