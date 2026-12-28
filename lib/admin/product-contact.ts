@@ -1,5 +1,10 @@
 export function contactTitleByCta(cta: unknown) {
   switch (cta) {
+    case "factory_hero": return "Надіслати креслення · заводи, перший екран";
+    case "factory_materials": return "Надіслати креслення · заводи, матеріал";
+    case "factory_economics": return "Надіслати креслення · заводи, строки й бюджет";
+    case "factory_estimate": return "Надіслати креслення · заводи, розрахунок";
+    case "factory_quiz": return "Анкета · заводи та виробництва";
     case "builders_hero": return "Надіслати проєкт · будівельні компанії, перший екран";
     case "builders_economics": return "Надіслати проєкт · будівельні компанії, строки й бюджет";
     case "builders_estimate": return "Надіслати проєкт · будівельні компанії, розрахунок";

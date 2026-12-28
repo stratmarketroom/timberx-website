@@ -307,7 +307,7 @@ try {
   }
   console.log("PASS distinct frame leads for 77 and 93, canonical model names and quantity");
   async function generalContact(account,sourceCta,quiz=false){
-    const details={...ad,sourcePage:sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":quiz?"/":"/contacts/",sourceCta,retryId:randomUUID(),
+    const details={...ad,sourcePage:sourceCta.startsWith("factory_")?"/rishennia/dlya-zavodiv-ta-vyrobnytstv/":sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":quiz?"/":"/contacts/",sourceCta,retryId:randomUUID(),
       productInterest:"Інше",...(quiz?{hasConsent:true,location:"Київ"}:{kind:"general_direct"})};
     const emailOnly=attribution.generalEmailCtas.includes(sourceCta);
     const before=(await stats()).leads;
@@ -353,12 +353,18 @@ try {
     assert.equal(row.source_page,"/rishennia/dlya-budivelnykh-kompaniy/");
     assert.equal(row.lead_id,start.lead_id);
   }
+  const factorySources=[...attribution.factoryDirectCtas,"factory_quiz"];
+  for (const cta of factorySources) {
+    const row=await generalContact("em",cta,cta==="factory_quiz");
+    assert.equal(row.source_page,"/rishennia/dlya-zavodiv-ta-vyrobnytstv/");
+    assert.equal(row.lead_id,start.lead_id);
+  }
   const anotherQuiz=await generalContact("em","standard_cta_send_data",true);
   assert.equal(anotherQuiz.lead_id,start.lead_id);
   const separate=await route(anotherQuiz.id,"new");
   assert.equal((await one("select location from leads where public_id=$1",[separate.code])).location,"Київ");
   assert.equal((await generalContact("tg","general_header")).metadata.routing,"pending");
-  assert.equal((await one("select count(*)::int n from lead_events where event_type='general_contact_confirmed'")).n,5+builderSources.length);
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='general_contact_confirmed'")).n,5+builderSources.length+factorySources.length);
   console.log("PASS general quiz, direct Email, form isolation, retries, product assignment, archive and split");
   // Same returning person, new SUBSCRIBE tickets. No real API or credentials.
   await db.exec("update leads set archived_at=now()");

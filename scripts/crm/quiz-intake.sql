@@ -67,7 +67,10 @@ begin
       or coalesce(p_details->>'sourcePage','') !~ '^/($|[^/])'
       or coalesce(p_details->>'sourceCta','') not in ('general_header','general_mobile','contacts_channels',
         'production_hero','production_project','home_email','footer_email','contacts_email','contacts_email_button',
-        'builders_hero','builders_economics','builders_estimate')
+        'builders_hero','builders_economics','builders_estimate',
+        'factory_hero','factory_materials','factory_economics','factory_estimate')
+      or (p_details->>'sourceCta' in ('factory_hero','factory_materials','factory_economics','factory_estimate')
+          and p_details->>'sourcePage' !~ '^/rishennia/dlya-zavodiv-ta-vyrobnytstv/?$')
       or (p_details->>'sourceCta' in ('builders_hero','builders_economics','builders_estimate')
           and p_details->>'sourcePage' !~ '^/rishennia/dlya-budivelnykh-kompaniy/?$')
       or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']

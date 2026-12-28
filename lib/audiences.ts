@@ -27,7 +27,7 @@ export const audiences: Array<{
     description:
       "Виробнича кооперація, обробка матеріалу й виготовлення деталей або готових конструкцій.",
     facts: ["ЧПУ-обробка", "Матеріал наш або замовника", "Разові та серійні замовлення"],
-    href: "/kleyeni-konstruktsii/",
+    href: "/rishennia/dlya-zavodiv-ta-vyrobnytstv/",
     icon: "factory",
     imageSrc: "/images/audiences/audience-general-contractors.jpg",
     imageClassName: "object-[56%_42%]",

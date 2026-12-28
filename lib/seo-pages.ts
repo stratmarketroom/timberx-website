@@ -94,6 +94,15 @@ export const seoPages: SeoPage[] = [
     priority: 2,
   },
   {
+    path: "/rishennia/dlya-zavodiv-ta-vyrobnytstv/",
+    title: "Виробничий субпідряд у деревообробці | TimberX",
+    description: "Виготовлення дерев’яних конструкцій і комплектуючих для підприємств. Власне виробництво клеєного бруса, ЧПУ-обробка, разові та серійні замовлення.",
+    section: "segment",
+    cluster: "Заводи та виробничі підприємства",
+    status: "indexable",
+    priority: 2,
+  },
+  {
     path: "/rishennia/dlya-budivelnykh-kompaniy/",
     title: "Дерев’яні конструкції для будівельних компаній | TimberX",
     description: "Виробництво покрівельних ферм, клеєного бруса та домокомплектів для забудовників і генпідрядників. Окремі об’єкти та серійне постачання в Україні та ЄС.",
