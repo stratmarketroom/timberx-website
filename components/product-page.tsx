@@ -162,6 +162,7 @@ function HeroSection({ page }: { page: ProductIntro }) {
       <div className="absolute inset-0">
         <Image
           src={page.hero.imageSrc}
+          quality={page.slug === "derevyani-fermy-mzp" ? 60 : undefined}
           alt={page.hero.imageAlt}
           fill
           priority
@@ -963,6 +964,7 @@ export function ProductPage({ page }: { page: ProductPageData }) {
               <div className="relative min-h-[26rem] overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#202326] shadow-[0_26px_70px_rgba(0,0,0,0.28)]">
                 <Image
                   src={solutionIntro.imageSrc}
+                  quality={page.slug === "derevyani-fermy-mzp" ? 60 : undefined}
                   alt={solutionIntro.imageAlt}
                   fill
                   className="object-cover"

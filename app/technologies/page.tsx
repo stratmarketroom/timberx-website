@@ -40,7 +40,7 @@ export default function ProductionPage() {
     <>
       <main>
         <section className="relative isolate flex min-h-[85svh] flex-col bg-[#141517]">
-          <Image src={heroImage} fill preload sizes="(min-width: 1024px) 65vw, 100vw" alt="Лінія обробки деревини Hundegger на виробництві TimberX" className="-z-20 object-cover object-[54%_top] lg:top-20! lg:h-[calc(100%-5rem)]! lg:[mask-image:linear-gradient(to_bottom,transparent,black_12%)] lg:ml-auto lg:w-[65%]!" />
+          <Image src={heroImage} fill preload fetchPriority="high" quality={60} sizes="(min-width: 1024px) 65vw, 100vw" alt="Лінія обробки деревини Hundegger на виробництві TimberX" className="-z-20 object-cover object-[54%_top] lg:top-20! lg:h-[calc(100%-5rem)]! lg:[mask-image:linear-gradient(to_bottom,transparent,black_12%)] lg:ml-auto lg:w-[65%]!" />
           <div className="absolute inset-0 -z-10 bg-black/70 lg:bg-[linear-gradient(90deg,#141517_35%,rgba(20,21,23,.85)_43%,rgba(20,21,23,.12)_75%)] lg:bg-transparent" />
           <SiteHeader />
           <div className={wrap + " my-auto w-full py-12 lg:py-20"}>
@@ -73,7 +73,7 @@ export default function ProductionPage() {
             {products.map(([icon, image, name, href, copy]) => (
               <Link key={href} href={href}
                 className="group relative isolate row-span-4 grid min-h-[22rem] grid-rows-subgrid gap-y-0 overflow-hidden rounded-2xl border border-white/12 bg-[#25282b] p-4 transition duration-200 hover:border-[#F2994A]/45 focus-visible:outline-2 focus-visible:outline-[#F2994A] motion-safe:hover:-translate-y-1 sm:min-h-[25rem] sm:p-6">
-                <Image src={image} alt="" fill sizes="(min-width: 1280px) 25vw, (min-width: 380px) 50vw, 100vw"
+                <Image src={image} alt="" fill quality={60} sizes="(min-width: 1280px) 25vw, (min-width: 380px) 50vw, 100vw"
                   className="-z-20 object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.04]" />
                 <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(17,18,20,0.88)_0%,rgba(17,18,20,0.74)_28%,rgba(17,18,20,0.28)_62%,rgba(17,18,20,0.18)_100%)]" />
                 <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(17,18,20,0.06),rgba(17,18,20,0.12)_42%,rgba(17,18,20,0.64)_100%)]" />

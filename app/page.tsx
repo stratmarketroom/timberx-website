@@ -213,7 +213,6 @@ export default function Home() {
             alt="Виробництво дерев'яних конструкцій та модульних будинків TimberX"
             fill
             priority
-            quality={68}
             className="object-cover object-[62%_center]"
           />
           <div className="absolute inset-0 bg-[#1B1D1F]/48" />
@@ -344,7 +343,6 @@ export default function Home() {
                         src={audience.imageSrc}
                         alt={audience.title}
                         fill
-                        quality={58}
                         className={`object-cover transition duration-300 group-hover:scale-[1.04] ${audience.imageClassName}`}
                         sizes="(min-width: 768px) 50vw, 100vw"
                       />

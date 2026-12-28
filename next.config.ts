@@ -32,6 +32,7 @@ const privateHeaders = [{ key: "Cache-Control", value: "no-store, max-age=0" }];
 const nextConfig: NextConfig = {
   trailingSlash: true,
   poweredByHeader: false,
+  images: { qualities: [60, 75] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
