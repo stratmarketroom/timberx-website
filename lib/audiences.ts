@@ -11,11 +11,11 @@ export const audiences: Array<{
   overlayClassName: string;
 }> = [
   {
-    title: "Будівельні компанії, девелопери та генпідрядники",
+    title: "Будівельні компанії, забудовники, девелопери та генпідрядники",
     description:
       "Готові інженерні конструкції для окремих об’єктів, серійного будівництва та довгострокової кооперації.",
     facts: ["Ферми, брус і модулі", "Окремі та серійні об’єкти", "Прогнозовані строки"],
-    href: "/#products",
+    href: "/rishennia/dlya-budivelnykh-kompaniy/",
     icon: "projects",
     imageSrc: "/images/audiences/audience-developers.jpg",
     imageClassName: "object-[50%_50%]",

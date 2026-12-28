@@ -18,6 +18,8 @@ function generalAllowed(page: unknown, cta: unknown) {
     case "general_header": case "general_mobile": return isGeneralHeaderPage(page);
     case "home_email": return path === "";
     case "footer_email": return path !== "" && !path.startsWith("/admin") && !path.startsWith("/monomodul");
+    case "builders_hero": case "builders_economics": case "builders_estimate":
+      return path === "/rishennia/dlya-budivelnykh-kompaniy";
     case "production_hero": case "production_project": return path === "/technologies";
     default: return path === "/contacts";
   }

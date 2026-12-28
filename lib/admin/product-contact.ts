@@ -1,5 +1,9 @@
 export function contactTitleByCta(cta: unknown) {
   switch (cta) {
+    case "builders_hero": return "Надіслати проєкт · будівельні компанії, перший екран";
+    case "builders_economics": return "Надіслати проєкт · будівельні компанії, строки й бюджет";
+    case "builders_estimate": return "Надіслати проєкт · будівельні компанії, розрахунок";
+    case "builders_quiz": return "Анкета · будівельні компанії";
     case "general_header": return "Загальне звернення з шапки сайту";
     case "general_mobile": return "Загальне звернення з мобільного меню";
     case "contacts_channels": return "Звернення зі сторінки контактів";

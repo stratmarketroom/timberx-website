@@ -405,6 +405,7 @@ export function EstimateQuiz({
 
 export function EstimateQuizModal({
   buttonLabel = "Почати прорахунок",
+  secondary = false,
   projectTitle,
   projectSlug,
   projectCategory,
@@ -413,6 +414,7 @@ export function EstimateQuizModal({
   leelooEntryUrl,
 }: EstimateQuizContext & {
   buttonLabel?: string;
+  secondary?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const title = projectTitle
@@ -439,7 +441,9 @@ export function EstimateQuizModal({
           trackAnalyticsEvent("lead_quiz_start", eventParams);
           setIsOpen(true);
         }}
-        className="inline-flex w-full items-center justify-center rounded bg-[#F2994A] px-6 py-4 text-base font-semibold text-[#1B1D1F] transition hover:bg-[#de8232] sm:w-auto"
+        className={secondary
+          ? "inline-flex w-full items-center justify-center rounded-[10px] border border-white/30 px-5 py-4 text-base font-semibold text-white transition hover:bg-white/10 sm:w-auto"
+          : "inline-flex w-full items-center justify-center rounded bg-[#F2994A] px-6 py-4 text-base font-semibold text-[#1B1D1F] transition hover:bg-[#de8232] sm:w-auto"}
       >
         {buttonLabel}
       </button>

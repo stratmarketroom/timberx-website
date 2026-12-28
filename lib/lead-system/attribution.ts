@@ -32,12 +32,14 @@ export const trussEmailEntryUrl = base + tunnelForms[trussDirection].email;
 export const leelooSiteEntryUrl = base + tunnelForms.Інше.quiz;
 export const frameHomesLeelooSiteEntryUrl = base + tunnelForms[frameDirection].quiz;
 export const emailProjectLeelooEntryUrl = base + tunnelForms.Інше.email;
+export const builderDirectCtas = ["builders_hero", "builders_economics", "builders_estimate"] as const;
 export const generalDirectCtas = [
+  ...builderDirectCtas,
   "general_header", "general_mobile", "contacts_channels", "production_hero", "production_project",
 ] as const;
 export const generalEmailCtas = ["home_email", "footer_email", "contacts_email", "contacts_email_button"] as const;
 export function isGeneralHeaderPage(path: unknown) {
-  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty"]
+  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty", "/rishennia/dlya-budivelnykh-kompaniy"]
     .includes(path.replace(/\/$/, ""));
 }
 export const trussDirectCtas = ["truss_header", "truss_mobile"] as const;

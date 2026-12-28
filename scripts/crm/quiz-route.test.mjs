@@ -145,7 +145,8 @@ console.log("PASS frame header routes and model ownership");
 for(const sourceCta of [...attribution.generalDirectCtas,...attribution.generalEmailCtas]){
   const email=attribution.generalEmailCtas.includes(sourceCta);
   const links=[];
-  window.location.pathname=sourceCta.startsWith("contacts_")?"/contacts/":
+  window.location.pathname=sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":
+    sourceCta.startsWith("contacts_")?"/contacts/":
     sourceCta.startsWith("production_")?"/technologies/":sourceCta==="footer_email"?"/modulni-budynky/":"/";
   window.location.assign=url=>links.push(new URL(url));
   const {ProjectContact}=load("components/lead-system/project-contact.tsx",{
@@ -157,6 +158,9 @@ for(const sourceCta of [...attribution.generalDirectCtas,...attribution.generalE
   assert.equal(links[0].pathname,email?"/f5zldy":"/jto6ee");
   assert.equal(links[0].searchParams.get("utm_content"),(email?"txmail_":"txsite_")+ticket.slice(2));
   assert.equal(saved.p_details.sourceCta,sourceCta);
+  if (sourceCta.startsWith("builders_")) {
+    assert.equal((await post({...saved.p_details,sourcePage:"/contacts/",retryId:crypto.randomUUID()})).status,400);
+  }
   assert.equal(saved.p_details.utmContent,"ad 1");
   assert(!("hasConsent" in saved.p_details));
 }

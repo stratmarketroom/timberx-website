@@ -66,7 +66,10 @@ begin
       p_details->>'productInterest' is distinct from 'Інше'
       or coalesce(p_details->>'sourcePage','') !~ '^/($|[^/])'
       or coalesce(p_details->>'sourceCta','') not in ('general_header','general_mobile','contacts_channels',
-        'production_hero','production_project','home_email','footer_email','contacts_email','contacts_email_button')
+        'production_hero','production_project','home_email','footer_email','contacts_email','contacts_email_button',
+        'builders_hero','builders_economics','builders_estimate')
+      or (p_details->>'sourceCta' in ('builders_hero','builders_economics','builders_estimate')
+          and p_details->>'sourcePage' !~ '^/rishennia/dlya-budivelnykh-kompaniy/?$')
       or p_details ?| array['name','phone','email','scale','timeline','location','hasConsent']
     else p_details->'hasConsent' is distinct from 'true'::jsonb end) then
     raise exception 'Invalid quiz';

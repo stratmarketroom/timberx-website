@@ -94,6 +94,15 @@ export const seoPages: SeoPage[] = [
     priority: 2,
   },
   {
+    path: "/rishennia/dlya-budivelnykh-kompaniy/",
+    title: "Дерев’яні конструкції для будівельних компаній | TimberX",
+    description: "Виробництво покрівельних ферм, клеєного бруса та домокомплектів для забудовників і генпідрядників. Окремі об’єкти та серійне постачання в Україні та ЄС.",
+    section: "segment",
+    cluster: "Будівельні компанії",
+    status: "indexable",
+    priority: 2,
+  },
+  {
     path: "/modulni-budynky/dlya-gromad/",
     title: "Модульні будинки для громад",
     description:
