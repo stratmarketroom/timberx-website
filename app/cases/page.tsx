@@ -311,8 +311,7 @@ export default function CasesPage() {
             </div>
           </section>
 
-          <section className="relative mt-10 overflow-hidden rounded-[1.75rem] border border-[#f2994a]/16 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(37,40,43,0.98))] p-6 lg:mt-12 lg:p-8">
-            <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgba(242,153,74,0),rgba(242,153,74,0.45),rgba(242,153,74,0))]" />
+          <section id="trust" className="mt-12 scroll-mt-24 lg:mt-16">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#f2994a]">
               Чому TimberX довіряють
             </p>
@@ -320,22 +319,17 @@ export default function CasesPage() {
               Складні інженерні проєкти під контролем
             </h2>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <ul className="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-10">
               {trustItems.map((item) => (
-                <div
-                  key={item.title}
-                  className="relative overflow-hidden rounded border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(37,40,43,0.98))] p-5"
-                >
-                  <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgba(242,153,74,0),rgba(242,153,74,0.4),rgba(242,153,74,0))]" />
-                  <div className="relative flex h-12 w-12 items-center justify-center rounded-[16px] border border-[#F2994A]/42 bg-[linear-gradient(180deg,rgba(242,153,74,0.22),rgba(242,153,74,0.08))] text-[#F2994A] shadow-[0_18px_36px_rgba(242,153,74,0.12)]">
-                    <div className="absolute inset-[5px] rounded-[11px] border border-[#F2994A]/18" />
-                    <LineIcon name={item.icon} className="relative h-7 w-7" />
+                <li key={item.title} className="flex items-start gap-4">
+                  <LineIcon name={item.icon} className="size-11 shrink-0 text-[#F2994A] lg:size-12" />
+                  <div>
+                    <h3 className={`${headingClass} text-xl leading-tight text-white`}>{item.title}</h3>
+                    <p className={`${bodyClass} mt-2 text-sm leading-6 text-[#d0d0d0]`}>{item.value}</p>
                   </div>
-                  <p className={`${headingClass} mt-4 text-xl leading-tight text-white`}>{item.title}</p>
-                  <p className={`${bodyClass} mt-3 text-sm leading-7 text-[#d0d0d0]`}>{item.value}</p>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
 
           <StandardQuizCta id="cta" className="mt-10 lg:mt-12" />
