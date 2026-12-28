@@ -1,3 +1,4 @@
+import { audiences } from "@/lib/audiences";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -79,53 +80,6 @@ const cases = [
       "Геометрія з допуском 1–2 мм прискорила покрівельні роботи.",
       "Монтаж виконується мінімальною кількістю персоналу за принципом інженерного конструктора.",
     ],
-  },
-] as const;
-
-const directions = [
-  {
-    title: "Девелоперам та ЖК",
-    description:
-      "Масштабування серійної забудови, швидкісні кроквяні системи та ферми з металозубчатими пластинами.",
-    href: "/modulni-budynky/dlya-developeriv/",
-    icon: "community" as IconName,
-    imageSrc: "/images/audiences/audience-developers.jpg",
-    imageClassName: "object-[50%_50%]",
-    overlayClassName:
-      "bg-[linear-gradient(90deg,rgba(17,18,20,0.88)_0%,rgba(17,18,20,0.74)_28%,rgba(17,18,20,0.28)_62%,rgba(17,18,20,0.18)_100%)]",
-  },
-  {
-    title: "Генпідрядникам та Бізнесу",
-    description:
-      "Великопролітні конструкції для складів, ангарів та виробництв.",
-    href: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/",
-    icon: "blueprint" as IconName,
-    imageSrc: "/images/audiences/audience-general-contractors.jpg",
-    imageClassName: "object-[56%_42%]",
-    overlayClassName:
-      "bg-[linear-gradient(90deg,rgba(17,18,20,0.94)_0%,rgba(17,18,20,0.82)_34%,rgba(17,18,20,0.34)_66%,rgba(17,18,20,0.2)_100%)]",
-  },
-  {
-    title: "Забудовникам",
-    description:
-      "Прискорення темпів монтажу у 3 рази та робота мінімальною кількістю персоналу.",
-    href: "/modulni-budynky/dlya-zhk/",
-    icon: "projects" as IconName,
-    imageSrc: "/images/audiences/audience-builders.jpg",
-    imageClassName: "object-[56%_48%]",
-    overlayClassName:
-      "bg-[linear-gradient(90deg,rgba(17,18,20,0.9)_0%,rgba(17,18,20,0.78)_30%,rgba(17,18,20,0.36)_64%,rgba(17,18,20,0.24)_100%)]",
-  },
-  {
-    title: "Громадам (B2G)",
-    description:
-      "Ферми для відновлення та нових покрівель, модульні будинки й каркасні домокомплекти.",
-    href: "/modulni-budynky/dlya-gromad/",
-    icon: "developers" as IconName,
-    imageSrc: "/images/audiences/audience-communities.jpg",
-    imageClassName: "object-[52%_52%]",
-    overlayClassName:
-      "bg-[linear-gradient(90deg,rgba(17,18,20,0.9)_0%,rgba(17,18,20,0.76)_28%,rgba(17,18,20,0.3)_62%,rgba(17,18,20,0.18)_100%)]",
   },
 ] as const;
 
@@ -302,17 +256,16 @@ export default function CasesPage() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#f2994a]">Напрямки проєктів</p>
                 <h2 className={`${headingClass} mt-3 text-3xl leading-tight text-white sm:text-4xl`}>
-                  Оберіть напрямок проєктів
+                  Рішення для замовників
                 </h2>
               </div>
               <p className={`${bodyClass} max-w-2xl text-base leading-8 text-[#d0d0d0] lg:justify-self-end`}>
-                Показуємо практичні реалізації для різних типів замовників: від девелоперів і бізнесу
-                до громадських B2G-проєктів.
+                Оберіть свій напрям, щоб переглянути варіанти комплектації, строки виготовлення та умови співпраці.
               </p>
             </div>
 
             <div className="grid gap-6 md:grid-cols-2">
-              {directions.map((item) => (
+              {audiences.map((item) => (
               <Link
                 key={item.title}
                 href={item.href}
@@ -322,7 +275,7 @@ export default function CasesPage() {
                     <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgba(242,153,74,0),rgba(242,153,74,0.5),rgba(242,153,74,0))]" />
                     <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(242,153,74,0.12),transparent_34%)] opacity-60 transition duration-200 hover:opacity-100 group-focus-visible:opacity-100 active:opacity-100" />
                     <div className="relative flex h-full flex-col">
-                    <div className="relative aspect-[4/4.75] overflow-hidden sm:aspect-[4/3.8] md:aspect-[4/4.1] lg:aspect-[16/8.5]">
+                    <div className="relative flex flex-1 overflow-hidden">
                         <Image
                           src={item.imageSrc}
                           alt={item.title}
@@ -336,8 +289,8 @@ export default function CasesPage() {
                         <div className="absolute inset-[6px] rounded-[13px] border border-[#F2994A]/20" />
                         <LineIcon name={item.icon} className="relative h-10 w-10" />
                       </div>
-                        <div className="absolute inset-0 flex flex-col px-6 pb-6 pt-28 sm:pb-7 sm:pt-28 md:pb-7 md:pt-32 lg:pb-6 lg:pt-28">
-                          <h3 className={`${headingClass} mt-2 max-w-[16rem] text-[1.7rem] leading-[1.04] text-white transition group-hover:text-[#F2994A] group-focus-visible:text-[#F2994A] group-active:text-[#F2994A] sm:text-[1.82rem] md:mt-3 md:text-[1.55rem] lg:mt-2 lg:text-[2rem]`}>
+                        <div className="relative flex w-full flex-col gap-5 px-6 pb-6 pt-28">
+                          <h3 className={`${headingClass} mt-2 text-[1.7rem] break-words leading-[1.04] text-white transition group-hover:text-[#F2994A] group-focus-visible:text-[#F2994A] group-active:text-[#F2994A] sm:text-[1.82rem] md:mt-3 md:text-[1.55rem] lg:mt-2 lg:text-[2rem]`}>
                             {item.title}
                           </h3>
                         <div className="mt-auto space-y-3">

@@ -12,7 +12,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StructuredData } from "@/components/structured-data";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { buildBreadcrumbSchema, buildProductSchema } from "@/lib/schema";
-import { getSeoRobots } from "@/lib/seo-pages";
+import { pageMetadata } from "@/lib/page-metadata";
 import { findTypicalProject, modularTypicalProjects } from "@/lib/typical-projects";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
@@ -51,14 +51,12 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
     return {};
   }
 
-  return {
+  return pageMetadata({
     title: `${project.title} | Типовий проєкт TimberX`,
     description: project.summary,
-    alternates: {
-      canonical: `/modulni-budynky/proekty/${project.slug}/`,
-    },
-    robots: getSeoRobots(`/modulni-budynky/proekty/${project.slug}/`),
-  };
+    path: `/modulni-budynky/proekty/${project.slug}/`,
+    image: project.heroImage,
+  });
 }
 
 export default async function TypicalProjectPage({ params }: RouteProps) {

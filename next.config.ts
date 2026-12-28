@@ -43,10 +43,23 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return utmRedirects.map((redirect) => ({
+    const legacyAudiences = [
+      "/modulni-budynky/dlya-developeriv/",
+      "/modulni-budynky/dlya-zhk/",
+      "/kleyeni-konstruktsii/dlya-genpidriadnykiv/",
+    ];
+    const campaigns = utmRedirects.map((redirect) => ({
       ...redirect,
       permanent: false,
     }));
+    return [
+      ...legacyAudiences.map((source) => ({
+        source,
+        destination: "/rishennia/dlya-budivelnykh-kompaniy/",
+        permanent: true,
+      })),
+      ...campaigns,
+    ];
   },
   async rewrites() {
     return [{ source: "/d/:token", destination: "/documents/:token" }];

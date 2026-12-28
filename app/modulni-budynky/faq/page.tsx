@@ -5,7 +5,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StandardQuizCta } from "@/components/standard-quiz-cta";
 import { StructuredData } from "@/components/structured-data";
 import { buildBreadcrumbSchema, buildFaqSchema } from "@/lib/schema";
-import { getSeoRobots } from "@/lib/seo-pages";
+import { pageMetadata } from "@/lib/page-metadata";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
@@ -114,15 +114,13 @@ const faqSchemaItems = faqItems.map((item) => ({
       : "TimberX пропонує готові типові проєкти для амбулаторій, центрів надання послуг та житла. Детальніше про рішення для громад можна переглянути на відповідній сторінці.",
 }));
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "FAQ про модульні будинки | TimberX",
   description:
     "Часті запитання про модульні будинки TimberX: строки, вартість, комплектація, гарантії, робота з девелоперами та громадами.",
-  alternates: {
-    canonical: "/modulni-budynky/faq/",
-  },
-  robots: getSeoRobots("/modulni-budynky/faq/"),
-};
+  path: "/modulni-budynky/faq/",
+  image: "/images/projects/modular-homes-community/modular-home-interior-living.jpg",
+});
 
 export default function ModularHomesFaqPage() {
   return (

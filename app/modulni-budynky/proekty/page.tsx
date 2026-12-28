@@ -10,7 +10,7 @@ import {
   buildCollectionPageSchema,
   buildItemListSchema,
 } from "@/lib/schema";
-import { getSeoRobots } from "@/lib/seo-pages";
+import { pageMetadata } from "@/lib/page-metadata";
 import { modularTypicalProjects } from "@/lib/typical-projects";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
@@ -27,15 +27,14 @@ const scenarios = [
   "орендний бізнес",
 ];
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Типові проєкти модульних будинків TimberX",
   description:
     "Каталог типових модульних проєктів TimberX: 25\u00a0м², 35\u00a0м², 70+\u00a0м², готельний модуль, блок охорони. Візуалізації, план-схеми, сценарії застосування та прорахунок.",
-  alternates: {
-    canonical: "/modulni-budynky/proekty/",
-  },
-  robots: getSeoRobots("/modulni-budynky/proekty/"),
-};
+  path: "/modulni-budynky/proekty/",
+  image: "/images/projects/modular-homes-community/modular-home-front-porch.jpg",
+  shareDescription: "Проєкти Skaut 25, Skaut 35, Skaut 50, Scandi 80 та Мініготель. Перегляньте планування й комплектацію та замовте розрахунок вартості.",
+});
 
 export default function ModularProjectsCatalogPage() {
   const schemaProjects = modularTypicalProjects

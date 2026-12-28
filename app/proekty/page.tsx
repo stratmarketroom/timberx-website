@@ -10,7 +10,7 @@ import {
   buildCollectionPageSchema,
   buildItemListSchema,
 } from "@/lib/schema";
-import { getSeoRobots } from "@/lib/seo-pages";
+import { pageMetadata } from "@/lib/page-metadata";
 import { getTypicalProjectHref, typicalProjects } from "@/lib/typical-projects";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
@@ -29,15 +29,13 @@ const categories = [
   { label: "громадські об'єкти", href: "#modular-projects", isAvailable: true },
 ];
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Типові проєкти TimberX | Каталог будинків і модулів",
   description:
     "Загальний каталог типових проєктів TimberX: модульні та каркасні будинки, готельні й сервісні формати для B2B та B2G задач.",
-  alternates: {
-    canonical: "/proekty/",
-  },
-  robots: getSeoRobots("/proekty/"),
-};
+  path: "/proekty/",
+  image: "/images/projects/panel-93/image13.jpeg",
+});
 
 export default function ProjectsCatalogPage() {
   const visibleProjects = typicalProjects.filter(

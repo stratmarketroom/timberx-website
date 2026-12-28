@@ -81,7 +81,7 @@ export const derevyaniFermyMzpPage: ProductPageData = {
   ],
   relatedLinks: [
     { label: "Застосування ферм", href: "/derevyani-fermy-mzp/#applications" },
-    { label: "Для генпідрядників", href: "/kleyeni-konstruktsii/dlya-genpidriadnykiv/" },
+    { label: "Для генпідрядників", href: "/rishennia/dlya-budivelnykh-kompaniy/" },
     { label: "Питання про ферми", href: "/derevyani-fermy-mzp/#faq" },
   ],
   applications: [

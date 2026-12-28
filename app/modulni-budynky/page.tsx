@@ -8,7 +8,7 @@ import {
   buildFaqSchema,
   buildServiceSchema,
 } from "@/lib/schema";
-import { getSeoRobots } from "@/lib/seo-pages";
+import { pageMetadata } from "@/lib/page-metadata";
 
 const modulniBudynkyPage: ProductPageData = {
   slug: "modulni-budynky",
@@ -90,8 +90,7 @@ const modulniBudynkyPage: ProductPageData = {
     },
   ],
   relatedLinks: [
-    { label: "Для девелоперів", href: "/modulni-budynky/dlya-developeriv/" },
-    { label: "Для забудовників ЖК", href: "/modulni-budynky/dlya-zhk/" },
+    { label: "Для забудовників і девелоперів", href: "/rishennia/dlya-budivelnykh-kompaniy/" },
     { label: "Для громад", href: "/modulni-budynky/dlya-gromad/" },
     { label: "FAQ про модульні будинки", href: "/modulni-budynky/faq/" },
   ],
@@ -299,14 +298,12 @@ const modulniBudynkyPage: ProductPageData = {
   },
 };
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: modulniBudynkyPage.title,
   description: modulniBudynkyPage.description,
-  alternates: {
-    canonical: "/modulni-budynky/",
-  },
-  robots: getSeoRobots("/modulni-budynky/"),
-};
+  path: "/modulni-budynky/",
+  image: modulniBudynkyPage.hero.imageSrc,
+});
 
 export default function ModularHomesPage() {
   return (

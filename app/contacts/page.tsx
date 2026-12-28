@@ -6,7 +6,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { SocialLinks } from "@/components/social-links";
 import { StructuredData } from "@/components/structured-data";
 import { buildBreadcrumbSchema, buildWebPageSchema } from "@/lib/schema";
-import { getSeoRobots } from "@/lib/seo-pages";
+import { pageMetadata } from "@/lib/page-metadata";
 import { ProjectContact } from "@/components/lead-system/project-contact";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
@@ -49,7 +49,7 @@ const workSchedule = [
   { label: "Неділя", value: "вихідний" },
 ] as const;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Контакти TimberX | Виробництво дерев'яних ферм Житомир, Біла Церква",
   description:
     "Контактна інформація компанії TimberX. Офіс у Житомирі, виробництво кроквяних систем у Білій Церкві. Телефонуйте +380674121310 для прорахунку вашого проєкту.",
@@ -60,11 +60,10 @@ export const metadata: Metadata = {
     "замовити розрахунок даху ЖК",
     "Біла Церква деревообробка",
   ],
-  alternates: {
-    canonical: "/contacts/",
-  },
-  robots: getSeoRobots("/contacts/"),
-};
+  path: "/contacts/",
+  image: "/images/production/timberx-workshop.jpg",
+  shareDescription: "Офіс TimberX у Житомирі та виробництво в Білій Церкві. Звертайтеся щодо покрівельних ферм, клеєного бруса, модульних будинків і каркасних домокомплектів.",
+});
 
 export default function ContactsPage() {
   return (

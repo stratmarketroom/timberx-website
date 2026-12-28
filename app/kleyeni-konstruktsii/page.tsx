@@ -7,18 +7,18 @@ import { LineIcon } from "@/components/home-visuals";
 import type { IconName } from "@/components/home-visuals";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StandardQuizCta } from "@/components/standard-quiz-cta";
-import { getSeoRobots } from "@/lib/seo-pages";
+import { pageMetadata } from "@/lib/page-metadata";
 
 const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Клеєний брус, балки та гнутоклеєні конструкції від виробника | TimberX",
   description:
     "Виробництво клеєного бруса від 39 000 грн/м³. Балки, колони, гнутоклеєні конструкції, домокомплекти, ЧПУ-обробка та виробничий субпідряд TimberX.",
-  alternates: { canonical: "/kleyeni-konstruktsii/" },
-  robots: getSeoRobots("/kleyeni-konstruktsii/"),
-};
+  path: "/kleyeni-konstruktsii/",
+  image: "/images/glulam/glulam-hero-architecture.jpg",
+});
 
 const heroMetrics: Array<{ icon: IconName; value: string; label: string }> = [
   { icon: "factory", value: "до 200 м³ / місяць", label: "виробнича потужність" },
