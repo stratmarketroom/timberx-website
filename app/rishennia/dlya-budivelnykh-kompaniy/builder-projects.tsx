@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 
-const projects = [
+const allProjects = [
   {
     label: "Покрівля ЖК",
     title: "Покрівельні ферми для житлового комплексу",
@@ -38,7 +38,8 @@ const projects = [
   },
 ];
 
-export function BuilderProjects() {
+export function BuilderProjects({ trussesOnly = false }: { trussesOnly?: boolean }) {
+  const projects = trussesOnly ? allProjects.slice(0, 2) : allProjects;
   const [selected, setSelected] = useState(0);
   const [photo, setPhoto] = useState(0);
   const project = projects[selected];
@@ -47,7 +48,7 @@ export function BuilderProjects() {
 
   return (
     <>
-      <div role="group" aria-label="Оберіть проєкт" className="my-5 grid grid-cols-2 gap-2 sm:my-8 sm:grid-cols-4">
+      <div role="group" aria-label="Оберіть проєкт" className={`my-5 grid grid-cols-2 gap-2 sm:my-8 ${trussesOnly ? "" : "sm:grid-cols-4"}`}>
         {projects.map(({ label }, index) => (
           <button
             key={label}

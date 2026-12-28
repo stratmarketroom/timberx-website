@@ -20,6 +20,8 @@ function generalAllowed(page: unknown, cta: unknown) {
     case "footer_email": return path !== "" && !path.startsWith("/admin") && !path.startsWith("/monomodul");
     case "factory_hero": case "factory_materials": case "factory_economics": case "factory_estimate":
       return path === "/rishennia/dlya-zavodiv-ta-vyrobnytstv";
+    case "crew_hero": case "crew_kit": case "crew_economics": case "crew_estimate":
+      return path === "/rishennia/dlya-bryhad";
     case "builders_hero": case "builders_economics": case "builders_estimate":
       return path === "/rishennia/dlya-budivelnykh-kompaniy";
     case "production_hero": case "production_project": return path === "/technologies";

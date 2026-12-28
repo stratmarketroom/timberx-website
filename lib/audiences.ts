@@ -38,8 +38,8 @@ export const audiences: Array<{
     title: "Будівельні та покрівельні бригади",
     description:
       "Марковані комплекти, підготовлені до швидкого та передбачуваного складання на об’єкті.",
-    facts: ["Модель і розрахунок", "Схеми та маркування", "Ферми за 7–14 днів"],
-    href: "/derevyani-fermy-mzp/",
+    facts: ["Модель і розрахунок", "Схеми та маркування", "Ферми за 7–14 робочих днів"],
+    href: "/rishennia/dlya-bryhad/",
     icon: "contractor",
     imageSrc: "/images/audiences/audience-builders.jpg",
     imageClassName: "object-[56%_48%]",

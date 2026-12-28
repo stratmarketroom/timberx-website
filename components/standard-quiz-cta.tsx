@@ -5,12 +5,13 @@ import { EstimateQuizModal } from "./lead-system/estimate-quiz";
 type StandardQuizCtaProps = {
   copy?: { title: string; description: string; pointsTitle?: string; points: string[]; button: string };
   primaryAction?: ReactNode;
+  preview?: ReactNode;
   sourceCta?: string;
   id?: string;
   className?: string;
 };
 
-export function StandardQuizCta({ id = "cta", className = "", copy, primaryAction, sourceCta = "standard_cta_send_data" }: StandardQuizCtaProps) {
+export function StandardQuizCta({ id = "cta", className = "", copy, primaryAction, preview, sourceCta = "standard_cta_send_data" }: StandardQuizCtaProps) {
   const actions = (
     <div className={primaryAction ? "mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap" : "mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap"}>
       {primaryAction}
@@ -65,22 +66,24 @@ export function StandardQuizCta({ id = "cta", className = "", copy, primaryActio
             {!primaryAction && actions}
           </div>
 
-          <div className={`relative mx-auto w-full max-w-[34rem] lg:justify-self-end ${primaryAction ? "hidden sm:block" : ""}`}>
-            <div className="absolute inset-0 rounded-[28px] bg-[radial-gradient(circle,rgba(242,153,74,0.14)_0%,rgba(242,153,74,0.06)_28%,transparent_68%)] blur-[24px]" />
-            <div className="relative overflow-hidden rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02))] p-3 shadow-[0_32px_80px_rgba(0,0,0,0.28)]">
-              <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgba(242,153,74,0),rgba(242,153,74,0.46),rgba(242,153,74,0))]" />
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(242,153,74,0.1),transparent_28%)]" />
-              <div className="relative aspect-[4/5] overflow-hidden rounded-[18px] bg-[#ECE6DA]">
-                <Image
-                  src="/images/cta/timberx-estimate-preview.png"
-                  alt="Приклад попереднього прорахунку TimberX для девелоперського або модульного проєкту"
-                  fill
-                  className="object-cover"
-                  sizes="(min-width: 1024px) 420px, 100vw"
-                />
+          {preview ?? (
+            <div className={`relative mx-auto w-full max-w-[34rem] lg:justify-self-end ${primaryAction ? "hidden sm:block" : ""}`}>
+              <div className="absolute inset-0 rounded-[28px] bg-[radial-gradient(circle,rgba(242,153,74,0.14)_0%,rgba(242,153,74,0.06)_28%,transparent_68%)] blur-[24px]" />
+              <div className="relative overflow-hidden rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02))] p-3 shadow-[0_32px_80px_rgba(0,0,0,0.28)]">
+                <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgba(242,153,74,0),rgba(242,153,74,0.46),rgba(242,153,74,0))]" />
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(242,153,74,0.1),transparent_28%)]" />
+                <div className="relative aspect-[4/5] overflow-hidden rounded-[18px] bg-[#ECE6DA]">
+                  <Image
+                    src="/images/cta/timberx-estimate-preview.png"
+                    alt="Приклад попереднього прорахунку TimberX для девелоперського або модульного проєкту"
+                    fill
+                    className="object-cover"
+                    sizes="(min-width: 1024px) 420px, 100vw"
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </section>

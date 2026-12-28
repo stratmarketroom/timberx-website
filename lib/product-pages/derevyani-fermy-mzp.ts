@@ -93,6 +93,7 @@ export const derevyaniFermyMzpPage: ProductPageData = {
     },
     {
       title: "Котеджні містечка",
+      link: { href: "/rishennia/dlya-bryhad/", label: "Комплекти для монтажних бригад" },
       description:
         "Серійне виробництво комплектів дахів для прискорення темпів забудови та повторюваності рішень.",
     },

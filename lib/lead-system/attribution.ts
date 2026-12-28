@@ -34,14 +34,16 @@ export const frameHomesLeelooSiteEntryUrl = base + tunnelForms[frameDirection].q
 export const emailProjectLeelooEntryUrl = base + tunnelForms.Інше.email;
 export const builderDirectCtas = ["builders_hero", "builders_economics", "builders_estimate"] as const;
 export const factoryDirectCtas = ["factory_hero", "factory_materials", "factory_economics", "factory_estimate"] as const;
+export const crewDirectCtas = ["crew_hero", "crew_kit", "crew_economics", "crew_estimate"] as const;
 export const generalDirectCtas = [
+  ...crewDirectCtas,
   ...builderDirectCtas,
   ...factoryDirectCtas,
   "general_header", "general_mobile", "contacts_channels", "production_hero", "production_project",
 ] as const;
 export const generalEmailCtas = ["home_email", "footer_email", "contacts_email", "contacts_email_button"] as const;
 export function isGeneralHeaderPage(path: unknown) {
-  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty", "/rishennia/dlya-budivelnykh-kompaniy", "/rishennia/dlya-zavodiv-ta-vyrobnytstv"]
+  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty", "/rishennia/dlya-budivelnykh-kompaniy", "/rishennia/dlya-zavodiv-ta-vyrobnytstv", "/rishennia/dlya-bryhad"]
     .includes(path.replace(/\/$/, ""));
 }
 export const trussDirectCtas = ["truss_header", "truss_mobile"] as const;

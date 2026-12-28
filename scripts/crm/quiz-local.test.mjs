@@ -19,9 +19,9 @@ async function deliver(body, expected=200, key=secret) {
   assert.equal(response.status,expected);
   return (await response.json()).results?.[0];
 }
-async function prepare(account, sourceCta, location="Київ") {
+async function prepare(account, sourceCta, location="Київ", sourcePage="/derevyani-fermy-mzp/", quizCta="local_test") {
   const details = {...ad, retryId:randomUUID(), hasConsent:true, productInterest:attribution.trussDirection,
-    sourcePage:"/derevyani-fermy-mzp/", ...(sourceCta ? {kind:"truss_direct",sourceCta} : {sourceCta:"local_test",location})};
+    sourcePage, ...(sourceCta ? {kind:"truss_direct",sourceCta} : {sourceCta:quizCta,location})};
   const response = await POST(request("api/leads/prepare",details));
   assert.equal(response.status,200);
   const {ticket} = await response.json();
@@ -307,7 +307,7 @@ try {
   }
   console.log("PASS distinct frame leads for 77 and 93, canonical model names and quantity");
   async function generalContact(account,sourceCta,quiz=false){
-    const details={...ad,sourcePage:sourceCta.startsWith("factory_")?"/rishennia/dlya-zavodiv-ta-vyrobnytstv/":sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":quiz?"/":"/contacts/",sourceCta,retryId:randomUUID(),
+    const details={...ad,sourcePage:sourceCta.startsWith("crew_")?"/rishennia/dlya-bryhad/":sourceCta.startsWith("factory_")?"/rishennia/dlya-zavodiv-ta-vyrobnytstv/":sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":quiz?"/":"/contacts/",sourceCta,retryId:randomUUID(),
       productInterest:"Інше",...(quiz?{hasConsent:true,location:"Київ"}:{kind:"general_direct"})};
     const emailOnly=attribution.generalEmailCtas.includes(sourceCta);
     const before=(await stats()).leads;
@@ -359,12 +359,18 @@ try {
     assert.equal(row.source_page,"/rishennia/dlya-zavodiv-ta-vyrobnytstv/");
     assert.equal(row.lead_id,start.lead_id);
   }
+  const crewSources=[...attribution.crewDirectCtas,"crew_quiz"];
+  for (const cta of crewSources) {
+    const row=await generalContact("em",cta,cta==="crew_quiz");
+    assert.equal(row.source_page,"/rishennia/dlya-bryhad/");
+    assert.equal(row.lead_id,start.lead_id);
+  }
   const anotherQuiz=await generalContact("em","standard_cta_send_data",true);
   assert.equal(anotherQuiz.lead_id,start.lead_id);
   const separate=await route(anotherQuiz.id,"new");
   assert.equal((await one("select location from leads where public_id=$1",[separate.code])).location,"Київ");
   assert.equal((await generalContact("tg","general_header")).metadata.routing,"pending");
-  assert.equal((await one("select count(*)::int n from lead_events where event_type='general_contact_confirmed'")).n,5+builderSources.length+factorySources.length);
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='general_contact_confirmed'")).n,5+builderSources.length+factorySources.length+crewSources.length);
   console.log("PASS general quiz, direct Email, form isolation, retries, product assignment, archive and split");
   // Same returning person, new SUBSCRIBE tickets. No real API or credentials.
   await db.exec("update leads set archived_at=now()");
@@ -408,6 +414,16 @@ try {
   await route(changed.id,"new");
   assert.equal((await modular("tg","modular_mobile",{sourcePage:skaut25.sourcePage})).metadata.routing,"pending");
   console.log("PASS six LGT repeat routes, Skaut 25 vs Scandi 80, missing model, same model and location review");
+  const crewPage = "/rishennia/dlya-bryhad/";
+  const crewQuizEvent = await prepare("em", undefined, "Київ", crewPage, "crew_quiz");
+  const crewResult = await deliver(crewQuizEvent);
+  const crewRow = await eventFor("crew_quiz");
+  assert.equal(crewRow.source_page, crewPage);
+  assert.equal(crewRow.client_id, first.clientId);
+  assert.equal(crewRow.lead_id, crewResult.leadId);
+  assert.equal(crewRow.utm_content, ad.utmContent);
+  assert.equal((await deliver(crewQuizEvent)).duplicate, true);
+  console.log("PASS crew truss quiz source, attribution, client and duplicate suppression");
 } finally {
   await db.close();
 }

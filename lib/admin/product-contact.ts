@@ -5,6 +5,11 @@ export function contactTitleByCta(cta: unknown) {
     case "factory_economics": return "Надіслати креслення · заводи, строки й бюджет";
     case "factory_estimate": return "Надіслати креслення · заводи, розрахунок";
     case "factory_quiz": return "Анкета · заводи та виробництва";
+    case "crew_hero": return "Надіслати проєкт · бригади, перший екран";
+    case "crew_kit": return "Надіслати проєкт · бригади, комплектація";
+    case "crew_economics": return "Надіслати проєкт · бригади, строки";
+    case "crew_estimate": return "Надіслати проєкт · бригади, розрахунок";
+    case "crew_quiz": return "Анкета · бригади";
     case "builders_hero": return "Надіслати проєкт · будівельні компанії, перший екран";
     case "builders_economics": return "Надіслати проєкт · будівельні компанії, строки й бюджет";
     case "builders_estimate": return "Надіслати проєкт · будівельні компанії, розрахунок";
