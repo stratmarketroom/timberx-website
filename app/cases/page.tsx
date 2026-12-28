@@ -119,7 +119,7 @@ const directions = [
   {
     title: "Громадам (B2G)",
     description:
-      "Соціальні об’єкти, амбулаторії та модульне житло з гарантованою ціною.",
+      "Ферми для відновлення та нових покрівель, модульні будинки й каркасні домокомплекти.",
     href: "/modulni-budynky/dlya-gromad/",
     icon: "developers" as IconName,
     imageSrc: "/images/audiences/audience-communities.jpg",

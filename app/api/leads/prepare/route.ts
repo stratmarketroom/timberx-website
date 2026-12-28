@@ -22,6 +22,8 @@ function generalAllowed(page: unknown, cta: unknown) {
       return path === "/rishennia/dlya-zavodiv-ta-vyrobnytstv";
     case "crew_hero": case "crew_kit": case "crew_economics": case "crew_estimate":
       return path === "/rishennia/dlya-bryhad";
+    case "community_hero": case "community_kit": case "community_economics": case "community_estimate":
+      return path === "/modulni-budynky/dlya-gromad";
     case "builders_hero": case "builders_economics": case "builders_estimate":
       return path === "/rishennia/dlya-budivelnykh-kompaniy";
     case "production_hero": case "production_project": return path === "/technologies";

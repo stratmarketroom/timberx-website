@@ -35,15 +35,17 @@ export const emailProjectLeelooEntryUrl = base + tunnelForms.Інше.email;
 export const builderDirectCtas = ["builders_hero", "builders_economics", "builders_estimate"] as const;
 export const factoryDirectCtas = ["factory_hero", "factory_materials", "factory_economics", "factory_estimate"] as const;
 export const crewDirectCtas = ["crew_hero", "crew_kit", "crew_economics", "crew_estimate"] as const;
+export const communityDirectCtas = ["community_hero", "community_kit", "community_economics", "community_estimate"] as const;
 export const generalDirectCtas = [
   ...crewDirectCtas,
+  ...communityDirectCtas,
   ...builderDirectCtas,
   ...factoryDirectCtas,
   "general_header", "general_mobile", "contacts_channels", "production_hero", "production_project",
 ] as const;
 export const generalEmailCtas = ["home_email", "footer_email", "contacts_email", "contacts_email_button"] as const;
 export function isGeneralHeaderPage(path: unknown) {
-  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty", "/rishennia/dlya-budivelnykh-kompaniy", "/rishennia/dlya-zavodiv-ta-vyrobnytstv", "/rishennia/dlya-bryhad"]
+  return typeof path === "string" && ["", "/contacts", "/cases", "/technologies", "/proekty", "/rishennia/dlya-budivelnykh-kompaniy", "/rishennia/dlya-zavodiv-ta-vyrobnytstv", "/rishennia/dlya-bryhad", "/modulni-budynky/dlya-gromad"]
     .includes(path.replace(/\/$/, ""));
 }
 export const trussDirectCtas = ["truss_header", "truss_mobile"] as const;
@@ -53,7 +55,7 @@ export function isTrussPage(path: unknown) {
 export const modularEntryUrl = base + tunnelForms[modularDirection].quiz;
 export const modularDirectCtas = ["modular_header", "modular_mobile"] as const;
 export function isModularPage(path: unknown) {
-  return typeof path === "string" && /^\/modulni-budynky(?:\/(?:dlya-developeriv|dlya-gromad|dlya-zhk|faq|proekty(?:\/[a-z0-9-]+)?))?\/?$/.test(path);
+  return typeof path === "string" && /^\/modulni-budynky(?:\/(?:dlya-developeriv|dlya-zhk|faq|proekty(?:\/[a-z0-9-]+)?))?\/?$/.test(path);
 }
 export const glulamEntryUrl = base + tunnelForms[glulamDirection].quiz;
 export const glulamDirectCtas = ["glulam_hero","glulam_production","glulam_header","glulam_mobile"] as const;

@@ -110,6 +110,7 @@ export const derevyaniFermyMzpPage: ProductPageData = {
     },
     {
       title: "Громади та відбудова",
+      link: { href: "/modulni-budynky/dlya-gromad/", label: "Рішення для громад" },
       description:
         "Готові комплекти ферм для нових об'єктів і відновлення пошкоджених покрівель шкіл, амбулаторій, адміністративних та житлових будівель.",
     },

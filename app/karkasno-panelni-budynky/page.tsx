@@ -91,6 +91,7 @@ export default function FramePanelHomesPage() {
                   <h3 className="text-lg font-bold leading-tight sm:text-xl">{name}</h3>
                 </div>
                 <p className="leading-6 text-white/80">{text}</p>
+                {icons[index] === "community" && <Link className={link + " mt-4"} href="/modulni-budynky/dlya-gromad/">Рішення для громад →</Link>}
                 {icons[index] === "community" && <ProjectContact className={link + " mt-4"} sourceCta="frame_community">Надіслати завдання для громади →</ProjectContact>}
               </article>
             ))}

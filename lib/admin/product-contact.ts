@@ -10,6 +10,11 @@ export function contactTitleByCta(cta: unknown) {
     case "crew_economics": return "Надіслати проєкт · бригади, строки";
     case "crew_estimate": return "Надіслати проєкт · бригади, розрахунок";
     case "crew_quiz": return "Анкета · бригади";
+    case "community_hero": return "Надіслати запит · громади, перший екран";
+    case "community_kit": return "Надіслати запит · громади, комплектація";
+    case "community_economics": return "Надіслати запит · громади, строки";
+    case "community_estimate": return "Надіслати запит · громади, розрахунок";
+    case "community_quiz": return "Анкета · громади";
     case "builders_hero": return "Надіслати проєкт · будівельні компанії, перший екран";
     case "builders_economics": return "Надіслати проєкт · будівельні компанії, строки й бюджет";
     case "builders_estimate": return "Надіслати проєкт · будівельні компанії, розрахунок";

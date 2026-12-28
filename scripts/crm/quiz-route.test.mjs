@@ -119,6 +119,7 @@ for (const project of models) {
 }
 assert.equal(attribution.isModularPage("/proekty/panelno-modulnyi-budynok-93m/"),false);
 assert.equal(attribution.isModularPage("/monomodul/"),false);
+assert.equal(attribution.isModularPage("/modulni-budynky/dlya-gromad/"),false);
 assert.equal((await post({kind:"modular_direct",sourceCta:"modular_mobile",sourcePage:"/monomodul/",
   productInterest:attribution.modularDirection})).status,400);
 console.log("PASS six modular catalog models and excluded pages");
@@ -145,7 +146,7 @@ console.log("PASS frame header routes and model ownership");
 for(const sourceCta of [...attribution.generalDirectCtas,...attribution.generalEmailCtas]){
   const email=attribution.generalEmailCtas.includes(sourceCta);
   const links=[];
-  window.location.pathname=sourceCta.startsWith("crew_")?"/rishennia/dlya-bryhad/":sourceCta.startsWith("factory_")?"/rishennia/dlya-zavodiv-ta-vyrobnytstv/":sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":
+  window.location.pathname=sourceCta.startsWith("community_")?"/modulni-budynky/dlya-gromad/":sourceCta.startsWith("crew_")?"/rishennia/dlya-bryhad/":sourceCta.startsWith("factory_")?"/rishennia/dlya-zavodiv-ta-vyrobnytstv/":sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":
     sourceCta.startsWith("contacts_")?"/contacts/":
     sourceCta.startsWith("production_")?"/technologies/":sourceCta==="footer_email"?"/modulni-budynky/":"/";
   window.location.assign=url=>links.push(new URL(url));
@@ -158,7 +159,7 @@ for(const sourceCta of [...attribution.generalDirectCtas,...attribution.generalE
   assert.equal(links[0].pathname,email?"/f5zldy":"/jto6ee");
   assert.equal(links[0].searchParams.get("utm_content"),(email?"txmail_":"txsite_")+ticket.slice(2));
   assert.equal(saved.p_details.sourceCta,sourceCta);
-  if (sourceCta.startsWith("crew_") || sourceCta.startsWith("builders_") || sourceCta.startsWith("factory_")) {
+  if (sourceCta.startsWith("community_") || sourceCta.startsWith("crew_") || sourceCta.startsWith("builders_") || sourceCta.startsWith("factory_")) {
     assert.equal((await post({...saved.p_details,sourcePage:"/contacts/",retryId:crypto.randomUUID()})).status,400);
   }
   assert.equal(saved.p_details.utmContent,"ad 1");
@@ -202,7 +203,7 @@ for (const [layout,sourceCta,path] of [["compact","truss_header",trussPage],["mo
   assert(!("phone" in saved.p_details));
   assert.deepEqual(analytics.pop(),["truss_contact_click",sourceCta]);
 }
-for (const [path,form] of [["/","jto6ee"],["/rishennia/dlya-bryhad/","jto6ee"],["/modulni-budynky/proekty/skaut-50/","vy1vvo"],
+for (const [path,form] of [["/","jto6ee"],["/rishennia/dlya-bryhad/","jto6ee"],["/modulni-budynky/dlya-gromad/","jto6ee"],["/modulni-budynky/proekty/skaut-50/","vy1vvo"],
   ["/proekty/panelno-modulnyi-budynok-93m/","ag6c2b"],["/kleyeni-konstruktsii/","otxyt4"],[trussPage,"893ihl"]]) {
   window.location.pathname=path;
   for (const layout of ["compact","mobile"]) {
@@ -220,7 +221,7 @@ for (const [path,form] of [["/","jto6ee"],["/rishennia/dlya-bryhad/","jto6ee"],[
     }
   }
 }
-console.log("PASS Telegram and Email share a single request on all six tested header routes, Viber stays direct");
+console.log("PASS Telegram and Email share a single request on all seven tested header routes, Viber stays direct");
 const trussDirect={kind:"truss_direct",sourceCta:"truss_header",sourcePage:trussPage,hasConsent:undefined};
 for (const invalid of [{sourcePage:"/"},{sourceCta:"frame_mobile"},{productInterest:"Інше"},{kind:undefined,hasConsent:true}]) {
   assert.equal((await post({...trussDirect,...invalid})).status,400);
@@ -240,7 +241,7 @@ function elements(node) {
   if(!node?.props) return [];
   return [node,...elements(node.props.children)];
 }
-for(const path of ["/","/cases/","/rishennia/dlya-bryhad/"]) {
+for(const path of ["/","/cases/","/rishennia/dlya-bryhad/","/modulni-budynky/dlya-gromad/"]) {
   window.location.pathname=path;
   for(const productInterest of [undefined,...modules.get("@/lib/product-catalog").productDirectionOptions]) {
     const form=EstimateQuiz({productInterest});

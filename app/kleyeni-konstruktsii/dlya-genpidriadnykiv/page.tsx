@@ -2,7 +2,7 @@ import {
   buildSolutionSegmentMetadata,
   SolutionSegmentPage,
   type SolutionSegmentPageCopy,
-} from "../../modulni-budynky/dlya-gromad/page";
+} from "@/components/legacy-solution-segment";
 
 const pageCopy: SolutionSegmentPageCopy = {
   breadcrumbLabel: "Для генпідрядників",

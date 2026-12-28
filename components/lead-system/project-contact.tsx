@@ -72,7 +72,7 @@ export function ProjectContact({ sourceCta, className, children, label, alternat
     if (general) {
       const placement = sourceCta === "home_email" ? "home_footer" : sourceCta === "footer_email" ? "footer"
         : sourceCta === "contacts_email_button" ? "contacts_cta" : sourceCta.startsWith("contacts_") ? "contacts_direct"
-        : (sourceCta.startsWith("crew_") || sourceCta.startsWith("builders_") || sourceCta.startsWith("factory_")) ? sourceCta : sourceCta.startsWith("production_") ? "production" : "header";
+        : (sourceCta.startsWith("community_") || sourceCta.startsWith("crew_") || sourceCta.startsWith("builders_") || sourceCta.startsWith("factory_")) ? sourceCta : sourceCta.startsWith("production_") ? "production" : "header";
       trackAnalyticsEvent(email ? "email_click" : "general_contact_click", { source_cta: sourceCta, placement });
       return;
     }

@@ -271,7 +271,7 @@ try {
   const sameModel=await modular("tg","modular_header",{sourcePage:model.sourcePage});
   assert.equal(sameModel.metadata.routing,"repeat");
   assert.equal(sameModel.lead_id,firstModel.lead_id);
-  const choice=await modular("em","modular_header",{sourcePage:"/modulni-budynky/dlya-gromad/"});
+  const choice=await modular("em","modular_header",{sourcePage:"/modulni-budynky/dlya-zhk/"});
   assert.equal(choice.metadata.routing,"pending");
   await assert.rejects(route(choice.id,"TX-1010"));
   await route(choice.id,otherModel.code);
@@ -307,7 +307,7 @@ try {
   }
   console.log("PASS distinct frame leads for 77 and 93, canonical model names and quantity");
   async function generalContact(account,sourceCta,quiz=false){
-    const details={...ad,sourcePage:sourceCta.startsWith("crew_")?"/rishennia/dlya-bryhad/":sourceCta.startsWith("factory_")?"/rishennia/dlya-zavodiv-ta-vyrobnytstv/":sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":quiz?"/":"/contacts/",sourceCta,retryId:randomUUID(),
+    const details={...ad,sourcePage:sourceCta.startsWith("community_")?"/modulni-budynky/dlya-gromad/":sourceCta.startsWith("crew_")?"/rishennia/dlya-bryhad/":sourceCta.startsWith("factory_")?"/rishennia/dlya-zavodiv-ta-vyrobnytstv/":sourceCta.startsWith("builders_")?"/rishennia/dlya-budivelnykh-kompaniy/":quiz?"/":"/contacts/",sourceCta,retryId:randomUUID(),
       productInterest:"Інше",...(quiz?{hasConsent:true,location:"Київ"}:{kind:"general_direct"})};
     const emailOnly=attribution.generalEmailCtas.includes(sourceCta);
     const before=(await stats()).leads;
@@ -365,12 +365,18 @@ try {
     assert.equal(row.source_page,"/rishennia/dlya-bryhad/");
     assert.equal(row.lead_id,start.lead_id);
   }
+  const communitySources=[...attribution.communityDirectCtas,"community_quiz"];
+  for (const cta of communitySources) {
+    const row=await generalContact("em",cta,cta==="community_quiz");
+    assert.equal(row.source_page,"/modulni-budynky/dlya-gromad/");
+    assert.equal(row.lead_id,start.lead_id);
+  }
   const anotherQuiz=await generalContact("em","standard_cta_send_data",true);
   assert.equal(anotherQuiz.lead_id,start.lead_id);
   const separate=await route(anotherQuiz.id,"new");
   assert.equal((await one("select location from leads where public_id=$1",[separate.code])).location,"Київ");
   assert.equal((await generalContact("tg","general_header")).metadata.routing,"pending");
-  assert.equal((await one("select count(*)::int n from lead_events where event_type='general_contact_confirmed'")).n,5+builderSources.length+factorySources.length+crewSources.length);
+  assert.equal((await one("select count(*)::int n from lead_events where event_type='general_contact_confirmed'")).n,5+builderSources.length+factorySources.length+crewSources.length+communitySources.length);
   console.log("PASS general quiz, direct Email, form isolation, retries, product assignment, archive and split");
   // Same returning person, new SUBSCRIBE tickets. No real API or credentials.
   await db.exec("update leads set archived_at=now()");
@@ -424,6 +430,16 @@ try {
   assert.equal(crewRow.utm_content, ad.utmContent);
   assert.equal((await deliver(crewQuizEvent)).duplicate, true);
   console.log("PASS crew truss quiz source, attribution, client and duplicate suppression");
+  const communityPage = "/modulni-budynky/dlya-gromad/";
+  const communityQuizEvent = await prepare("em", undefined, "Київ", communityPage, "community_quiz");
+  const communityResult = await deliver(communityQuizEvent);
+  const communityRow = await eventFor("community_quiz");
+  assert.equal(communityRow.source_page, communityPage);
+  assert.equal(communityRow.client_id, first.clientId);
+  assert.equal(communityRow.lead_id, communityResult.leadId);
+  assert.equal(communityRow.utm_content, ad.utmContent);
+  assert.equal((await deliver(communityQuizEvent)).duplicate, true);
+  console.log("PASS community truss quiz source, attribution, client and duplicate suppression");
 } finally {
   await db.close();
 }
