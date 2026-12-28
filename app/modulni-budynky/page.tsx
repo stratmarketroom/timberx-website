@@ -8,13 +8,12 @@ import {
   buildFaqSchema,
   buildServiceSchema,
 } from "@/lib/schema";
+import { getSeoText } from "@/lib/seo-pages";
 import { pageMetadata } from "@/lib/page-metadata";
 
 const modulniBudynkyPage: ProductPageData = {
   slug: "modulni-budynky",
-  title: "Модульні будинки від виробника | TimberX",
-  description:
-    "Заводське виробництво модульних будинків у форматі коробки або розширеної готовності. Точність 1-2 мм, виробництво 30-60 днів, монтаж силами замовника або його підрядника.",
+  ...getSeoText("/modulni-budynky/"),
   hero: {
     eyebrow: "Продукт TimberX - модульні будинки",
     title: "Модульні будинки для девелоперів, ЖК та громад",
@@ -299,8 +298,6 @@ const modulniBudynkyPage: ProductPageData = {
 };
 
 export const metadata: Metadata = pageMetadata({
-  title: modulniBudynkyPage.title,
-  description: modulniBudynkyPage.description,
   path: "/modulni-budynky/",
   image: modulniBudynkyPage.hero.imageSrc,
 });

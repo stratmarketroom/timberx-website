@@ -115,9 +115,6 @@ const faqSchemaItems = faqItems.map((item) => ({
 }));
 
 export const metadata: Metadata = pageMetadata({
-  title: "FAQ про модульні будинки | TimberX",
-  description:
-    "Часті запитання про модульні будинки TimberX: строки, вартість, комплектація, гарантії, робота з девелоперами та громадами.",
   path: "/modulni-budynky/faq/",
   image: "/images/projects/modular-homes-community/modular-home-interior-living.jpg",
 });

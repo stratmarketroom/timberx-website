@@ -50,19 +50,8 @@ const workSchedule = [
 ] as const;
 
 export const metadata: Metadata = pageMetadata({
-  title: "Контакти TimberX | Виробництво дерев'яних ферм Житомир, Біла Церква",
-  description:
-    "Контактна інформація компанії TimberX. Офіс у Житомирі, виробництво кроквяних систем у Білій Церкві. Телефонуйте +380674121310 для прорахунку вашого проєкту.",
-  keywords: [
-    "дерев'яні ферми контакти",
-    "кроквяні системи виробництво",
-    "TimberX адреса",
-    "замовити розрахунок даху ЖК",
-    "Біла Церква деревообробка",
-  ],
   path: "/contacts/",
   image: "/images/production/timberx-workshop.jpg",
-  shareDescription: "Офіс TimberX у Житомирі та виробництво в Білій Церкві. Звертайтеся щодо покрівельних ферм, клеєного бруса, модульних будинків і каркасних домокомплектів.",
 });
 
 export default function ContactsPage() {

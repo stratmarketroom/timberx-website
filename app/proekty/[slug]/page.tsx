@@ -12,7 +12,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StructuredData } from "@/components/structured-data";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { buildBreadcrumbSchema, buildProductSchema } from "@/lib/schema";
-import { getSeoRobots } from "@/lib/seo-pages";
+import { getSeoRobots, getSeoText } from "@/lib/seo-pages";
 import {
   findTypicalProject,
   generalTypicalProjects,
@@ -56,24 +56,22 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   }
 
   const canonical = getTypicalProjectHref(project);
+  const seo = getSeoText(canonical);
 
   return {
-    title: `${project.title} | Проєкт TimberX`,
-    description: project.summary,
+    ...seo,
     alternates: {
       canonical,
     },
     robots: getSeoRobots(canonical),
     openGraph: {
-      title: `${project.title} | Проєкт TimberX`,
-      description: project.summary,
+      ...seo,
       url: canonical,
       images: [{ url: project.heroImage, alt: project.heroImageAlt }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${project.title} | Проєкт TimberX`,
-      description: project.summary,
+      ...seo,
       images: [project.heroImage],
     },
   };

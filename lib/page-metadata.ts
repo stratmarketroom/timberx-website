@@ -1,24 +1,18 @@
 import type { Metadata } from "next";
 import { absoluteUrl, siteLocale, siteName } from "./seo-config";
-import { getSeoRobots } from "./seo-pages";
+import { getSeoRobots, getSeoText } from "./seo-pages";
 
 type PageDetails = {
   path: string;
-  title: string;
-  description: string;
   image: string;
-  shareDescription?: string;
-  keywords?: string[];
 };
 
-export function pageMetadata({
-  path, title, description, image, shareDescription = description, keywords,
-}: PageDetails): Metadata {
+export function pageMetadata({ path, image }: PageDetails): Metadata {
+  const { title, description } = getSeoText(path);
   const images = [{ url: absoluteUrl(image), alt: title }];
   return {
     title,
     description,
-    keywords,
     alternates: { canonical: path },
     robots: getSeoRobots(path),
     openGraph: {
@@ -27,13 +21,13 @@ export function pageMetadata({
       siteName,
       url: absoluteUrl(path),
       title,
-      description: shareDescription,
+      description,
       images,
     },
     twitter: {
       card: "summary_large_image",
       title,
-      description: shareDescription,
+      description,
       images,
     },
   };

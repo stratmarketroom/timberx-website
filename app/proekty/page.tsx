@@ -30,9 +30,6 @@ const categories = [
 ];
 
 export const metadata: Metadata = pageMetadata({
-  title: "Типові проєкти TimberX | Каталог будинків і модулів",
-  description:
-    "Загальний каталог типових проєктів TimberX: модульні та каркасні будинки, готельні й сервісні формати для B2B та B2G задач.",
   path: "/proekty/",
   image: "/images/projects/panel-93/image13.jpeg",
 });

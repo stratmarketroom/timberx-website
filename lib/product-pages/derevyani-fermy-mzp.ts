@@ -1,10 +1,9 @@
+import { getSeoText } from "../seo-pages";
 import type { ProductPageData } from "./types";
 
 export const derevyaniFermyMzpPage: ProductPageData = {
   slug: "derevyani-fermy-mzp",
-  title: "Покрівельні ферми з металозубчастими пластинами | TimberX",
-  description:
-    "Покрівельні ферми TimberX для бізнесу та громад: модель і попередній розрахунок до 24 годин, виробництво 7–14 робочих днів, прольоти до 30 м.",
+  ...getSeoText("/derevyani-fermy-mzp/"),
   hero: {
     eyebrow: "Продукт TimberX - дерев'яні ферми",
     title: "Дерев'яні ферми з металозубчатими пластинами для дахів ЖК, складів, бізнес-об'єктів та будинків",

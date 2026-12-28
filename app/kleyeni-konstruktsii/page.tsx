@@ -13,9 +13,6 @@ const headingClass = "font-['Montserrat',_Arial,_sans-serif] font-bold";
 const bodyClass = "font-['Inter',_Arial,_sans-serif]";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Клеєний брус, балки та гнутоклеєні конструкції від виробника | TimberX",
-  description:
-    "Виробництво клеєного бруса від 39 000 грн/м³. Балки, колони, гнутоклеєні конструкції, домокомплекти, ЧПУ-обробка та виробничий субпідряд TimberX.",
   path: "/kleyeni-konstruktsii/",
   image: "/images/glulam/glulam-hero-architecture.jpg",
 });

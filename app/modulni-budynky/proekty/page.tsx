@@ -28,12 +28,8 @@ const scenarios = [
 ];
 
 export const metadata: Metadata = pageMetadata({
-  title: "Типові проєкти модульних будинків TimberX",
-  description:
-    "Каталог типових модульних проєктів TimberX: 25\u00a0м², 35\u00a0м², 70+\u00a0м², готельний модуль, блок охорони. Візуалізації, план-схеми, сценарії застосування та прорахунок.",
   path: "/modulni-budynky/proekty/",
   image: "/images/projects/modular-homes-community/modular-home-front-porch.jpg",
-  shareDescription: "Проєкти Skaut 25, Skaut 35, Skaut 50, Scandi 80 та Мініготель. Перегляньте планування й комплектацію та замовте розрахунок вартості.",
 });
 
 export default function ModularProjectsCatalogPage() {

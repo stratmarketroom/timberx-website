@@ -45,9 +45,9 @@ const noindexNofollowRobots = {
 export const seoPages: SeoPage[] = [
   {
     path: "/",
-    title: "TimberX | Покрівельні ферми та дерев'яні конструкції",
+    title: "Покрівельні ферми та клеєний брус від виробника | TimberX",
     description:
-      "Проєктування і виробництво покрівельних ферм, обробка клеєного бруса, модульні та каркасні рішення для бізнесу й громад.",
+      "Виготовляємо покрівельні ферми й клеєний брус, обробляємо деревину на ЧПУ. Модульні будинки та каркасні домокомплекти для бізнесу й громад в Україні та ЄС.",
     section: "home",
     cluster: "Головна",
     status: "indexable",
@@ -55,9 +55,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/",
-    title: "Модульні будинки",
+    title: "Модульні будинки від виробника | TimberX",
     description:
-      "Продуктова сторінка для модульних будинків TimberX з B2B- та B2G-фокусом.",
+      "Виготовляємо модульні будинки для житлових і туристичних проєктів за 30–60 днів. Оберіть планування та комплектацію. Монтаж виконує замовник або його підрядник.",
     section: "core",
     cluster: "Модульні будинки",
     status: "indexable",
@@ -65,9 +65,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/derevyani-fermy-mzp/",
-    title: "Покрівельні ферми з металозубчастими пластинами",
+    title: "Покрівельні ферми з металозубчастими пластинами | TimberX",
     description:
-      "Покрівельні ферми TimberX: модель і попередній розрахунок до 24 годин, виробництво 7–14 робочих днів, прольоти до 30 м.",
+      "Дерев’яні покрівельні ферми на МЗП. Модель і попередній розрахунок вартості за 24 години після отримання необхідних даних. Виробництво за 7–14 робочих днів.",
     section: "core",
     cluster: "Ферми з металозубчатими пластинами",
     status: "indexable",
@@ -85,9 +85,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/kleyeni-konstruktsii/",
-    title: "Клеєні конструкції",
+    title: "Клеєний брус, балки та гнутоклеєні конструкції від виробника | TimberX",
     description:
-      "Продуктова сторінка для клеєних конструкцій TimberX і складних інженерних проєктів.",
+      "Виробництво клеєного бруса від 39 000 грн/м³. Балки, колони, гнутоклеєні конструкції, домокомплекти, ЧПУ-обробка та виробничий субпідряд TimberX.",
     section: "core",
     cluster: "Клеєні конструкції",
     status: "indexable",
@@ -96,7 +96,8 @@ export const seoPages: SeoPage[] = [
   {
     path: "/rishennia/dlya-zavodiv-ta-vyrobnytstv/",
     title: "Виробничий субпідряд у деревообробці | TimberX",
-    description: "Виготовлення дерев’яних конструкцій і комплектуючих для підприємств. Власне виробництво клеєного бруса, ЧПУ-обробка, разові та серійні замовлення.",
+    description:
+      "Виготовлення дерев’яних конструкцій і комплектуючих для підприємств. Власне виробництво клеєного бруса, ЧПУ-обробка, разові та серійні замовлення.",
     section: "segment",
     cluster: "Заводи та виробничі підприємства",
     status: "indexable",
@@ -105,7 +106,8 @@ export const seoPages: SeoPage[] = [
   {
     path: "/rishennia/dlya-bryhad/",
     title: "Покрівельні ферми та комплекти для бригад | TimberX",
-    description: "Готові дерев’яні ферми з маркуванням і схемами монтажу, клеєний брус з ЧПУ-обробкою та каркасні домокомплекти для будівельних і покрівельних бригад.",
+    description:
+      "Готові дерев’яні ферми з маркуванням і схемами монтажу, клеєний брус з ЧПУ-обробкою та каркасні домокомплекти для будівельних і покрівельних бригад.",
     section: "segment",
     cluster: "Будівельні та покрівельні бригади",
     status: "indexable",
@@ -114,7 +116,8 @@ export const seoPages: SeoPage[] = [
   {
     path: "/rishennia/dlya-budivelnykh-kompaniy/",
     title: "Дерев’яні конструкції для будівельних компаній | TimberX",
-    description: "Виробництво покрівельних ферм, клеєного бруса та домокомплектів для забудовників і генпідрядників. Окремі об’єкти та серійне постачання в Україні та ЄС.",
+    description:
+      "Виробництво покрівельних ферм, клеєного бруса та домокомплектів для забудовників і генпідрядників. Окремі об’єкти та серійне постачання в Україні та ЄС.",
     section: "segment",
     cluster: "Будівельні компанії",
     status: "indexable",
@@ -123,7 +126,8 @@ export const seoPages: SeoPage[] = [
   {
     path: "/modulni-budynky/dlya-gromad/",
     title: "Покрівельні ферми та модульні будинки для громад | TimberX",
-    description: "Виготовляємо ферми для нових покрівель і відновлення дахів, модульні будинки та каркасні домокомплекти для громад. Розрахунок вартості й постачання за адресами.",
+    description:
+      "Виготовляємо ферми для нових покрівель і відновлення дахів, модульні будинки та каркасні домокомплекти для громад. Розрахунок вартості й постачання за адресами.",
     section: "segment",
     cluster: "Громади та проєкти відбудови",
     status: "indexable",
@@ -183,7 +187,7 @@ export const seoPages: SeoPage[] = [
     path: "/cases/",
     title: "Кейси TimberX | Ферми, клеєний брус і модульні рішення",
     description:
-      "Понад 1000 реалізованих проєктів TimberX у різних напрямах: ферми, клеєний брус, модульні та каркасні будинки.",
+      "Понад 1000 реалізованих проєктів TimberX у різних напрямах: ферми, клеєний брус, модульні та каркасні будинки для бізнесу й громад.",
     section: "cases",
     cluster: "Кейси",
     status: "indexable",
@@ -191,9 +195,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/proekty/",
-    title: "Типові проєкти TimberX",
+    title: "Проєкти каркасних і модульних будинків | TimberX",
     description:
-      "Окремий SEO-кластер типових проєктів TimberX для будинків і модулів.",
+      "Порівняйте каркасно-панельні будинки «Сімейний» 77 і 93 м² та модульні проєкти TimberX. Перегляньте планування й комплектацію та замовте розрахунок вартості.",
     section: "projects",
     cluster: "Типові проєкти TimberX",
     status: "indexable",
@@ -201,9 +205,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/proekty/",
-    title: "Типові проєкти модульних будинків",
+    title: "Каталог проєктів модульних будинків | TimberX",
     description:
-      "Підкластер типових модульних проєктів TimberX.",
+      "Модульні будинки Skaut 25, Skaut 35, Skaut 50, Scandi 80 та проєкт «Мініготель». Порівняйте планування й комплектацію та замовте розрахунок вартості.",
     section: "projects",
     cluster: "Модульні будинки / Типові проєкти",
     status: "indexable",
@@ -211,8 +215,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/proekty/modulnyi-budynok-25m/",
-    title: "Skaut 25",
-    description: "Готовий типовий модульний проєкт TimberX.",
+    title: "Модульний будинок Skaut 25 | Проєкт TimberX",
+    description:
+      "Компактний будинок із критою терасою для дачі, бази відпочинку або серійного заміського формату.",
     section: "projects",
     cluster: "Модульні будинки / Типові проєкти / Skaut 25",
     status: "indexable",
@@ -220,8 +225,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/proekty/skaut-50/",
-    title: "Skaut 50",
-    description: "Готовий типовий модульний проєкт TimberX.",
+    title: "Модульний будинок Skaut 50 | Проєкт TimberX",
+    description:
+      "Розширений будинок лінійки Skaut із трьома спальнями, кухнею-вітальнею і двома терасами.",
     section: "projects",
     cluster: "Модульні будинки / Типові проєкти / Skaut 50",
     status: "indexable",
@@ -229,8 +235,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/proekty/modulnyi-budynok-35m/",
-    title: "Skaut 35",
-    description: "Готовий типовий модульний проєкт TimberX.",
+    title: "Модульний будинок Skaut 35 | Проєкт TimberX",
+    description:
+      "Компактний модульний будинок із трьома спальнями, кухнею-вітальнею, санвузлом і двома терасами.",
     section: "projects",
     cluster: "Модульні будинки / Типові проєкти / Skaut 35",
     status: "indexable",
@@ -238,8 +245,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/proekty/modulnyi-budynok-70m-plus/",
-    title: "Scandi 80",
-    description: "Готовий типовий модульний проєкт TimberX.",
+    title: "Модульний будинок Scandi 80 | Проєкт TimberX",
+    description:
+      "Повноцінний модульний будинок із двома спальнями, кухнею-вітальнею, ванною кімнатою і широкою терасою.",
     section: "projects",
     cluster: "Модульні будинки / Типові проєкти / Scandi 80",
     status: "indexable",
@@ -247,8 +255,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/proekty/hotelnyi-modul/",
-    title: "Мініготель",
-    description: "Готовий типовий модульний проєкт TimberX.",
+    title: "Модульний мініготель на 4 номери | Проєкт TimberX",
+    description:
+      "Модульний мініготель на 4 автономні номери для придорожнього сервісу, баз відпочинку та серійного номерного фонду.",
     section: "projects",
     cluster: "Модульні будинки / Типові проєкти / Мініготель",
     status: "indexable",
@@ -256,9 +265,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/proekty/karkasno-panelnyi-budynok-77m/",
-    title: "Каркасно-панельний будинок Сімейний 77 м²",
+    title: "Каркасно-панельний будинок «Сімейний» 77 м² | TimberX",
     description:
-      "Типовий каркасно-панельний будинок TimberX із двома спальнями, кухнею-вітальнею, терасою та навісом для авто.",
+      "Одноповерховий будинок «Сімейний» 77 м² із двома спальнями, терасою та навісом для авто. Перегляньте планування, склад домокомплекту й замовте розрахунок.",
     section: "projects",
     cluster: "Каркасно-панельні будинки / Типові проєкти / 77 м²",
     status: "indexable",
@@ -266,9 +275,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/proekty/panelno-modulnyi-budynok-93m/",
-    title: "Каркасно-панельний будинок Сімейний 93 м²",
+    title: "Каркасно-панельний будинок «Сімейний» 93 м² | TimberX",
     description:
-      "Каркасно-панельний проєкт TimberX на 93 м² для швидкої відбудови, громад і серійного житла.",
+      "Будинок «Сімейний» 93 м² із трьома спальнями, кухнею-вітальнею та двома санвузлами. Планування й комплектація для окремих об’єктів і серійної забудови.",
     section: "projects",
     cluster: "Каркасно-панельні будинки / Типові проєкти / 93 м²",
     status: "indexable",
@@ -276,8 +285,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/proekty/blok-ohorony/",
-    title: "Блок охорони",
-    description: "Типовий модульний проєкт TimberX, який ще не готовий до SEO-індексації.",
+    title: "Блок охорони | Типовий проєкт TimberX",
+    description:
+      "Швидкий сервісний модуль для ЖК, котеджних містечок, виробництв, складів і громадських об'єктів.",
     section: "projects",
     cluster: "Модульні будинки / Типові проєкти / Блок охорони",
     status: "noindex",
@@ -285,8 +295,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/modulni-budynky/faq/",
-    title: "FAQ про модульні будинки",
-    description: "Часті запитання про модульні будинки TimberX.",
+    title: "FAQ про модульні будинки | TimberX",
+    description:
+      "Часті запитання про модульні будинки TimberX: строки, вартість, комплектація, гарантії, робота з девелоперами та громадами.",
     section: "faq",
     cluster: "Модульні будинки / FAQ",
     status: "indexable",
@@ -294,9 +305,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/contacts/",
-    title: "Контакти TimberX",
+    title: "Контакти TimberX | Офіс у Житомирі, виробництво в Білій Церкві",
     description:
-      "Контактна сторінка TimberX для запитів на прорахунок і консультацію.",
+      "Адреси й телефони TimberX. Звертайтеся щодо покрівельних ферм, виробництва й обробки клеєного бруса, модульних будинків та каркасних домокомплектів.",
     section: "service",
     cluster: "Службові сторінки",
     status: "indexable",
@@ -414,9 +425,9 @@ export const seoPages: SeoPage[] = [
   },
   {
     path: "/technologies/",
-    title: "Виробництво та технології TimberX",
+    title: "Виробництво дерев’яних конструкцій у Білій Церкві | TimberX",
     description:
-      "Виробничі потужності TimberX у Білій Церкві, обладнання, контроль якості та візит на завод.",
+      "Покрівельні ферми, ЧПУ-обробка клеєного бруса, каркасні та модульні будинки. Виробничі потужності TimberX, обладнання та візит на завод.",
     section: "service",
     cluster: "Службові сторінки",
     status: "indexable",
@@ -479,6 +490,12 @@ export const seoPageMap = new Map(
 
 export function findSeoPage(path: string) {
   return seoPageMap.get(normalizeSeoPath(path));
+}
+
+export function getSeoText(path: string) {
+  const page = findSeoPage(path);
+  if (!page) throw new Error(`Missing SEO metadata for ${path}`);
+  return { title: page.title, description: page.description };
 }
 
 export function getSeoRobots(path: string): Metadata["robots"] | undefined {

@@ -10,13 +10,14 @@ import {
   siteUrl,
 } from "@/lib/seo-config";
 import { getRootStructuredData } from "@/lib/structured-data";
+import { getSeoText } from "@/lib/seo-pages";
 import "./globals.css";
+
+const homeSeo = getSeoText("/");
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "TimberX | Покрівельні ферми та дерев'яні конструкції",
-  description:
-    "Проєктування і виробництво покрівельних ферм, обробка клеєного бруса, модульні та каркасні рішення для бізнесу й громад в Україні та ЄС.",
+  ...homeSeo,
   applicationName: siteName,
   alternates: {
     canonical: "/",
@@ -26,9 +27,7 @@ export const metadata: Metadata = {
     locale: siteLocale,
     url: siteUrl,
     siteName,
-    title: "TimberX | Покрівельні ферми та дерев'яні конструкції",
-    description:
-      "Покрівельні ферми, обробка клеєного бруса, модульні та каркасні рішення для бізнесу й громад. Виробництво в Україні, поставки в Україну та ЄС.",
+    ...homeSeo,
     images: [
       {
         url: absoluteUrl(defaultOgImage),
@@ -40,9 +39,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "TimberX | Покрівельні ферми та дерев'яні конструкції",
-    description:
-      "Покрівельні ферми, обробка клеєного бруса, модульні та каркасні рішення для бізнесу й громад в Україні та ЄС.",
+    ...homeSeo,
     images: [absoluteUrl(defaultOgImage)],
   },
 };

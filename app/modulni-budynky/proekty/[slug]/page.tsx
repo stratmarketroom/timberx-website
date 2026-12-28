@@ -52,8 +52,6 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   }
 
   return pageMetadata({
-    title: `${project.title} | Типовий проєкт TimberX`,
-    description: project.summary,
     path: `/modulni-budynky/proekty/${project.slug}/`,
     image: project.heroImage,
   });
