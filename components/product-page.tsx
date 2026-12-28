@@ -1151,6 +1151,11 @@ export function ProductPage({ page }: { page: ProductPageData }) {
                         <p className={`${bodyClass} mt-5 max-w-[30rem] text-base leading-7 text-white/78`}>
                           {application.description}
                         </p>
+                        {application.link && (
+                          <Link href={application.link.href} className="mt-3 inline-block font-semibold text-[#ffab61] hover:underline">
+                            {application.link.label} →
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -87,6 +87,7 @@ export const derevyaniFermyMzpPage: ProductPageData = {
   applications: [
     {
       title: "Багатоквартирні ЖК",
+      link: { href: "/rishennia/dlya-budivelnykh-kompaniy/", label: "Рішення для забудовників і генпідрядників" },
       description:
         "Швидке перекриття великих площ покрівлі з ідентичними параметрами та прогнозованим темпом реалізації.",
     },
@@ -97,6 +98,7 @@ export const derevyaniFermyMzpPage: ProductPageData = {
     },
     {
       title: "Склади та логістика",
+      link: { href: "/rishennia/dlya-zavodiv-ta-vyrobnytstv/", label: "Рішення для виробничих підприємств" },
       description:
         "Можливість перекриття прольотів до 30 м без проміжних опор для логістичних і виробничих сценаріїв.",
     },

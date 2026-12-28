@@ -519,6 +519,7 @@ export default function ConstructionCompaniesPage() {
                   <p className={`${bodyClass} mt-2 text-base leading-6 text-white`}>
                     Стандартизуємо ваші проєкти й постачатимемо комплекти партіями за графіком забудови.
                   </p>
+                  <Link href="/rishennia/dlya-zavodiv-ta-vyrobnytstv/" className="mt-3 inline-block font-semibold text-[#ffab61] hover:underline">Виробнича кооперація з TimberX →</Link>
                 </div>
               </article>
             </div>

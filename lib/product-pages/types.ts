@@ -15,6 +15,7 @@ export type ProductFeature = {
 };
 
 export type ProductApplication = {
+  link?: ProductLink;
   title: string;
   description: string;
 };

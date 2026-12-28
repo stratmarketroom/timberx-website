@@ -1,3 +1,4 @@
+import { MobileNavigation } from "./mobile-navigation";
 import { ProjectContact } from "@/components/lead-system/project-contact";
 import { audiences } from "../lib/audiences";
 import Image from "next/image";
@@ -86,54 +87,43 @@ export function SiteHeader() {
 
             <MessengerQuickLinks className="hidden sm:flex" />
 
-            <details className="relative lg:hidden">
-              <summary className="flex h-12 w-12 cursor-pointer list-none items-center justify-center rounded-[14px] border border-white/12 bg-white/6 text-white/90 shadow-[0_18px_40px_rgba(0,0,0,0.22)] transition hover:border-[#F2994A]/32 hover:text-[#F2994A] [&::-webkit-details-marker]:hidden">
-                <span className="sr-only">Відкрити меню</span>
-                <span className="flex flex-col gap-1.5">
-                  <span className="h-0.5 w-5 rounded-full bg-current" />
-                  <span className="h-0.5 w-5 rounded-full bg-current" />
-                  <span className="h-0.5 w-5 rounded-full bg-current" />
-                </span>
-              </summary>
+            <MobileNavigation>
+              <nav className="flex flex-col gap-2">
+                {navItems.map((item) => (
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    className="rounded-[12px] border border-transparent px-4 py-3 text-sm font-medium text-white/88 transition hover:border-[#F2994A]/28 hover:bg-white/6 hover:text-[#F2994A]"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
 
-              <div className="absolute right-0 top-[calc(100%+0.85rem)] z-30 max-h-[calc(100dvh-8rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-[20px] border border-white/12 bg-[rgba(18,19,21,0.94)] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.42)] backdrop-blur-xl">
-                <nav className="flex flex-col gap-2">
-                  {navItems.map((item) => (
+              <div className="mt-4 border-t border-white/10 pt-4">
+                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
+                  Рішення
+                </p>
+                <div className="mt-2 flex flex-col gap-1">
+                  {solutionMenuItems.map((item) => (
                     <Link
                       key={item.label}
                       href={item.href}
-                      className="rounded-[12px] border border-transparent px-4 py-3 text-sm font-medium text-white/88 transition hover:border-[#F2994A]/28 hover:bg-white/6 hover:text-[#F2994A]"
+                      className="rounded-[10px] border border-transparent px-3 py-2 text-sm font-medium text-white/82 transition hover:border-[#F2994A]/28 hover:bg-white/6 hover:text-[#F2994A]"
                     >
                       {item.label}
                     </Link>
                   ))}
-                </nav>
-
-                <div className="mt-4 border-t border-white/10 pt-4">
-                  <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
-                    Рішення
-                  </p>
-                  <div className="mt-2 flex flex-col gap-1">
-                    {solutionMenuItems.map((item) => (
-                      <Link
-                        key={item.label}
-                        href={item.href}
-                        className="rounded-[10px] border border-transparent px-3 py-2 text-sm font-medium text-white/82 transition hover:border-[#F2994A]/28 hover:bg-white/6 hover:text-[#F2994A]"
-                      >
-                        {item.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-4 border-t border-white/10 pt-4">
-                  <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
-                    Швидкий зв&apos;язок
-                  </p>
-                  <MessengerQuickLinks layout="mobile" className="mt-3 grid" />
                 </div>
               </div>
-            </details>
+
+              <div className="mt-4 border-t border-white/10 pt-4">
+                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
+                  Швидкий зв&apos;язок
+                </p>
+                <MessengerQuickLinks layout="mobile" className="mt-3 grid" />
+              </div>
+            </MobileNavigation>
           </div>
         </div>
       </div>

@@ -22,10 +22,10 @@ const products = [
   ["blueprint", "/images/projects/frame-buildings/assembly.jpg", "Каркасно-панельні будинки", "/karkasno-panelni-budynky/", "Домокомплекти з промаркованими стіновими панелями та кріпленнями для монтажу."],
   ["community", "/images/projects/modular-homes-community/modular-home-wood-facade.jpg", "Модульні будинки", "/modulni-budynky/", "Об’ємні модулі з погодженим рівнем оздоблення та комплектації."],
 ] as const;
-const steps = [
+const steps: [string, string, React.ReactNode?][] = [
   ["Проєктування", "У MiTek PAMIR розраховуємо ферми та їхні з’єднання. Для проєктування ферм також починаємо використовувати програму WOLF WIN від WOLF System. У cadwork створюємо 3D-моделі дерев’яних конструкцій і готуємо робочі креслення."],
-  ["Обробка деревини", "На верстаті Hundegger нарізаємо заготовки під заданим кутом, фрезеруємо пази й свердлимо отвори під кріплення. Для однакових деталей у партії повторюємо ту саму програму обробки."],
-  ["Заводське складання", "На лінії WEINMANN збираємо каркаси стін із прорізами під вікна й двері. Елементи покрівельних ферм фіксуємо на складальному столі та запресовуємо металозубчасті пластини в місцях з’єднань."],
+  ["Обробка деревини", "На верстаті Hundegger нарізаємо заготовки під заданим кутом, фрезеруємо пази й свердлимо отвори під кріплення. Для однакових деталей у партії повторюємо ту саму програму обробки.", <Link key="zavodiv" href="/rishennia/dlya-zavodiv-ta-vyrobnytstv/" className="mt-3 inline-block font-semibold text-[#ffab61] hover:underline">Можливості для заводів та виробництв →</Link>],
+  ["Заводське складання", "На лінії WEINMANN збираємо каркаси стін із прорізами під вікна й двері. Елементи покрівельних ферм фіксуємо на складальному столі та запресовуємо металозубчасті пластини в місцях з’єднань.", <Link key="budivelnykh" href="/rishennia/dlya-budivelnykh-kompaniy/" className="mt-3 inline-block font-semibold text-[#ffab61] hover:underline">Комплекти для будівельних компаній →</Link>],
   ["Контроль перед відвантаженням", "Звіряємо розміри готових конструкцій із кресленнями та перевіряємо комплектність партії. За маркуванням монтажна бригада визначає місце кожної ферми або панелі на об’єкті."],
 ];
 const wrap = "mx-auto max-w-[88rem] px-4 md:px-6";
@@ -115,10 +115,10 @@ export default function ProductionPage() {
           <div className="mt-9 grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
             <Gallery />
             <ol className="divide-y divide-white/10">
-              {steps.map(([name, copy], i) => (
+              {steps.map(([name, copy, more], i) => (
                 <li key={name} className="flex gap-4 py-5 first:pt-0 last:pb-0">
                   <span className="text-xl font-bold text-[#F2994A]">0{i+1}</span>
-                  <div><h3 className="text-xl font-bold">{name}</h3><p className="mt-2 leading-relaxed text-white/75">{copy}</p></div>
+                  <div><h3 className="text-xl font-bold">{name}</h3><p className="mt-2 leading-relaxed text-white/75">{copy}</p>{more}</div>
                 </li>
               ))}
             </ol>

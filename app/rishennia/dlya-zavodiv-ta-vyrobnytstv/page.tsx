@@ -424,6 +424,8 @@ export default function FactoryServicesPage() {
             </div>
             <p className={`${bodyClass} max-w-2xl text-base leading-6 sm:leading-8 text-[#d0d0d0] lg:justify-self-end`}>
               Починаємо з креслення деталі та кількості заготовок. Узгоджуємо, хто постачає матеріал і в якому вигляді ви приймете готову партію.
+              <br />
+              <Link href="/rishennia/dlya-budivelnykh-kompaniy/" className="mt-3 inline-block font-semibold text-[#ffab61] hover:underline">Комплектація об’єктів для будівельних компаній →</Link>
 
             </p>
           </div>

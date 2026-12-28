@@ -208,6 +208,7 @@ export default function FramePanelHomesPage() {
                 ))}
               </ul>
               <p className="mt-5 text-base text-white/75">Для серійної забудови вкажіть кількість будинків кожної площі та графік поставок. Розрахуємо вартість кожної черги.</p>
+              <Link href="/rishennia/dlya-budivelnykh-kompaniy/" className="mt-3 inline-block font-semibold text-[#ffab61] hover:underline">Постачання домокомплектів для забудовників →</Link>
             </div>
             <div className="border-t border-white/15 pt-5 text-center md:border-t-0 md:border-l md:pt-0 md:pl-6">
               <p className="mx-auto mb-5 max-w-xs text-balance leading-6">

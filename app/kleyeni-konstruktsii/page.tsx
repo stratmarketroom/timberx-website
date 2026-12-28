@@ -309,6 +309,7 @@ export default function GlulamStructuresPage() {
                         </li>
                       ))}
                     </ul>
+                    <Link href="/rishennia/dlya-zavodiv-ta-vyrobnytstv/" className="mt-3 inline-block font-semibold text-[#ffab61] hover:underline">Виробничий субпідряд для підприємств →</Link>
                   </div>
                 </div>
               </div>
